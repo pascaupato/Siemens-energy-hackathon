@@ -66,6 +66,9 @@ function strategies(c, llmPred) {
     "LLM only": llmPred || { tool: "help" },
     "LLM → rules fallback": safeFirst ? rules : (llmPred || rules),                       // what the app does today
     "rules → LLM when unsure": safeFirst || (rules.tool !== "help" && (rules.task || !["check_task", "find_window"].includes(rules.tool))) ? rules : (llmPred || rules),
+    // what the app does now: rules first, model only when unsure, and the model's "I'm down" is asked back, never accepted
+    "APP: rules → LLM, guarded": safeFirst || (rules.tool !== "help" && (rules.task || !["check_task", "find_window"].includes(rules.tool))) ? rules
+      : llmPred && llmPred.tool === "confirm_down" ? { ...rules, tool: "help", clarify: "down" } : (llmPred || rules),
   };
 }
 function summarise(model, rows) {
