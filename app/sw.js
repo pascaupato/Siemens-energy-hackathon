@@ -1,0 +1,14 @@
+// Offline shell: after one visit the app, the forecast pack and the AI runtime work with no signal.
+// (The AI model weights are cached separately by WebLLM in the browser's Cache Storage.)
+const CACHE = "fsa-v1";
+const FILES = ["./", "index.html", "ground.html", "engine.js", "rules.js", "agent.js", "pack.json", "manifest.webmanifest", "vendor/web-llm.js",
+  "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "icons/icon-192.png", "icons/icon-512.png"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith("fsa-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/api/")) return;
+  // network first (fresh forecast when there is signal), cache when there is none
+  e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); } return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html"))));
+});

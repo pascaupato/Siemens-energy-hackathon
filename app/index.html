@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E1A22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Field Safety Assistant</title>
+<style>
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+/* Outdoor UI: large type, gloves-size targets, colour only where it carries the decision. */
+:root {
+  --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
+  --go: #12814B; --go-bg: #DDF3E7; --delay: #A15C00; --delay-bg: #FDEBCF; --nogo: #B3261E; --nogo-bg: #FBDDDA;
+  --acc: #0B5CAD; --acc-ink: #fff; --top: #0E1A22; --top-ink: #EAF2F6;
+  --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
+  --go: #3DDC84; --go-bg: #0F2E1E; --delay: #FFB547; --delay-bg: #33240D; --nogo: #FF6B60; --nogo-bg: #3A1512;
+  --acc: #5CB8FF; --acc-ink: #04121B; --top: #060B0F; --top-ink: #EAF2F6; color-scheme: dark; } }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
+body { min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.wrap { max-width: 560px; margin: 0 auto; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+
+/* top bar */
+header { background: var(--top); color: var(--top-ink); padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 20; }
+header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10px; }
+.brand { font: 700 20px/1 var(--fc); letter-spacing: .02em; }
+.site { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow { flex: 1; min-width: 0; }
+.clock { text-align: right; font: 700 22px/1 var(--fc); }
+.clock small { display: block; font: 400 12px var(--f); opacity: .7; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 10px; }
+.pill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: #22323D; color: var(--top-ink); display: inline-flex; gap: 6px; align-items: center; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #3DDC84; }
+.pill.off .dot { background: #FF6B60; } .pill.warn { background: #5A3B00; }
+
+/* job + alert bar */
+#jobbar { position: sticky; top: var(--hdr, 92px); z-index: 15; }
+.alert { padding: 12px 14px; border-radius: 0 0 var(--r) var(--r); font-weight: 600; display: flex; gap: 10px; align-items: center; }
+.alert.info { background: #DCEBFA; color: #0B3B6E; } .alert.warn { background: #FFE0A8; color: #5A3300; }
+.alert.crit, .alert.esc { background: #B3261E; color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { filter: brightness(1.25); } }
+.alert .t { flex: 1; } .alert button { border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; background: rgba(255,255,255,.9); color: #111; }
+.job { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
+.job .t { flex: 1; font-size: 15px; }
+.big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
+.big.down { background: var(--go); color: #fff; } .big.ghost { background: var(--chip); color: var(--ink); }
+
+/* sections */
+main section { display: none; padding-top: 14px; } main section.on { display: block; }
+h2 { font: 700 15px var(--f); text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 18px 0 8px; }
+.card { background: var(--card); border-radius: var(--r); padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 0 var(--line); }
+.tasks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.task { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 6px; min-height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 600; text-align: center; }
+.task svg { width: 26px; height: 26px; }
+.task[aria-pressed="true"] { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
+.role { font-size: 12px; color: var(--mut); margin: 6px 0 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: flex; background: var(--chip); border-radius: 12px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; font-weight: 600; min-height: 44px; }
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+input[type=time], select, .num { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 9px 10px; min-height: 48px; font-weight: 600; }
+.stepper { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
+.stepper button { border: 0; background: var(--chip); width: 46px; height: 46px; font-size: 22px; font-weight: 700; }
+.stepper span { min-width: 64px; text-align: center; font-weight: 700; }
+
+/* verdict */
+.verdict { border-radius: var(--r); padding: 16px; margin: 12px 0; }
+.verdict.GO { background: var(--go-bg); } .verdict.DELAY { background: var(--delay-bg); } .verdict.NO_GO, .verdict.NO_DATA { background: var(--nogo-bg); }
+.status { font: 700 46px/1 var(--fc); letter-spacing: .02em; }
+.GO .status { color: var(--go); } .DELAY .status { color: var(--delay); } .NO_GO .status, .NO_DATA .status { color: var(--nogo); }
+.vtext { margin: 8px 0 0; font-size: 18px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.fact { background: rgba(255,255,255,.55); border-radius: 10px; padding: 8px 10px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fact { background: rgba(0,0,0,.25); } }
+.fact b { display: block; font: 700 24px/1.1 var(--fc); }
+.fact span { font-size: 12px; color: var(--mut); }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--chip); color: var(--mut); margin: 6px 6px 0 0; }
+.human { font-size: 13px; color: var(--mut); margin-top: 10px; }
+
+/* timeline */
+.tl { width: 100%; overflow-x: auto; }
+.tl svg { display: block; width: 100%; min-width: 480px; height: auto; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--mut); margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+/* chat */
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 16px; }
+.msg.me { align-self: flex-end; background: var(--acc); color: var(--acc-ink); border-bottom-right-radius: 4px; }
+.msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
+.msg .by { display: block; font-size: 11px; color: var(--mut); margin-top: 4px; }
+.msg .st { font: 700 18px var(--fc); margin-right: 6px; }
+.msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
+.quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 12px; font-size: 14px; }
+.ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
+.ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 52px; }
+.mic { width: 56px; height: 52px; border: 0; border-radius: 14px; background: var(--chip); }
+.mic.rec { background: var(--nogo); color: #fff; animation: pulse 1s infinite; }
+.mic svg, .send svg { width: 24px; height: 24px; }
+.send { width: 56px; border: 0; border-radius: 14px; background: var(--acc); color: var(--acc-ink); }
+.ai-status { font-size: 13px; color: var(--mut); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ai-status button { border: 0; border-radius: 10px; padding: 6px 10px; background: var(--chip); font-weight: 600; font-size: 13px; }
+.bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; flex: 1; min-width: 80px; } .bar i { display: block; height: 100%; background: var(--acc); width: 0; }
+
+/* week */
+.wk { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; }
+.wk th { font-weight: 600; color: var(--mut); padding: 2px; }
+.wk th.t { text-align: left; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.wk td { text-align: center; border-radius: 8px; height: 46px; padding: 2px; font-weight: 700; cursor: pointer; }
+.wk td.OK { background: var(--go-bg); color: var(--go); } .wk td.NONE { background: var(--nogo-bg); color: var(--nogo); } .wk td.NIGHT { background: var(--delay-bg); color: var(--delay); }
+.wk td small { display: block; font-weight: 400; font-size: 11px; }
+.detail { font-size: 15px; }
+
+/* settings */
+.set { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
+.set label { font-weight: 600; } .set .hint { grid-column: 1 / -1; font-size: 13px; color: var(--mut); margin-top: -6px; }
+.switch { width: 52px; height: 32px; border-radius: 16px; border: 0; background: var(--line); position: relative; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch[aria-checked="true"] { background: var(--go); } .switch[aria-checked="true"]::after { left: 23px; }
+table.th { width: 100%; border-collapse: collapse; font-size: 13px; } table.th td, table.th th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.small { font-size: 13px; color: var(--mut); }
+
+/* bottom nav */
+nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 25; }
+nav .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
+nav button { border: 0; background: none; padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--mut); min-height: 62px; }
+nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { color: var(--acc); }
+.speed { display: flex; gap: 4px; } .speed button { border: 0; border-radius: 8px; padding: 3px 7px; font-size: 12px; background: #22323D; color: var(--top-ink); }
+.speed button[aria-pressed="true"] { background: #5CB8FF; color: #04121B; }
+dialog { border: 0; border-radius: var(--r); padding: 16px; max-width: 460px; width: calc(100% - 28px); background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#5CB8FF"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#EAF2F6" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#EAF2F6"/></svg>
+    <div class="grow"><div class="brand">Field Safety Assistant</div><div class="site" id="site"></div></div>
+    <div class="clock" id="clock">--:--<small id="clockday"></small></div>
+  </div>
+  <div class="wrap chips">
+    <button class="pill" id="net" title="Tap to simulate losing signal"><span class="dot"></span><span id="netT"></span></button>
+    <span class="pill" id="age"></span>
+    <span class="speed" id="speed" title="Demo clock speed"></span>
+  </div>
+</header>
+<div id="jobbar"></div>
+
+<main class="wrap">
+  <!-- CHECK -->
+  <section id="v-check" class="on">
+    <div class="role" data-t="tech"></div>
+    <div class="tasks" id="tasksT"></div>
+    <div class="role" data-t="mgr"></div>
+    <div class="tasks" id="tasksM"></div>
+    <h2 data-t="when"></h2>
+    <div class="row">
+      <div class="seg" id="days"></div>
+      <input type="time" id="time" step="600" aria-label="start time">
+      <div class="stepper"><button id="hm" aria-label="shorter">−</button><span id="hrs"></span><button id="hp" aria-label="longer">+</button></div>
+    </div>
+    <div id="verdict"></div>
+  </section>
+
+  <!-- ASSISTANT -->
+  <section id="v-ask">
+    <div class="ai-status" id="aiStatus"></div>
+    <div class="chat" id="chat"></div>
+    <div class="quick" id="quick"></div>
+    <form class="ask" id="askForm">
+      <button type="button" class="mic" id="mic" aria-label="Hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <input id="q" autocomplete="off" enterkeyhint="send">
+      <button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
+
+  <!-- WEEK -->
+  <section id="v-week">
+    <p class="small" data-t="weekHint"></p>
+    <div class="card" style="overflow-x:auto"><table class="wk" id="wk"></table></div>
+    <div class="legend"><span><i style="background:var(--go-bg)"></i><span data-t="lgOk"></span></span><span><i style="background:var(--delay-bg)"></i><span data-t="lgNight"></span></span><span><i style="background:var(--nogo-bg)"></i><span data-t="lgNone"></span></span></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-set">
+    <div class="card set" id="setCard"></div>
+    <h2 data-t="thr"></h2>
+    <div class="card"><table class="th" id="thr"></table><p class="small" data-t="thrNote"></p></div>
+    <h2 data-t="about"></h2>
+    <div class="card small" id="about"></div>
+  </section>
+</main>
+
+<nav><div class="wrap" id="nav"></div></nav>
+<dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:12px 0 0"><button class="big ghost" onclick="dlg.close()">OK</button></p></dialog>
+
+<script src="engine.js"></script>
+<script src="rules.js"></script>
+<script src="agent.js"></script>
+<script>
+"use strict";
+/* ============================================================ state */
+const H = 3600000, MIN = 60000;
+const $ = (s, el = document) => el.querySelector(s);
+const ls = { get(k, d) { try { const v = localStorage.getItem("fsa:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem("fsa:" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+const S = {
+  pack: null, agent: null, now: 0, speed: 1, simOffline: ls.get("simOffline", false),
+  lang: ls.get("lang", (navigator.language || "en").slice(0, 2)), task: ls.get("task", "inspection"), dayOff: 0, time: null, hours: null,
+  view: "check", voice: ls.get("voice", false), cloud: ls.get("cloud", true), model: ls.get("model", Agent.pickModel()),
+  outbox: ls.get("outbox", []), descentMin: ls.get("descentMin", 30), escalateMin: ls.get("escalateMin", 15), caution: ls.get("caution", 10),
+};
+if (!["en", "es", "de"].includes(S.lang)) S.lang = "en";
+const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
+
+/* ============================================================ words */
+const UI = {
+  en: { check: "Check", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
+    today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast {age}", fOld: "Forecast {age} — update when you have signal",
+    window: "Safe window", latest: "Latest start", safest: "Safest slot", next: "Next window", start: "Start job", why: "Ask why", caution: "close to limit",
+    human: "Decision support. Final authorisation stays with the supervisor.", ours: "our addition", onTower: "On the tower", until: "until", gotIt: "Got it", down: "I'm down",
+    weekHint: "Site manager · 7 days · working hours 06–20. Each cell: is there a continuous safe window for the task that day? Tap for details.", lgOk: "window in working hours (first start)", lgNight: "only outside working hours", lgNone: "no window (main reason)", night: "night only",
+    thr: "Thresholds in use", thrNote: "Loaded from the thresholds CSV (organisers' format). Every condition must hold at the same time for the whole window.", about: "About this prototype",
+    aiOff: "Offline AI not downloaded — answering with on-device rules.", aiLoad: "Download offline AI", aiLoading: "Downloading offline AI… {p}%", aiReady: "Offline AI ready: {m}", aiNo: "This browser has no WebGPU — on-device rules only.",
+    ph: "Ask: “Can I do the inspection at 10?”", lang: "Language", voice: "Read answers aloud", cloudL: "Use cloud AI when there is signal", model: "Offline AI model", descent: "Descent time (min)", esc: "Escalate to ground after (min)", cautionL: "Caution margin (%)",
+    sim: "Simulate no signal", reset: "Reset demo", ground: "Open ground / control-room view", queued: "{n} message(s) waiting for signal", hrs: "{h} h",
+    q: ["Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "Week plan", "I'm down", "I see lightning"],
+    askDown: "Did you mean you are down?", yesDown: "Yes, I'm down", no: "No", askHaz: "Are you reporting {h}?", yesHaz: "Yes, report it", modelAuto: "auto",
+    hzIn: "Breaks in your plan", none: "none" },
+  es: { check: "Comprobar", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
+    today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión {age}", fOld: "Previsión {age} — actualiza cuando tengas cobertura",
+    window: "Ventana segura", latest: "Empezar como tarde", safest: "Hueco más seguro", next: "Próxima ventana", start: "Empezar trabajo", why: "Preguntar por qué", caution: "cerca del límite",
+    human: "Ayuda a decidir. La autorización final la da el supervisor.", ours: "añadido nuestro", onTower: "En la torre", until: "hasta", gotIt: "Entendido", down: "Estoy abajo",
+    weekHint: "Jefe de parque · 7 días · horario 06–20. Cada celda: ¿hay una ventana segura continua para la tarea ese día? Toca para ver detalles.", lgOk: "ventana en horario laboral (primera hora)", lgNight: "solo fuera de horario", lgNone: "sin ventana (motivo principal)", night: "solo noche",
+    thr: "Umbrales en uso", thrNote: "Cargados del CSV de umbrales (formato de la organización). Todas las condiciones a la vez durante toda la ventana.", about: "Sobre este prototipo",
+    aiOff: "IA sin conexión no descargada — respondo con reglas en el móvil.", aiLoad: "Descargar IA sin conexión", aiLoading: "Descargando IA sin conexión… {p}%", aiReady: "IA sin conexión lista: {m}", aiNo: "Este navegador no tiene WebGPU — solo reglas en el móvil.",
+    ph: "Pregunta: «¿Puedo hacer la inspección a las 10?»", lang: "Idioma", voice: "Leer respuestas en voz alta", cloudL: "Usar IA en la nube si hay cobertura", model: "Modelo de IA sin conexión", descent: "Tiempo de bajada (min)", esc: "Avisar a tierra tras (min)", cautionL: "Margen de precaución (%)",
+    sim: "Simular sin cobertura", reset: "Reiniciar demo", ground: "Abrir vista de tierra / centro de control", queued: "{n} mensaje(s) esperando cobertura", hrs: "{h} h",
+    q: ["¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Plan de la semana", "Estoy abajo", "Veo rayos"],
+    askDown: "¿Quieres decir que estás abajo?", yesDown: "Sí, estoy abajo", no: "No", askHaz: "¿Estás avisando de {h}?", yesHaz: "Sí, avisar", modelAuto: "auto",
+    hzIn: "Falla en tu plan", none: "nada" },
+  de: { check: "Prüfen", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
+    today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose {age}", fOld: "Prognose {age} — bei Netz aktualisieren",
+    window: "Sicheres Fenster", latest: "Spätester Beginn", safest: "Sicherstes Fenster", next: "Nächstes Fenster", start: "Auftrag starten", why: "Warum?", caution: "nahe Grenzwert",
+    human: "Entscheidungshilfe. Die endgültige Freigabe gibt der Vorgesetzte.", ours: "unsere Ergänzung", onTower: "Auf der Anlage", until: "bis", gotIt: "Verstanden", down: "Ich bin unten",
+    weekHint: "Parkleitung · 7 Tage · Arbeitszeit 06–20. Jede Zelle: gibt es ein durchgehendes sicheres Fenster für die Aufgabe an dem Tag? Tippen für Details.", lgOk: "Fenster in der Arbeitszeit (erster Beginn)", lgNight: "nur außerhalb der Arbeitszeit", lgNone: "kein Fenster (Hauptgrund)", night: "nur nachts",
+    thr: "Verwendete Grenzwerte", thrNote: "Aus der Grenzwert-CSV (Format der Veranstalter). Alle Bedingungen gleichzeitig über das ganze Fenster.", about: "Über diesen Prototyp",
+    aiOff: "Offline-KI nicht geladen — Antwort mit Regeln auf dem Handy.", aiLoad: "Offline-KI laden", aiLoading: "Offline-KI wird geladen… {p}%", aiReady: "Offline-KI bereit: {m}", aiNo: "Kein WebGPU in diesem Browser — nur Regeln.",
+    ph: "Frag: „Kann ich die Inspektion um 10 machen?“", lang: "Sprache", voice: "Antworten vorlesen", cloudL: "Cloud-KI nutzen, wenn Netz da ist", model: "Offline-KI-Modell", descent: "Abstiegszeit (min)", esc: "Boden alarmieren nach (min)", cautionL: "Vorsichtsmarge (%)",
+    sim: "Kein Netz simulieren", reset: "Demo zurücksetzen", ground: "Boden-/Leitstellenansicht öffnen", queued: "{n} Nachricht(en) warten auf Netz", hrs: "{h} h",
+    q: ["Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Wochenplan", "Ich bin unten", "Ich sehe Blitze"],
+    askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
+    hzIn: "Verletzt in deinem Plan", none: "nichts" },
+};
+const t = (k, o) => { let s = (UI[S.lang] || UI.en)[k]; if (s === undefined) s = UI.en[k] || k; return o ? s.replace(/\{(\w+)\}/g, (_, x) => o[x]) : s; };
+const locale = () => (S.lang === "en" ? "en-GB" : S.lang);
+
+/* ============================================================ icons */
+const IC = {
+  site_access: '<path d="M3 20h18M5 20V9l7-5 7 5v11M10 20v-6h4v6"/>',
+  major_corrective: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  crane: '<path d="M6 21V4h2v17M4 21h8M8 5h13M17 5v6M15 11h4v3h-4zM8 9l5-4"/>',
+  blade_replacement: '<path d="M12 12 4 3c4 0 8 3 8 9ZM12 12l9 3c-2 3-6 4-9-3ZM12 12l-2 9c-3-2-3-6 2-9Z"/><path d="M18 3l3 3-3 3M21 6h-6"/>',
+  blade_delamination: '<path d="M12 12 4 3c4 0 8 3 8 9ZM12 12l9 3c-2 3-6 4-9-3ZM12 12l-2 9c-3-2-3-6 2-9Z"/><path d="M16 18l5 3M19 16l1 4"/>',
+  inspection: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 6 6M8 10.5h5M10.5 8v5"/>',
+  check: '<path d="M4 12.5 9 17 20 6"/>', ask: '<path d="M4 5h16v11H9l-5 4z"/>', week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ============================================================ time helpers */
+const tz = () => S.pack.site.tz;
+const hm = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const wday = (ms, long) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), weekday: long ? "long" : "short" }).format(new Date(ms));
+function localMid(ms, add = 0) { const [y, m, d] = Engine.localParts(ms, tz()); return Engine.localMidnight(y, m, d + add, tz()); }
+function plannedStart() {
+  const base = localMid(S.now, S.dayOff);
+  if (!S.time) return Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
+  const [h, m] = S.time.split(":").map(Number);
+  return Math.max(base + h * H + m * MIN, Math.floor(S.now / (10 * MIN)) * 10 * MIN);
+}
+function ageText() {
+  const a = Math.max(0, S.now - Date.parse(S.pack.issued)) / H;
+  const s = a < 1 ? Math.round(a * 60) + " min" : Math.round(a) + " h";
+  return { h: a, s: new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(-(a < 1 ? Math.round(a * 60) : Math.round(a)), a < 1 ? "minute" : "hour") || s };
+}
+
+/* ============================================================ connectivity + outbox (simulated SMS/data link) */
+const online = () => navigator.onLine && !S.simOffline;
+function send(msg) {
+  msg = { ...msg, from: "tech-1", lang: S.lang, task: msg.task || msg.job, id: Date.now() + Math.random() };
+  if (!online()) { S.outbox.push(msg); ls.set("outbox", S.outbox); renderTop(); return "queued"; }
+  deliver(msg); return "sent";
+}
+function deliver(msg) {
+  bc && bc.postMessage(msg);
+  fetch("api/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(msg) }).catch(() => {});
+}
+function flush() {
+  if (!online() || !S.outbox.length) return;
+  const q = S.outbox.splice(0); ls.set("outbox", S.outbox);
+  q.forEach((m) => deliver({ ...m, delayed: true, deliveredAt: S.now }));
+  renderTop();
+}
+addEventListener("online", () => { flush(); renderTop(); });
+addEventListener("offline", renderTop);
+
+/* ============================================================ alerts: banner, vibration, beep, voice */
+let audio;
+function beep(level) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const n = level === "crit" || level === "esc" ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = level === "info" ? 660 : 880; o.connect(g); g.connect(audio.destination);
+      const t0 = audio.currentTime + i * 0.25; g.gain.setValueAtTime(0.25, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2); o.start(t0); o.stop(t0 + 0.21);
+    }
+  } catch (e) { /* no audio */ }
+}
+function say(text) {
+  if (!S.voice || !("speechSynthesis" in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = { en: "en-GB", es: "es-ES", de: "de-DE" }[S.lang]; speechSynthesis.speak(u); } catch (e) { /* */ }
+}
+function onAlert(a) {
+  beep(a.level);
+  if (navigator.vibrate) navigator.vibrate(a.level === "crit" || a.level === "esc" ? [400, 150, 400, 150, 400] : [200]);
+  say(a.text);
+  addMsg("ai", a.text, { by: "watch", status: a.level === "crit" || a.level === "esc" ? "NO_GO" : null });
+  renderJob();
+}
+
+/* ============================================================ top + job bar */
+function renderTop() {
+  $("#site").textContent = `${S.pack.site.name} · ${S.pack.site.lat.toFixed(3)}, ${S.pack.site.lon.toFixed(3)}`;
+  $("#clock").firstChild.nodeValue = hm(S.now);
+  $("#clockday").textContent = wday(S.now, true);
+  const on = online();
+  $("#net").classList.toggle("off", !on);
+  $("#netT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
+  const a = ageText();
+  $("#age").textContent = a.h > 6 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#age").classList.toggle("warn", a.h > 6);
+  document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
+}
+function renderJob() {
+  const st = S.agent.state, job = st.job, el = $("#jobbar");
+  if (!job) { el.innerHTML = ""; return; }
+  const a = st.alerts.find((x) => !x.closed && !x.acked) || null;
+  el.innerHTML = `<div class="job wrap"><div class="t"><b>${t("onTower")}:</b> ${esc(S.pack.tasks[job.task].short[S.lang] || job.task)} · ${t("until")} ${hm(job.end)}</div><button class="big down" id="jbDown">${t("down")}</button></div>` +
+    (a ? `<div class="alert ${a.level} wrap" role="alert"><div class="t">${esc(a.text)}</div>${a.level !== "info" ? "" : ""}<button id="jbAck">${t("gotIt")}</button></div>` : "");
+  $("#jbDown").onclick = () => doAsk(t("down"), true);
+  if ($("#jbAck")) $("#jbAck").onclick = () => { S.agent.tools.acknowledge({}, S.now); renderJob(); };
+}
+
+/* ============================================================ CHECK view */
+function renderTasks() {
+  const mk = (role) => Object.values(S.pack.tasks).filter((x) => x.role === role).map((x) =>
+    `<button class="task" data-id="${x.id}" aria-pressed="${x.id === S.task}">${icon(x.id)}<span>${esc((x.short || {})[S.lang] || x.id)}</span></button>`).join("");
+  $("#tasksT").innerHTML = mk("technician"); $("#tasksM").innerHTML = mk("manager");
+  document.querySelectorAll(".task").forEach((b) => (b.onclick = () => { S.task = b.dataset.id; ls.set("task", S.task); S.hours = null; renderTasks(); renderCheck(); }));
+  $("#days").innerHTML = [0, 1, 2].map((d) => `<button data-d="${d}" aria-pressed="${d === S.dayOff}">${d === 0 ? t("today") : d === 1 ? t("tomorrow") : wday(localMid(S.now, 2))}</button>`).join("");
+  document.querySelectorAll("#days button").forEach((b) => (b.onclick = () => { S.dayOff = +b.dataset.d; if (S.dayOff && !S.time) S.time = "08:00"; renderTasks(); renderCheck(); }));
+}
+function svgTimeline(r, task, a0) {
+  const pack = S.pack, n = 24 * 6, W = 720, rowH = 16, lab = 120, rules = task.rules, Hh = 30 + (rules.length + 1) * (rowH + 4) + 18;
+  const T0 = Date.parse(pack.t0), step = pack.step_min * MIN, i0 = Math.ceil((a0 - T0) / step);
+  const x = (i) => lab + (i / n) * (W - lab - 6);
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="24 hour timeline" font-family="Barlow, system-ui" font-size="12">`;
+  for (let h = 0; h <= 24; h += 3) { const xx = x(h * 6); s += `<line x1="${xx}" x2="${xx}" y1="22" y2="${Hh - 14}" stroke="var(--line)"/><text x="${xx}" y="14" text-anchor="middle" fill="var(--mut)">${hm(a0 + h * H)}</text>`; }
+  const all = new Array(n).fill(2);
+  rules.forEach((ru, k) => {
+    const y = 26 + (k + 1) * (rowH + 4), xs = pack.series[ru.variable] || [], sc = Math.max(Math.abs(ru.limit), 1);
+    s += `<text x="${lab - 6}" y="${y + 12}" text-anchor="end" fill="var(--mut)">${esc(S.agent.words().v[ru.variable] || ru.variable)} ${esc(ru.op)} ${ru.limit}</text>`;
+    for (let i = 0; i < n; i++) {
+      const v = xs[i0 + i]; let c = 2;
+      if (v === null || v === undefined) c = 0;
+      else { const ok = { "<": v < ru.limit, "<=": v <= ru.limit, ">": v > ru.limit, ">=": v >= ru.limit }[ru.op]; const m = (ru.op[0] === "<" ? ru.limit - v : v - ru.limit) / sc; c = !ok ? 0 : (ru.limit === 0 && v === 0) || m >= S.caution / 100 ? 2 : 1; }
+      all[i] = Math.min(all[i], c);
+      s += `<rect x="${x(i)}" y="${y}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][c]}" opacity="${c === 2 ? 0.35 : 0.9}"><title>${hm(a0 + i * step)} ${v === null || v === undefined ? "–" : v}</title></rect>`;
+    }
+  });
+  const y0 = 26;
+  s += `<text x="${lab - 6}" y="${y0 + 12}" text-anchor="end" font-weight="700" fill="var(--ink)">ALL</text>`;
+  for (let i = 0; i < n; i++) s += `<rect x="${x(i)}" y="${y0}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][all[i]]}"/>`;
+  const pa = (Date.parse(r.plan_start) - a0) / step, pb = (Date.parse(r.plan_end || r.plan_start) - a0) / step;
+  s += `<rect x="${x(pa)}" y="20" width="${Math.max(2, x(pb) - x(pa))}" height="${Hh - 34}" fill="none" stroke="var(--ink)" stroke-width="2.5" rx="3"/>`;
+  if (r.safest) { const sa = (Date.parse(r.safest.start) - a0) / step, sb = (Date.parse(r.safest.end) - a0) / step; if (sb > 0 && sa < n) s += `<rect x="${x(sa)}" y="${Hh - 12}" width="${x(sb) - x(sa)}" height="6" rx="3" fill="var(--acc)"><title>safest</title></rect>`; }
+  return s + "</svg>";
+}
+function renderCheck() {
+  const task = S.pack.tasks[S.task];
+  const hours = Math.max(S.hours || task.min_hours, task.min_hours);
+  $("#hrs").textContent = t("hrs", { h: hours });
+  const start = plannedStart();
+  if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
+  const horizon = task.role === "manager" ? 24 * S.pack.settings.manager_days : S.pack.settings.tech_horizon_h;
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: Math.min(horizon, 24), caution: S.caution / 100 });
+  const d = S.agent.describe(r, task, S.now, start, true);
+  const W = S.agent.words();
+  const status = d.status || r.status;
+  const txt = d.text.replace(/^[^—]+— /, "").replace(W.human, "").trim();
+  const facts = [];
+  const dayHm = (ms) => (localMid(ms) === localMid(start) ? "" : wday(ms) + " ") + hm(ms);
+  if (r.window) {
+    const wEnd = Date.parse(r.window[1]), open = wEnd >= start + 24 * H - 10 * MIN;
+    facts.push([t("window"), `${hm(Date.parse(r.window[0]))}–${open ? "24 h+" : dayHm(wEnd)}`]);
+  }
+  if (r.latest_start) facts.push([t("latest"), dayHm(Date.parse(r.latest_start))]);
+  if (r.safest) facts.push([t("safest") + ` <span class="tag">${t("ours")}</span>`, `${hm(Date.parse(r.safest.start))}–${hm(Date.parse(r.safest.end))}`]);
+  if (d.next) { const x = Date.parse(d.next.status === "GO" ? d.next.plan_start : d.next.earliest_start); facts.push([t("next"), `${wday(x)} ${hm(x)}`]); }
+  const hz = (r.hazards_in_plan || []).map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(S.agent.why(h))}</span>`).join("");
+  const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${esc(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
+  $("#verdict").innerHTML = `<div class="verdict ${status}">
+      <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
+      <p class="vtext">${esc(txt)}</p>
+      ${facts.length ? `<div class="facts">${facts.map(([a, b]) => `<div class="fact"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
+      <div>${hz}${cau}</div>
+      <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
+      <div class="human">${t("human")}</div></div>
+    <div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
+    <div class="legend"><span><i style="background:var(--go)"></i>OK</span><span><i style="background:var(--delay)"></i>&lt;${S.caution}% ${t("caution")}</span><span><i style="background:var(--nogo)"></i>✕</span><span><i style="border:2px solid var(--ink)"></i>plan</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div></div>`;
+  if ($("#startJob")) $("#startJob").onclick = () => { S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
+  $("#askWhy").onclick = () => { go("ask"); addMsg("ai", d.text, { status, by: "rules" }); };
+}
+
+/* ============================================================ ASSISTANT view */
+const chat = [];
+function addMsg(who, text, o = {}) {
+  chat.push({ who, text, ...o });
+  const el = document.createElement("div");
+  el.className = "msg " + who;
+  let body = esc(text);
+  if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${esc(st)}</span>` + esc(text.slice(st.length).replace(/^ — /, "")); }
+  el.innerHTML = body + (who === "ai" && o.by ? `<span class="by">${esc(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  if (o.buttons) {
+    const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "8px";
+    o.buttons.forEach(([label, fn]) => { const b = document.createElement("button"); b.className = "big ghost"; b.style.minHeight = "44px"; b.style.padding = "8px 12px"; b.textContent = label; b.onclick = () => { row.remove(); fn(); }; row.appendChild(b); });
+    el.appendChild(row);
+  }
+  $("#chat").appendChild(el);
+  el.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+async function doAsk(text, fromButton) {
+  if (!text.trim()) return;
+  if (!fromButton || S.view === "ask") addMsg("me", text);
+  const t0 = performance.now();
+  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent" });
+  const ms = Math.round(performance.now() - t0);
+  if (r.intent.tool === "help" && r.intent.clarify === "down") {
+    addMsg("ai", t("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[t("yesDown"), () => doAsk(t("down"), true)], [t("no"), () => {}]] });
+  } else if (r.intent.tool === "help" && r.intent.clarify === "hazard") {
+    const hz = S.agent.words().hz[r.intent.hazard] || "";
+    addMsg("ai", t("askHaz", { h: hz }), { by: r.by, byLabel: r.byLabel, buttons: [[t("yesHaz"), () => { const x = S.agent.tools.report_hazard({ hazard: r.intent.hazard }, S.now); addMsg("ai", x.text, { by: "rules", byLabel: S.agent.words().by.rules }); renderJob(); }], [t("no"), () => {}]] });
+  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms });
+  say(r.text);
+  renderJob();
+  if (r.intent.task && r.intent.task !== S.task) { S.task = r.intent.task; renderTasks(); }
+  if (S.view === "check") renderCheck();
+}
+function renderAI() {
+  const l = Agent.llm, M = Agent.MODELS[S.model] || Agent.MODELS.phone;
+  let h;
+  if (!Agent.hasWebGPU()) h = `<span>${t("aiNo")}</span>`;
+  else if (l.state === "ready") h = `<span>✓ ${t("aiReady", { m: M.label })}</span>`;
+  else if (l.state === "loading") h = `<span>${t("aiLoading", { p: Math.round(100 * (l.progress || 0)) })}</span><span class="bar"><i style="width:${Math.round(100 * (l.progress || 0))}%"></i></span>`;
+  else h = `<span>${t("aiOff")}</span><button id="aiLoad">${t("aiLoad")} (${M.label}, ~${M.gb} GB)</button>${l.state === "error" ? `<span class="small">${esc(l.error || "")}</span>` : ""}`;
+  $("#aiStatus").innerHTML = h;
+  if ($("#aiLoad")) $("#aiLoad").onclick = () => { Agent.loadLLM(S.model, renderAI).then(() => { ls.set("llmLoaded", S.model); renderAI(); }); renderAI(); };
+  $("#quick").innerHTML = t("q").map((x) => `<button>${esc(x)}</button>`).join("");
+  document.querySelectorAll("#quick button").forEach((b) => (b.onclick = () => doAsk(b.textContent)));
+  $("#q").placeholder = t("ph");
+}
+$("#askForm").onsubmit = (e) => { e.preventDefault(); const v = $("#q").value; $("#q").value = ""; doAsk(v); };
+
+/* voice: hold-to-talk (Web Speech API; on-device where the browser supports it) */
+(function voice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("#mic");
+  if (!SR) { mic.style.display = "none"; return; }
+  let rec = null;
+  const startRec = () => {
+    try {
+      rec = new SR(); rec.lang = { en: "en-GB", es: "es-ES", de: "de-DE" }[S.lang]; rec.interimResults = true; rec.maxAlternatives = 1;
+      try { if ("processLocally" in rec) rec.processLocally = !online(); } catch (e) { /* older API */ }
+      let final = "";
+      rec.onresult = (ev) => { let txt = ""; for (const r of ev.results) txt += r[0].transcript; $("#q").value = txt; final = txt; };
+      rec.onend = () => { mic.classList.remove("rec"); if (final.trim()) { $("#q").value = ""; doAsk(final); } };
+      rec.onerror = () => mic.classList.remove("rec");
+      rec.start(); mic.classList.add("rec");
+    } catch (e) { mic.classList.remove("rec"); }
+  };
+  mic.addEventListener("pointerdown", (e) => { e.preventDefault(); startRec(); });
+  ["pointerup", "pointerleave"].forEach((ev) => mic.addEventListener(ev, () => { if (rec) try { rec.stop(); } catch (e) { /* */ } }));
+})();
+
+/* ============================================================ WEEK view */
+function renderWeek() {
+  const wk = Engine.week(S.pack, S.pack.tasks, S.now, S.pack.settings.manager_days, tz());
+  const W = S.agent.words();
+  const order = Object.values(S.pack.tasks).sort((a, b) => (a.role === b.role ? 0 : a.role === "manager" ? -1 : 1));
+  let h = `<tr><th></th>${wk.days.map((d) => `<th>${wday(Date.parse(d + "T12:00:00Z"))}<br><small>${d.slice(8)}</small></th>`).join("")}</tr>`;
+  for (const task of order) {
+    h += `<tr><th class="t">${esc((task.short || {})[S.lang] || task.id)}<br><small class="small">${task.min_hours} h</small></th>`;
+    wk.tasks[task.id].forEach((c, i) => {
+      // the manager plans shifts: show the first window that fits inside working hours; night-only windows are flagged
+      const d0 = localMid(Date.parse(wk.days[i] + "T12:00:00Z")), [w0, w1] = S.pack.settings.workday;
+      const work = c.windows.map(([a, b]) => [Math.max(Date.parse(a), d0 + w0 * H), Math.min(Date.parse(b), d0 + w1 * H)]).filter(([a, b]) => b - a >= task.min_hours * H);
+      c.work = work;
+      const cls = work.length ? "OK" : c.status === "OK" ? "NIGHT" : "NONE";
+      const lab = work.length ? hm(work[0][0]) : c.status === "OK" ? t("night") : esc(W.v[c.main_hazard] || "");
+      h += `<td class="${cls}" data-t="${task.id}" data-i="${i}">${work.length ? "✓" : c.status === "OK" ? "◐" : "✕"}<small>${lab}</small></td>`;
+    });
+    h += "</tr>";
+  }
+  $("#wk").innerHTML = h;
+  $("#wk").querySelectorAll("td").forEach((td) => (td.onclick = () => {
+    const task = S.pack.tasks[td.dataset.t], c = wk.tasks[td.dataset.t][+td.dataset.i];
+    const day = wk.days[+td.dataset.i];
+    $("#dlgBody").innerHTML = `<h3 style="margin:0 0 6px">${esc(task.name[S.lang] || task.id)} · ${wday(Date.parse(day + "T12:00:00Z"), true)} ${day.slice(8)}</h3>
+      <p class="detail">${(c.work || []).length ? c.work.map(([a, b]) => `✓ ${hm(a)} – ${hm(b)}`).join("<br>") + "<br><span class='small'>24 h:</span><br>" : ""}${c.windows.length ? c.windows.map(([a, b]) => `✓ ${hm(Date.parse(a))} – ${Date.parse(b) - Date.parse(a) >= 24 * H ? "…" : hm(Date.parse(b))}`).join("<br>") : "✕ " + esc(W.v[c.main_hazard] || "")}</p>
+      <p class="small">${t("human")}</p>`;
+    $("#dlg").showModal();
+  }));
+}
+
+/* ============================================================ SETTINGS view */
+function renderSettings() {
+  const sw = (id, on) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
+  $("#setCard").innerHTML = `
+    <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+    <label>${t("voice")}</label>${sw("sVoice", S.voice)}
+    <label>${t("sim")}</label>${sw("sSim", S.simOffline)}
+    <label>${t("cloudL")}</label>${sw("sCloud", S.cloud)}
+    <label>${t("model")}</label><select id="sModel">${Object.entries(Agent.MODELS).map(([k, m]) => `<option value="${k}">${m.label} · ${m.gb} GB</option>`).join("")}</select>
+    <label>${t("descent")}</label><input class="num" id="sDesc" type="number" min="5" max="120" step="5" value="${S.descentMin}" style="width:90px">
+    <label>${t("esc")}</label><input class="num" id="sEsc" type="number" min="5" max="60" step="5" value="${S.escalateMin}" style="width:90px">
+    <label>${t("cautionL")}</label><input class="num" id="sCau" type="number" min="0" max="50" step="5" value="${S.caution}" style="width:90px">
+    <button class="big ghost" id="sGround" style="grid-column:1/-1">${t("ground")}</button>
+    <button class="big ghost" id="sReset" style="grid-column:1/-1">${t("reset")}</button>`;
+  $("#sLang").value = S.lang; $("#sModel").value = S.model;
+  $("#sLang").onchange = (e) => { S.lang = e.target.value; ls.set("lang", S.lang); S.agent.setLang(S.lang); renderAll(); };
+  $("#sVoice").onclick = () => { S.voice = !S.voice; ls.set("voice", S.voice); renderSettings(); };
+  $("#sSim").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); renderSettings(); };
+  $("#sCloud").onclick = () => { S.cloud = !S.cloud; ls.set("cloud", S.cloud); renderSettings(); };
+  $("#sModel").onchange = (e) => { S.model = e.target.value; ls.set("model", S.model); renderAI(); };
+  const num = (id, key, cb) => ($(id).onchange = (e) => { S[key] = +e.target.value; ls.set(key, S[key]); cb && cb(); });
+  num("#sDesc", "descentMin", () => (S.agent.state.settings.descentMin = S.descentMin));
+  num("#sEsc", "escalateMin", () => (S.agent.state.settings.escalateMin = S.escalateMin));
+  num("#sCau", "caution", () => (S.agent.state.settings.caution = S.caution / 100));
+  $("#sGround").onclick = () => window.open("ground.html", "_blank");
+  $("#sReset").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("fsa:") && k !== "fsa:llmLoaded").forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } location.reload(); };
+  const W = S.agent.words();
+  $("#thr").innerHTML = `<tr><th>Task</th><th>Condition</th><th>Min. window</th></tr>` + Object.values(S.pack.tasks).map((x) =>
+    x.rules.map((r, i) => `<tr><td>${i ? "" : esc(x.short[S.lang] || x.id)}</td><td>${esc(W.v[r.variable] || r.variable)} ${esc(r.op)} ${r.limit} ${esc(S.pack.units[r.variable] || "")}</td><td>${i ? "" : x.min_hours + " h"}</td></tr>`).join("")).join("");
+  $("#about").innerHTML = `<p><b>Decides:</b> a deterministic engine (all thresholds at once, continuous window, 10-min steps) — GO / DELAY / NO-GO exactly as the organisers define them. <b>Understands:</b> an on-device language model (${esc((Agent.MODELS[S.model] || {}).label || "")}, WebLLM) or keyword rules in EN/ES/DE; it only picks the tool, it never writes a number. <b>Watches:</b> while a job runs, tiered alerts, “${t("down")}” confirmation and escalation to ground; messages queue without signal.</p>
+    <p>Forecast: ${esc(S.pack.source)} Grid point ${esc(JSON.stringify(S.pack.site.grid || ""))}. Issued ${new Date(S.pack.issued).toISOString().slice(0, 16).replace("T", " ")} UTC · ${S.pack.n} steps of ${S.pack.step_min} min.</p>
+    <p>Our additions, labelled in the app: caution margin, safest slot, latest start, hazard reports, safety watch.</p>`;
+}
+
+/* ============================================================ nav + clock */
+function go(v) {
+  S.view = v;
+  document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  if (v === "check") renderCheck(); if (v === "week") renderWeek(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
+  scrollTo(0, 0);
+}
+function renderNav() {
+  $("#nav").innerHTML = ["check", "ask", "week", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
+  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
+  $("#speed").innerHTML = [[1, "1×"], [60, "60×"], [600, "600×"]].map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === S.speed}">${l}</button>`).join("");
+  document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => { S.speed = +b.dataset.s; renderNav(); }));
+}
+function renderAll() {
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  renderNav(); renderTop(); renderTasks(); renderJob(); renderAI(); go(S.view);
+}
+let lastStep = 0;
+setInterval(() => {
+  S.now += 1000 * S.speed;
+  const step = Math.floor(S.now / MIN);
+  if (step !== lastStep) {                        // once per simulated minute
+    lastStep = step;
+    S.agent.tick(S.now);
+    renderTop();
+    if (S.view === "check" && S.speed > 1 && step % 10 === 0) renderCheck();
+  }
+}, 1000);
+$("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); };
+$("#time").onchange = (e) => { S.time = e.target.value; renderCheck(); };
+$("#hm").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.max(task.min_hours, (S.hours || task.min_hours) - 1); renderCheck(); };
+$("#hp").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.min(24, (S.hours || task.min_hours) + 1); renderCheck(); };
+bc && (bc.onmessage = (e) => { if (e.data && e.data.type === "call" && e.data.to === "tech-1") { beep("crit"); addMsg("ai", "📞 " + (e.data.text || "Ground is calling you."), { by: "watch" }); } });
+
+/* ============================================================ boot */
+(async function boot() {
+  let pack;
+  try { pack = await (await fetch("pack.json", { cache: "no-cache" })).json(); }
+  catch (e) { document.body.innerHTML = "<p style='padding:20px'>Forecast pack missing. Run build_pack.py.</p>"; return; }
+  S.pack = pack;
+  S.now = Date.parse(pack.now);                   // the organisers' forecast is treated as "now" (Q&A); the demo clock starts there
+  S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
+  renderAll();
+  addMsg("ai", S.agent.words().help, { by: "rules", byLabel: S.agent.words().by.rules });
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (ls.get("llmLoaded", null) && Agent.hasWebGPU()) Agent.loadLLM(ls.get("llmLoaded"), renderAI).then(renderAI);   // weights are cached: no download
+})();
+</script>
+</body>
+</html>

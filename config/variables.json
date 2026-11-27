@@ -1,0 +1,67 @@
+{
+ "wind_speed": {
+  "api": [
+   "ws_10m"
+  ],
+  "agg": "first",
+  "unit": "m/s"
+ },
+ "wind_gust": {
+  "api": [
+   "wg_10m"
+  ],
+  "agg": "first",
+  "unit": "m/s"
+ },
+ "temperature": {
+  "api": [
+   "t_2m"
+  ],
+  "agg": "first",
+  "unit": "\u00b0C"
+ },
+ "humidity": {
+  "api": [
+   "r_50m"
+  ],
+  "agg": "first",
+  "unit": "%"
+ },
+ "precipitation": {
+  "api": [
+   "tp"
+  ],
+  "agg": "first",
+  "unit": "mm"
+ },
+ "blade_ice": {
+  "api": [
+   "ia_bld1",
+   "ia_bld2",
+   "ia_bld3"
+  ],
+  "agg": "max",
+  "unit": "kg/m\u00b2"
+ },
+ "lightning": {
+  "api": [
+   "lpi"
+  ],
+  "agg": "first",
+  "unit": "%"
+ },
+ "visibility": {
+  "api": [
+   "vis"
+  ],
+  "agg": "first",
+  "unit": "m"
+ },
+ "dew_point": {
+  "api": [
+   "d_2m"
+  ],
+  "agg": "first",
+  "unit": "\u00b0C"
+ }
+}

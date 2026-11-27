@@ -1,0 +1,5 @@
+# Blind test — each teammate adds ~30 lines WITHOUT reading app/rules.js. Format:  text | tool | task
+# tools: check_task find_window conditions_now week_overview report_hazard confirm_down acknowledge help
+# tasks: site_access major_corrective crane blade_replacement blade_delamination inspection   (- if none)
+can we do the crane lift at 9 | check_task | crane
+oye ya estoy abajo | confirm_down | -

@@ -1,0 +1,494 @@
+/* On-device safety agent.
+ *
+ *   understand  →  the technician's words (typed or spoken, EN/ES/DE) become ONE tool call:
+ *                  on-device LLM (WebLLM, JSON-schema constrained)  →  cloud LLM via our server (if signal)  →  keyword rules.
+ *   act         →  the tool runs the deterministic engine (engine.js). The engine decides GO / DELAY / NO-GO.
+ *   answer      →  a fixed template (EN/ES/DE) fills in the engine's numbers: no number reaches the technician
+ *                  that the engine did not compute. (verifyNumbers() is the check for any future LLM-worded reply.)
+ *   watch       →  while a job is running: tiered alerts, "Got it", "I'm down", escalation to ground.
+ *
+ * Pattern from field deployments (Crane AI EaseHealth, Kakao Mobility, Apple Foundation Models tool calling):
+ * the model never produces the safety-critical output; it only routes the question and words the answer.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./engine.js"), require("./rules.js"));
+  else root.Agent = factory(root.Engine, root.Rules);
+})(typeof self !== "undefined" ? self : this, function (E, R) {
+  "use strict";
+  const H = 3600000, MIN = 60000;
+  const TOOLS = ["check_task", "find_window", "conditions_now", "week_overview", "report_hazard", "confirm_down", "acknowledge", "help"];
+  const HAZ = ["lightning", "wind", "rain", "ice", "fog", "other"];
+  const DAYS = ["today", "tomorrow", "day_after", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const MODELS = {
+    small: { id: "Qwen3.5-0.8B-q4f16_1-MLC", gb: 1.6, label: "Qwen3.5 0.8B" },
+    phone: { id: "Qwen3.5-2B-q4f16_1-MLC", gb: 2.2, label: "Qwen3.5 2B" },
+    laptop: { id: "Qwen3.5-4B-q4f16_1-MLC", gb: 3.4, label: "Qwen3.5 4B" },
+  };
+
+  // ------------------------------------------------------------------ words
+  const W = {
+    en: {
+      GO: "GO", DELAY: "DELAY", NO_GO: "NO-GO", NO_DATA: "NO DATA",
+      go: "{task} {day} {a}–{b}: all limits met for the whole window. Latest start {latest}.",
+      goOpen: "{task} {day} {a}–{b}: all limits met for the whole window, and conditions stay good for the rest of the working day.",
+      goCaution: "Close to the limit: {list}.",
+      delay: "Not at {a}: {why}. Next safe window {day2} {c}–{d} (start by {latest}).",
+      nogo: "No continuous {h} h window in the next {hz} h. Main issue: {why}.",
+      nogoNext: "Next possible window: {day} {a}–{b}.",
+      nogoNone: "Nothing suitable in the forecast. Talk to your site manager.",
+      safest: "Safest slot: {day} {a}–{b} (furthest from the limits).",
+      human: "Final authorisation stays with your supervisor.",
+      nodata: "No forecast for that time. Update the forecast when you have signal.",
+      now: "Now ({t}): wind {ws} m/s, gusts {wg} m/s, {temp} °C, rain {tp} mm, lightning {lpi} %.",
+      nowNext: "Next change for {task}: {why}.",
+      week: "Next 7 days: {list}.",
+      weekNone: "none",
+      reported: "Logged: {haz}. Treat it as NO-GO for the next 2 h. Ground has been told{queued}.",
+      queued: " (queued — will send when there is signal)",
+      down: "Thanks — you are down. Job closed and ground informed{queued}.",
+      downNoJob: "Noted: you are on the ground{queued}.",
+      ack: "Got it — alert acknowledged.",
+      help: "Try: “Can I do the inspection at 10?”, “When can we repair the blade?”, “I'm down”, “I see lightning”.",
+      whichTask: "Which task? Inspection, blade repair, blade swap, crane, major repair or site access.",
+      hz: { lightning: "lightning", wind: "strong wind", rain: "rain", ice: "ice", fog: "low visibility", other: "a hazard" },
+      v: { wind_speed: "wind", wind_gust: "gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice",
+        temperature: "temperature", humidity: "humidity", visibility: "visibility" },
+      why: "{v} {worst} {u} (limit {op} {lim}) from {t}",
+      alert: {
+        info: "Heads-up: {why}. Plan to be down by {down}.",
+        warn: "Start coming down now — be down by {down}. Reason: {why}.",
+        crit: "STOP AND COME DOWN NOW. {why}.",
+        end: "Your planned window ends at {t}. Finish and come down.",
+        esc: "No “I'm down” from you after {m} min. Ground has been alerted{queued}.",
+        rep: "You reported {haz}. Stop and come down.",
+      },
+      day: { today: "today", tomorrow: "tomorrow" },
+      by: { llm: "on-device AI", cloud: "cloud AI", rules: "on-device rules" },
+    },
+    es: {
+      GO: "GO", DELAY: "ESPERAR", NO_GO: "NO-GO", NO_DATA: "SIN DATOS",
+      go: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana. Empieza como tarde a las {latest}.",
+      goOpen: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana, y sigue bien el resto de la jornada.",
+      goCaution: "Cerca del límite: {list}.",
+      delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (empieza antes de las {latest}).",
+      nogo: "No hay ventana continua de {h} h en las próximas {hz} h. Motivo principal: {why}.",
+      nogoNext: "Próxima ventana posible: {day} {a}–{b}.",
+      nogoNone: "Nada adecuado en la previsión. Habla con tu jefe de parque.",
+      safest: "Hueco más seguro: {day} {a}–{b} (lo más lejos de los límites).",
+      human: "La autorización final la da tu supervisor.",
+      nodata: "No hay previsión para esa hora. Actualiza cuando tengas cobertura.",
+      now: "Ahora ({t}): viento {ws} m/s, rachas {wg} m/s, {temp} °C, lluvia {tp} mm, rayos {lpi} %.",
+      nowNext: "Próximo cambio para {task}: {why}.",
+      week: "Próximos 7 días: {list}.",
+      weekNone: "ninguna",
+      reported: "Registrado: {haz}. Considéralo NO-GO las próximas 2 h. Avisado a tierra{queued}.",
+      queued: " (en cola — se enviará cuando haya cobertura)",
+      down: "Perfecto, estás abajo. Trabajo cerrado y tierra avisada{queued}.",
+      downNoJob: "Anotado: estás en el suelo{queued}.",
+      ack: "Entendido — aviso confirmado.",
+      help: "Prueba: «¿Puedo hacer la inspección a las 10?», «¿Cuándo podemos reparar la pala?», «Estoy abajo», «Veo rayos».",
+      whichTask: "¿Qué tarea? Inspección, reparación de pala, cambio de pala, grúa, correctivo o acceso.",
+      hz: { lightning: "rayos", wind: "viento fuerte", rain: "lluvia", ice: "hielo", fog: "poca visibilidad", other: "un peligro" },
+      v: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala",
+        temperature: "temperatura", humidity: "humedad", visibility: "visibilidad" },
+      why: "{v} {worst} {u} (límite {op} {lim}) desde las {t}",
+      alert: {
+        info: "Atención: {why}. Planifica estar abajo antes de las {down}.",
+        warn: "Empieza a bajar ya — abajo antes de las {down}. Motivo: {why}.",
+        crit: "PARA Y BAJA YA. {why}.",
+        end: "Tu ventana termina a las {t}. Acaba y baja.",
+        esc: "Sin «Estoy abajo» tras {m} min. Se ha avisado a tierra{queued}.",
+        rep: "Has avisado de {haz}. Para y baja.",
+      },
+      day: { today: "hoy", tomorrow: "mañana" },
+      by: { llm: "IA en el móvil", cloud: "IA en la nube", rules: "reglas en el móvil" },
+    },
+    de: {
+      GO: "GO", DELAY: "WARTEN", NO_GO: "NO-GO", NO_DATA: "KEINE DATEN",
+      go: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten. Spätester Beginn {latest}.",
+      goOpen: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten, und es bleibt den restlichen Arbeitstag gut.",
+      goCaution: "Nahe am Grenzwert: {list}.",
+      delay: "Nicht um {a}: {why}. Nächstes sicheres Fenster {day2} {c}–{d} (Beginn bis {latest}).",
+      nogo: "Kein durchgehendes {h}-h-Fenster in den nächsten {hz} h. Hauptgrund: {why}.",
+      nogoNext: "Nächstes mögliches Fenster: {day} {a}–{b}.",
+      nogoNone: "Nichts Passendes in der Prognose. Sprich mit der Parkleitung.",
+      safest: "Sicherstes Fenster: {day} {a}–{b} (am weitesten von den Grenzwerten).",
+      human: "Die endgültige Freigabe gibt dein Vorgesetzter.",
+      nodata: "Keine Prognose für diese Zeit. Bei Netz aktualisieren.",
+      now: "Jetzt ({t}): Wind {ws} m/s, Böen {wg} m/s, {temp} °C, Regen {tp} mm, Blitz {lpi} %.",
+      nowNext: "Nächste Änderung für {task}: {why}.",
+      week: "Nächste 7 Tage: {list}.",
+      weekNone: "keine",
+      reported: "Erfasst: {haz}. Die nächsten 2 h gilt NO-GO. Boden informiert{queued}.",
+      queued: " (in Warteschlange — wird bei Netz gesendet)",
+      down: "Danke — du bist unten. Auftrag geschlossen, Boden informiert{queued}.",
+      downNoJob: "Notiert: du bist am Boden{queued}.",
+      ack: "Verstanden — Warnung bestätigt.",
+      help: "Versuch: „Kann ich die Inspektion um 10 machen?“, „Wann können wir das Blatt reparieren?“, „Ich bin unten“, „Ich sehe Blitze“.",
+      whichTask: "Welche Aufgabe? Inspektion, Blattreparatur, Blatttausch, Kran, Instandsetzung oder Zugang.",
+      hz: { lightning: "Blitze", wind: "starken Wind", rain: "Regen", ice: "Eis", fog: "schlechte Sicht", other: "eine Gefahr" },
+      v: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis",
+        temperature: "Temperatur", humidity: "Feuchte", visibility: "Sicht" },
+      why: "{v} {worst} {u} (Grenze {op} {lim}) ab {t}",
+      alert: {
+        info: "Hinweis: {why}. Plane, bis {down} unten zu sein.",
+        warn: "Jetzt absteigen — unten bis {down}. Grund: {why}.",
+        crit: "STOPP, SOFORT ABSTEIGEN. {why}.",
+        end: "Dein Fenster endet um {t}. Abschließen und absteigen.",
+        esc: "Kein „Ich bin unten“ nach {m} min. Boden wurde alarmiert{queued}.",
+        rep: "Du hast {haz} gemeldet. Stopp und absteigen.",
+      },
+      day: { today: "heute", tomorrow: "morgen" },
+      by: { llm: "KI auf dem Handy", cloud: "Cloud-KI", rules: "Regeln auf dem Handy" },
+    },
+  };
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] === undefined || o[k] === null ? "" : o[k]));
+
+  // ------------------------------------------------------------------ keyword understanding → rules.js
+  const WD = R.WD;
+  const parseKeywords = (text, uiLang) => { const p = R.parse(text, uiLang); delete p.norm; return p; };
+  const detectLang = (text, fb) => R.detectLang(R.normalise(text).t, fb);
+
+  // ------------------------------------------------------------------ on-device LLM (WebLLM) — optional
+  const llm = { engine: null, state: "off", progress: 0, model: null, error: null };
+  const hasWebGPU = () => typeof navigator !== "undefined" && !!navigator.gpu;
+  function pickModel() {
+    const mobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
+    const mem = (typeof navigator !== "undefined" && navigator.deviceMemory) || 8;
+    if (mobile) return mem >= 8 ? "phone" : "small";
+    return "laptop";
+  }
+  async function loadLLM(which, onProgress) {
+    if (llm.engine && llm.model === (MODELS[which] || {}).id) return true;
+    if (!hasWebGPU()) { llm.state = "unsupported"; onProgress && onProgress(llm); return false; }
+    const m = MODELS[which] || MODELS[pickModel()];
+    llm.state = "loading"; llm.progress = 0; llm.model = m.id; onProgress && onProgress(llm);
+    try {
+      const webllm = await import("./vendor/web-llm.js");
+      if (llm.engine) { try { await llm.engine.unload(); } catch (e) { /* */ } }
+      llm.engine = await webllm.CreateMLCEngine(m.id, {
+        initProgressCallback: (p) => { llm.progress = p.progress || 0; llm.text = p.text; onProgress && onProgress(llm); },
+      });
+      llm.state = "ready"; onProgress && onProgress(llm);
+      return true;
+    } catch (e) {
+      llm.state = "error"; llm.error = String((e && e.message) || e); llm.engine = null; onProgress && onProgress(llm);
+      return false;
+    }
+  }
+
+  // grammar-friendly schema: every field required, "none" instead of null (no union types for the JSON grammar engine)
+  function intentSchema(taskIds) {
+    return {
+      type: "object",
+      properties: {
+        tool: { type: "string", enum: TOOLS },
+        task: { type: "string", enum: [...taskIds, "none"] },
+        day: { type: "string", enum: [...DAYS, "none"] },
+        time: { type: "string", pattern: "^(none|([01][0-9]|2[0-3]):[0-5][0-9])$" },
+        hours: { type: "number" },
+        hazard: { type: "string", enum: [...HAZ, "none"] },
+        lang: { type: "string", enum: ["en", "es", "de"] },
+      },
+      required: ["tool", "task", "day", "time", "hours", "hazard", "lang"],
+    };
+  }
+  function systemPrompt(taskIds) {
+    return [
+      "You route questions from wind-turbine technicians to ONE tool. Reply with JSON only.",
+      "Tools: check_task (can I do task X at time/day?), find_window (when can I do X?), conditions_now (weather now),",
+      "week_overview (7-day plan for all tasks), report_hazard (technician SEES/HEARS a hazard on site),",
+      "confirm_down (technician says they are down/on the ground), acknowledge (ok/got it), help (anything else).",
+      "Tasks: " + taskIds.join(", ") + ". Use \"none\" (or hours 0) when not said. time is 24h HH:MM. lang = language of the message.",
+      "Task hints: blade_delamination = blade repair/resin/leading edge; blade_replacement = swap/change a blade; major_corrective = gearbox/generator/big repair; site_access = drive/get into the site.",
+      "Safety: 'going down', 'not down yet', 'voy bajando', 'noch nicht unten' are acknowledge, NOT confirm_down.",
+      "Examples:",
+      '"¿Puedo hacer la inspección a las 10?" -> {"tool":"check_task","task":"inspection","day":"none","time":"10:00","hours":0,"hazard":"none","lang":"es"}',
+      '"When can we swap the blade tomorrow?" -> {"tool":"find_window","task":"blade_replacement","day":"tomorrow","time":"none","hours":0,"hazard":"none","lang":"en"}',
+      '"Ich bin unten" -> {"tool":"confirm_down","task":"none","day":"none","time":"none","hours":0,"hazard":"none","lang":"de"}',
+      '"Veo rayos al oeste" -> {"tool":"report_hazard","task":"none","day":"none","time":"none","hours":0,"hazard":"lightning","lang":"es"}',
+      '"Kran morgen um 8 für 6 Stunden?" -> {"tool":"check_task","task":"crane","day":"tomorrow","time":"08:00","hours":6,"hazard":"none","lang":"de"}',
+      '"how windy is it now" -> {"tool":"conditions_now","task":"none","day":"none","time":"none","hours":0,"hazard":"wind","lang":"en"}',
+      '"voy bajando" -> {"tool":"acknowledge","task":"none","day":"none","time":"none","hours":0,"hazard":"none","lang":"es"}',
+    ].join("\n");
+  }
+  function validIntent(o, taskIds) {
+    if (!o || typeof o !== "object" || !TOOLS.includes(o.tool)) return null;
+    const out = { tool: o.tool, task: taskIds.includes(o.task) ? o.task : null, day: DAYS.includes(o.day) ? o.day : null,
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(o.time || "") ? o.time : null,
+      hours: typeof o.hours === "number" && o.hours > 0 && o.hours <= 24 ? o.hours : null,
+      hazard: HAZ.includes(o.hazard) ? o.hazard : null, lang: ["en", "es", "de"].includes(o.lang) ? o.lang : null };
+    if ((out.tool === "check_task" || out.tool === "find_window") && !out.task) return { ...out, tool: out.tool };
+    return out;
+  }
+  // WebLLM options differ between model builds: try the strictest request first, remember what works.
+  let llmMode = 0;
+  async function llmRaw(messages, taskIds) {
+    const schema = JSON.stringify(intentSchema(taskIds));
+    const modes = [
+      { response_format: { type: "json_object", schema }, extra_body: { enable_thinking: false } },
+      { response_format: { type: "json_object", schema } },
+      { response_format: { type: "json_object" } },
+    ];
+    let err;
+    for (let m = llmMode; m < modes.length; m++) {
+      try {
+        const r = await llm.engine.chat.completions.create({ messages, temperature: 0, max_tokens: 120, ...modes[m] });
+        llmMode = m;
+        return r.choices[0].message.content;
+      } catch (e) { err = e; }
+    }
+    throw err;
+  }
+  async function llmIntent(text, taskIds, history) {
+    if (!llm.engine) return null;
+    const msgs = [{ role: "system", content: systemPrompt(taskIds) }];
+    for (const h of (history || []).slice(-2)) msgs.push({ role: "user", content: h });
+    msgs.push({ role: "user", content: text });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const raw = await llmRaw(msgs, taskIds);
+        const v = validIntent(JSON.parse(raw.replace(/^[^{]*/, "").replace(/[^}]*$/, "")), taskIds);
+        if (v) return v;
+      } catch (e) { /* retry once, then fall back to rules */ }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ cloud LLM through our server (no key on the phone)
+  async function cloudIntent(text, taskIds, lang, url) {
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(url || "/api/intent", { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
+        body: JSON.stringify({ text, tasks: taskIds, lang, system: systemPrompt(taskIds), schema: intentSchema(taskIds) }) });
+      clearTimeout(to);
+      if (!r.ok) return null;
+      return validIntent(await r.json(), taskIds);
+    } catch (e) { return null; }
+  }
+
+  // ------------------------------------------------------------------ guardrail for LLM-worded answers
+  function numbersIn(s) { return (s.match(/\d{1,2}:\d{2}|\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", ".")); }
+  function verifyNumbers(text, facts) {
+    const allowed = new Set(numbersIn(facts));
+    return numbersIn(text).every((n) => allowed.has(n) || allowed.has(String(parseFloat(n))));
+  }
+
+  // ------------------------------------------------------------------ the agent
+  function create(pack, opts = {}) {
+    const st = { lang: opts.lang || "en", lastTask: null, history: [], job: null, alerts: [], reports: [],
+      settings: Object.assign({ descentMin: 30, infoMin: 90, escalateMin: 15, caution: pack.settings.caution }, opts.settings || {}) };
+    const tz = pack.site.tz;
+    const taskIds = Object.keys(pack.tasks);
+    const unit = (v) => (pack.units[v] || "").replace("kg/m²", "kg/m²");
+
+    const L = () => W[st.lang] || W.en;
+    const hm = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+    function dayName(ms, now) {
+      const [y, m, d] = E.localParts(now, tz), m0 = E.localMidnight(y, m, d, tz);
+      const k = Math.floor((ms - m0) / (24 * H));
+      if (k === 0) return L().day.today;
+      if (k === 1) return L().day.tomorrow;
+      return new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "long" }).format(new Date(ms));
+    }
+    const when = (ms, now) => { const d = dayName(ms, now); return (d === L().day.today ? "" : d + " ") + hm(ms); };
+    function inWorkday(ms, hours) {
+      const h = +new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+      return h >= pack.settings.workday[0] && h + hours <= pack.settings.workday[1];
+    }
+    const taskName = (id) => (pack.tasks[id].name || {})[st.lang] || id;
+    const shortName = (id) => (pack.tasks[id].short || {})[st.lang] || id;
+    const fmtNum = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
+    function why(h) {
+      return fill(L().why, { v: L().v[h.variable] || h.variable, worst: fmtNum(h.worst), u: unit(h.variable), op: h.op, lim: h.limit, t: hm(Date.parse(h.from)) });
+    }
+
+    // resolve day/time words → planned start (ms)
+    function resolveStart(it, now) {
+      const [y, m, d] = E.localParts(now, tz);
+      let off = 0;
+      if (it.day === "tomorrow") off = 1; else if (it.day === "day_after") off = 2;
+      else if (it.day && WD[it.day]) {
+        const wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(it.day);
+        const cur = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); off = (wd - cur + 7) % 7;
+      }
+      let t;
+      if (it.time) { const [hh, mm] = it.time.split(":").map(Number); t = E.localMidnight(y, m, d + off, tz) + hh * H + mm * MIN; }
+      else if (off === 0) t = now;
+      else t = E.localMidnight(y, m, d + off, tz) + pack.settings.workday[0] * H;
+      const step = pack.step_min * MIN;
+      t = Math.ceil(t / step) * step;
+      return Math.max(t, Math.floor(now / step) * step);
+    }
+
+    // reports from the technician override the forecast for 2 h (NO-GO)
+    function activeReport(now) { return st.reports.find((r) => now - r.at < 2 * H) || null; }
+
+    // ---------------- tools
+    const tools = {
+      check_task(it, now) {
+        if (!it.task) return { text: L().whichTask };
+        const task = pack.tasks[it.task], start = resolveStart(it, now);
+        const r = E.assess(pack, task, start, { planHours: it.hours, horizonH: pack.settings.tech_horizon_h, caution: st.settings.caution });
+        return describe(r, task, now, start);
+      },
+      find_window(it, now) {
+        if (!it.task) return { text: L().whichTask };
+        const task = pack.tasks[it.task], start = resolveStart(it, now);
+        const r = E.assess(pack, task, start, { planHours: it.hours, horizonH: pack.settings.tech_horizon_h, caution: st.settings.caution });
+        return describe(r, task, now, start, true);
+      },
+      conditions_now(it, now) {
+        const v = E.valuesAt(pack, now);
+        const f = (x) => (x === null || x === undefined ? "–" : fmtNum(x));
+        let text = fill(L().now, { t: hm(now), ws: f(v.wind_speed), wg: f(v.wind_gust), temp: f(v.temperature), tp: f(v.precipitation), lpi: f(v.lightning) });
+        const tid = it.task || st.lastTask;
+        if (tid) {
+          const r = E.assess(pack, pack.tasks[tid], now, { horizonH: 12 });
+          const all = E.assess(pack, pack.tasks[tid], now, { planHours: 12, horizonH: 12 });
+          if (all.hazards_in_plan && all.hazards_in_plan[0]) text += " " + fill(L().nowNext, { task: shortName(tid), why: why(all.hazards_in_plan[0]) });
+          return { text, result: r };
+        }
+        return { text };
+      },
+      week_overview(it, now) {
+        const wk = E.week(pack, pack.tasks, now, pack.settings.manager_days, tz);
+        const parts = taskIds.map((tid) => {
+          const ok = wk.tasks[tid].map((c, i) => (c.status === "OK" ? i : -1)).filter((i) => i >= 0);
+          return shortName(tid) + ": " + (ok.length ? ok.map((i) => dayShort(Date.parse(wk.days[i] + "T12:00:00Z"))).join(" ") : L().weekNone);
+        });
+        return { text: fill(L().week, { list: parts.join(" · ") }), week: wk };
+      },
+      report_hazard(it, now) {
+        const haz = it.hazard || "other";
+        st.reports.unshift({ at: now, hazard: haz });
+        const q = opts.send ? opts.send({ type: "report", hazard: haz, at: now, job: st.job && st.job.task }) : false;
+        if (st.job) raise("crit", fill(L().alert.rep, { haz: L().hz[haz] }), now, "report");
+        return { text: fill(L().reported, { haz: L().hz[haz], queued: q === "queued" ? L().queued : "" }), status: "NO_GO" };
+      },
+      confirm_down(it, now) {
+        const job = st.job;
+        const q = opts.send ? opts.send({ type: "down", at: now, job: job && job.task }) : false;
+        if (job) { job.down = now; st.job = null; st.alerts.forEach((a) => (a.closed = true)); }
+        return { text: fill(job ? L().down : L().downNoJob, { queued: q === "queued" ? L().queued : "" }) };
+      },
+      acknowledge(it, now) {
+        const a = st.alerts.find((x) => !x.acked && !x.closed);
+        if (a) { a.acked = now; opts.send && opts.send({ type: "ack", at: now, level: a.level, job: st.job && st.job.task }); }
+        return { text: L().ack };
+      },
+      help() { return { text: L().help }; },
+    };
+    const dayShort = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "short" }).format(new Date(ms));
+
+    function describe(r, task, now, start, wantWindow) {
+      const l = L(), out = { result: r, status: r.status };
+      if (r.status === "NO_DATA") return { ...out, text: l.nodata };
+      const rep = activeReport(now);
+      if (rep && start - rep.at < 2 * H) {
+        out.status = "NO_GO";
+        return { ...out, text: `${l.NO_GO} — ${fill(l.reported, { haz: l.hz[rep.hazard], queued: "" })}` };
+      }
+      const lines = [];
+      const a = Date.parse(r.plan_start), b = Date.parse(r.plan_end);
+      if (r.status === "GO") {
+        const lt = Date.parse(r.latest_start), dayEnd = E.localMidnight(...E.localParts(a, tz), tz) + pack.settings.workday[1] * H;
+        lines.push(fill(lt + (b - a) >= dayEnd ? l.goOpen : l.go, { task: taskName(task.id), day: dayName(a, now), a: hm(a), b: hm(b), latest: when(lt, now) }));
+        if (r.caution && r.caution.length) {
+          const names = r.caution.map((k) => l.v[k.split(" ")[0]] || k);
+          lines.push(fill(l.goCaution, { list: [...new Set(names)].join(", ") }));
+          out.caution = true;
+        }
+      } else if (r.status === "DELAY") {
+        const c = Date.parse(r.earliest_start), d = Date.parse(r.window[1]);
+        lines.push(fill(l.delay, { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
+      } else {
+        const main = r.hazards_in_plan[0];
+        lines.push(fill(l.nogo, { h: task.min_hours, hz: r.horizon_h, why: main ? why(main) : "–" }));
+        const later = E.assess(pack, task, start, { horizonH: 24 * pack.settings.manager_days });
+        if (later.status !== "NO_GO" && later.status !== "NO_DATA") {
+          const x = Date.parse(later.status === "GO" ? later.plan_start : later.earliest_start);
+          lines.push(fill(l.nogoNext, { day: dayName(x, now), a: hm(x), b: when(Date.parse(later.window[1]), x) }));
+          out.next = later;
+        } else lines.push(l.nogoNone);
+      }
+      if (r.safest && (wantWindow || r.status !== "GO")) {
+        const s = Date.parse(r.safest.start);
+        if (s !== a && inWorkday(s, task.min_hours)) lines.push(fill(l.safest, { day: dayName(s, now), a: hm(s), b: hm(Date.parse(r.safest.end)) }));
+      }
+      lines.push(l.human);
+      return { ...out, text: `${l[r.status]} — ${lines.join(" ")}` };
+    }
+
+    // ---------------- ask: understand → act → answer
+    async function ask(text, ctx = {}) {
+      const now = ctx.now;
+      let it = null, by = "rules";
+      const kw = parseKeywords(text, st.lang);
+      const fast = ["confirm_down", "report_hazard"].includes(kw.tool);       // safety words never wait for a model
+      if (!fast && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
+      if (!fast && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl); if (it) by = "cloud"; }
+      if (!it) it = kw;
+      if (!it.task && (it.tool === "check_task" || it.tool === "find_window" || it.tool === "conditions_now")) it.task = kw.task || st.lastTask;
+      if (!it.time && kw.time) it.time = kw.time;
+      if (!it.day && kw.day) it.day = kw.day;
+      if (it.lang && ctx.followLang !== false) st.lang = it.lang;
+      if (it.task) st.lastTask = it.task;
+      st.history.push(text); st.history = st.history.slice(-4);
+      const res = tools[it.tool](it, now);
+      return Object.assign({ intent: it, by, byLabel: L().by[by] }, res);
+    }
+
+    // ---------------- watch: alerts while a job runs
+    function startJob(taskId, start, hours, now) {
+      const task = pack.tasks[taskId];
+      const h = Math.max(hours || task.min_hours, task.min_hours);
+      st.job = { task: taskId, start, end: start + h * H, startedAt: now, fired: {} };
+      st.alerts = [];
+      opts.send && opts.send({ type: "job_start", task: taskId, start, end: st.job.end, at: now });
+      return st.job;
+    }
+    function raise(level, text, now, key) {
+      const a = { id: `${level}:${key}:${now}`, level, text, at: now, acked: null, closed: false };
+      st.alerts.unshift(a);
+      const q = opts.send ? opts.send({ type: "alert", level, text, at: now, job: st.job && st.job.task }) : false;
+      opts.onAlert && opts.onAlert(a, q);
+      return a;
+    }
+    function tick(now) {
+      const job = st.job;
+      if (!job) return null;
+      const l = L(), task = pack.tasks[job.task], f = job.fired;
+      // first breach between now and the end of the job (+30 min to see what comes)
+      const r = E.assess(pack, task, Math.max(now, job.start), { planHours: Math.max(0.17, (job.end - Math.max(now, job.start)) / H + 0.5), horizonH: 24 });
+      const hz = (r.hazards_in_plan || []).filter((h) => Date.parse(h.to) > now);
+      const first = hz[0];
+      const live = new Set(hz.map((h) => h.rule));
+      for (const k of Object.keys(f.lvl || {})) if (!live.has(k)) delete f.lvl[k];     // rule cleared → a new episode may alert again
+      f.lvl = f.lvl || {};
+      if (first) {
+        const t = Date.parse(first.from), lead = (t - now) / MIN, key = first.rule, rank = { info: 1, warn: 2, crit: 3 };
+        const down = hm(Math.max(now, t - st.settings.descentMin * MIN));
+        const level = lead <= 0 ? "crit" : lead <= st.settings.descentMin + 15 ? "warn" : lead <= st.settings.infoMin ? "info" : null;
+        if (level && (rank[f.lvl[key]] || 0) < rank[level]) {
+          f.lvl[key] = level;
+          raise(level, fill(l.alert[level], { why: why(first), down }), now, key);
+        }
+      }
+      if (now >= job.end - 15 * MIN && !f.end) { f.end = now; raise("info", fill(l.alert.end, { t: hm(job.end) }), now, "end"); }
+      // escalation: a critical alert without "I'm down"
+      const crit = st.alerts.find((a) => a.level === "crit" && !a.closed);
+      if (crit && !f.esc && now - crit.at >= st.settings.escalateMin * MIN) {
+        f.esc = now;
+        const q = opts.send ? opts.send({ type: "escalate", at: now, job: job.task, text: crit.text }) : false;
+        const a = { id: "esc:" + now, level: "esc", text: fill(l.alert.esc, { m: st.settings.escalateMin, queued: q === "queued" ? l.queued : "" }), at: now, acked: null, closed: false };
+        st.alerts.unshift(a); opts.onAlert && opts.onAlert(a, q);
+      }
+      return { job, hazards: hz };
+    }
+
+    return { ask, tools, tick, startJob, state: st, describe, setLang: (l) => (st.lang = l), words: () => L(), hm, dayName, taskName, shortName, why };
+  }
+
+  return { create, llmRaw, llmMode: () => llmMode, parseKeywords, detectLang, llm, loadLLM, hasWebGPU, pickModel, MODELS, verifyNumbers, intentSchema, systemPrompt, validIntent, W };
+});

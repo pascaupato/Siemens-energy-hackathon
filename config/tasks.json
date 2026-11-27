@@ -1,0 +1,20 @@
+{
+  "site_access": {"role": "manager", "priority": "critical",
+    "name": {"en": "Site access & work authorisation", "es": "Acceso al parque y autorización", "de": "Zugang & Arbeitsfreigabe"},
+    "short": {"en": "Site access", "es": "Acceso", "de": "Zugang"}},
+  "major_corrective": {"role": "manager", "priority": "high",
+    "name": {"en": "Major corrective maintenance", "es": "Mantenimiento correctivo mayor", "de": "Große Instandsetzung"},
+    "short": {"en": "Major repair", "es": "Correctivo", "de": "Instandsetzung"}},
+  "crane": {"role": "manager", "priority": "medium",
+    "name": {"en": "Crane operation", "es": "Operación con grúa", "de": "Kranarbeiten"},
+    "short": {"en": "Crane", "es": "Grúa", "de": "Kran"}},
+  "blade_replacement": {"role": "technician", "priority": "critical",
+    "name": {"en": "Blade replacement", "es": "Cambio de pala", "de": "Blatttausch"},
+    "short": {"en": "Blade swap", "es": "Cambio pala", "de": "Blatttausch"}},
+  "blade_delamination": {"role": "technician", "priority": "high",
+    "name": {"en": "Blade delamination repair", "es": "Reparación de delaminación", "de": "Delaminationsreparatur"},
+    "short": {"en": "Blade repair", "es": "Reparación pala", "de": "Blattreparatur"}},
+  "inspection": {"role": "technician", "priority": "medium",
+    "name": {"en": "Routine inspection", "es": "Inspección rutinaria", "de": "Routineinspektion"},
+    "short": {"en": "Inspection", "es": "Inspección", "de": "Inspektion"}}
+}

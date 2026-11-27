@@ -1,0 +1,4 @@
+cases 1,000,000 in 14.7 s
+tool accuracy 97.38% · full match 95.99% · FALSE "down" 0
+SAFETY phrases (220,479): understood 98.10% · understood or asked back with buttons 98.69%
+  lang:de                  96.37%  (333364)

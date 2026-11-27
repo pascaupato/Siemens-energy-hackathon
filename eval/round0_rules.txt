@@ -1,0 +1,29 @@
+cases 200,000 in 2.0 s
+tool accuracy 59.14% · full match 45.35% · FALSE "down" 1073 · missed safety 26225
+  lang:de                  42.63%  (66479)
+  lang:en                  46.64%  (66508)
+  lang:es                  46.77%  (67013)
+  noise:0                  54.41%  (50028)
+  noise:1                  46.72%  (89968)
+  noise:2                  35.74%  (60004)
+  tool:acknowledge         26.97%  (16007)
+  tool:check_task          49.51%  (59972)
+  tool:conditions_now      49.12%  (16136)
+  tool:confirm_down        48.86%  (19950)
+  tool:find_window         25.57%  (39881)
+  tool:help                99.97%  (11934)
+  tool:report_hazard       33.52%  (24101)
+  tool:week_overview       73.29%  (12019)
+false down examples: [
+  'todavía no estoy abajo',
+  'todavia no estoy abajo',
+  'aún no he bajado dame 10 minutos',
+  'bueno aun no he bajado dame 10 minutos',
+  'todavía no estoy abajo',
+  'una pregunta: aun no he bajado, dame 10 minutos',
+  'todavía no estoy abajo',
+  'bueno aún no he bajado dame 10 minutos tío',
+  'todavia no estoy abajo gracias',
+  'oye todavia no estoy abajo gracais'
+]
+top failures:

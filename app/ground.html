@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ground Control</title>
+<style>
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+:root { --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --go: #3DDC84; --warn: #FFB547; --bad: #FF6B60; --acc: #5CB8FF; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 "Barlow", system-ui, sans-serif; padding: 18px max(16px, env(safe-area-inset-left)); }
+h1 { font: 700 26px "Barlow Condensed", sans-serif; margin: 0; } .m { color: var(--mut); font-size: 14px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; margin-top: 14px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card); border-radius: 14px; padding: 14px; }
+.tech { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mut); flex: none; }
+.UP .dot { background: var(--acc); } .ALERT .dot { background: var(--warn); } .CRIT .dot, .ESC .dot { background: var(--bad); animation: p 1s infinite; } .DOWN .dot { background: var(--go); }
+@keyframes p { 50% { opacity: .3; } }
+.st { font: 700 22px "Barlow Condensed", sans-serif; } .grow { flex: 1; min-width: 0; }
+button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; background: var(--acc); color: #04121B; cursor: pointer; }
+.log { font-size: 14px; max-height: 70vh; overflow: auto; }
+.ev { padding: 7px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 64px 92px minmax(0, 1fr); gap: 8px; }
+.ev .k { font-weight: 700; } .ev.alert .k { color: var(--warn); } .ev.escalate .k, .ev.report .k { color: var(--bad); } .ev.down .k { color: var(--go); }
+.tag { font-size: 12px; color: var(--warn); }
+.banner { background: var(--bad); color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-top: 12px; display: none; }
+</style>
+</head>
+<body>
+<h1>Ground / control room</h1>
+<div class="m">Receives what the technicians' phones send: job start, alerts, “I’m down”, hazard reports and escalations. Messages sent without signal arrive late, marked <span class="tag">delayed</span>. Same browser: instant (BroadcastChannel). Other devices: through the server (<code>server.py</code>).</div>
+<div class="banner" id="banner"></div>
+<div class="grid">
+  <div class="card"><b>Technicians</b><div id="techs"></div></div>
+  <div class="card"><b>Event log</b><div class="log" id="log"></div></div>
+</div>
+<script>
+"use strict";
+const techs = {}, seen = new Set(), $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hm = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
+let audio;
+function beep() { try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 520; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.3, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .5); o.start(); o.stop(audio.currentTime + .5); } catch (e) {} }
+function handle(m) {
+  if (!m || !m.type || seen.has(m.id)) return; seen.add(m.id);
+  const tk = techs[m.from] = techs[m.from] || { id: m.from, state: "IDLE", task: null, last: "" };
+  if (m.type === "job_start") { tk.state = "UP"; tk.task = m.task; tk.until = m.end; }
+  if (m.type === "alert") tk.state = m.level === "crit" ? "CRIT" : "ALERT";
+  if (m.type === "ack") tk.last = "acknowledged";
+  if (m.type === "report") tk.state = tk.state === "IDLE" ? "IDLE" : "CRIT";
+  if (m.type === "escalate") { tk.state = "ESC"; $("#banner").style.display = "block"; $("#banner").textContent = `ESCALATION · ${m.from}: no “I’m down” after a critical alert. Call the technician / start rescue procedure.`; beep(); }
+  if (m.type === "down") { tk.state = "DOWN"; tk.task = null; $("#banner").style.display = "none"; }
+  tk.last = m.text || m.type;
+  const el = document.createElement("div"); el.className = "ev " + m.type;
+  el.innerHTML = `<span>${hm(m.at)}</span><span class="k">${esc(m.type.replace("_", " "))}${m.level ? " · " + esc(m.level) : ""}</span><span>${esc(m.from)} ${m.task ? "· " + esc(m.task) : ""} ${m.hazard ? "· " + esc(m.hazard) : ""} ${m.text ? "— " + esc(m.text) : ""} ${m.delayed ? '<span class="tag">delayed (sent when signal came back)</span>' : ""}</span>`;
+  $("#log").prepend(el);
+  render();
+}
+function render() {
+  $("#techs").innerHTML = Object.values(techs).map((x) => `<div class="tech ${x.state}"><span class="dot"></span><div class="grow"><div class="st">${esc(x.id)} · ${esc(x.state)}</div><div class="m">${x.task ? esc(x.task) + (x.until ? " · until " + hm(x.until) : "") : "on the ground"} · ${esc(x.last)}</div></div><button data-id="${esc(x.id)}">Call</button></div>`).join("") || '<p class="m">No technician has started a job yet.</p>';
+  document.querySelectorAll("#techs button").forEach((b) => (b.onclick = () => { const msg = { type: "call", to: b.dataset.id, text: "Ground control is calling you — answer or confirm you are down.", id: Date.now() }; bc && bc.postMessage(msg); fetch("api/event", { method: "POST", body: JSON.stringify(msg) }).catch(() => {}); }));
+}
+bc && (bc.onmessage = (e) => handle(e.data));
+let since = 0;
+setInterval(async () => { try { const r = await fetch("api/events?since=" + since); if (!r.ok) return; const j = await r.json(); j.events.forEach(handle); since = j.next; } catch (e) {} }, 2000);
+render();
+</script>
+</body>
+</html>

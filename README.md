@@ -1,0 +1,62 @@
+# Field Safety Assistant — HackSTEM 2026 (Team 2)
+
+**An offline mobile safety agent for wind-farm field work.** You say what you want to do, in your own words and language. The phone answers **GO / DELAY / NO-GO**, gives the safe window and the latest start, and explains why. It works **without signal**. While you are up the tower, it keeps watching. It warns you in steps and waits for your **"I'm down"**. If that confirmation never comes, it tells the ground.
+
+```
+ technician (voice/text, EN·ES·DE)
+        │
+   UNDERSTAND   on-device LLM (Qwen3.5 via WebLLM, JSON-schema constrained) ── or ── keyword rules (always on, <0.1 ms)
+        │        safety words ("I'm down", "I see lightning") skip the model entirely
+        ▼
+   ACT          deterministic engine: thresholds CSV × 10-min forecast → all limits at once, continuous window
+        │        → GO / DELAY / NO-GO  (+ our labelled extras: caution margin, safest slot, latest start)
+        ▼
+   ANSWER       fixed templates fill in the engine's numbers. The model never writes a number.
+        │
+   WATCH        job running → info / warn / critical alerts → "Got it" / "I'm down" → no answer ⇒ escalate to ground
+                no signal ⇒ messages queue and send when signal returns (ground sees them marked "delayed")
+```
+
+**Why this design.** It follows how deployed on-device AI works in the field. Crane AI's EaseHealth is an offline Android assistant for 268 health workers: the model never produces the critical output, and doses are excluded. Kakao Mobility puts Gemini Nano on the phone and uses the cloud only as a backup. Apple's Foundation Models use tool calling to ground answers in app logic. Rule: **the model routes, the engine decides.**
+
+## Run it
+
+```bash
+python3 server.py                  # http://localhost:8000  app · /ground.html control room · /eval.html agent stress test
+GROQ_API_KEY=... python3 server.py # optional cloud understanding when the phone has signal (key stays on the server)
+python3 build_pack.py --lat 52.27 --lon 8.444 --now "2025-06-04 06:00"   # rebuild the offline forecast pack from the organisers' API
+./run_tests.sh                     # everything below
+```
+
+Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it to the home screen. After one visit it works in airplane mode. **Download offline AI** stores the model on the phone: Qwen3.5 2B, ~1.3 GB download, phones with 8 GB RAM. 0.8B is for weaker phones and 4B for laptops.
+
+## On 3 December
+1. Put the official thresholds file in `config/thresholds.csv`. If its columns differ, adapt `engine.read_rows` (one function).
+2. Confirm which API variables are the heat index and 2 m humidity, and edit `config/variables.json`.
+3. Set the official site and period, then run `build_pack.py`.
+4. Run `./run_tests.sh`.
+
+## Tests and numbers (for the pitch)
+| What | Result |
+|---|---|
+| Engine: Python reference vs phone (JS) port | identical on 408 plans + 7-day matrix |
+| Keyword understanding, **1,000,000 generated sentences** (EN/ES/DE, typos, no accents, speech-to-text slips, fillers, code-switching) | **96.0 %** full match (tool + task + day + time + duration), 97.4 % right tool |
+| Safety phrases (I'm down / hazard reports) | 98.2 % understood · 98.8 % understood or asked back with one-tap buttons |
+| **False "I'm down"** (the app would stop watching someone still up the tower) | **0** in 1,000,000 |
+| Hand-written held-out set (never used for tuning) | 100 % (93 sentences) |
+| On-device LLM | run `eval.html` on a laptop GPU: compares 0.8B / 2B / 4B and 4 strategies |
+
+How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % in five rounds. Each round, the most frequent failures became new rules. See `eval/`.
+
+## Files
+`app/` is the phone app (PWA, no build step):
+- `engine.js`: GO/DELAY/NO-GO
+- `rules.js`: keyword understanding
+- `agent.js`: tools, LLM, alerts
+- `index.html`: the app
+- `ground.html`: the control room
+- `eval.html`: the LLM stress test
+
+`core/` holds the Python reference engine and the API client. `build_pack.py` builds the offline pack. `server.py` is the demo server, standard library only. `tests/` holds the parity, agent, stress, held-out, blind and browser tests.
+
+*Prototype. Decision support only: final authorisation stays with a human, as the challenge requires.*
