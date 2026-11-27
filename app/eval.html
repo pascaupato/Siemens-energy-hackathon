@@ -39,7 +39,7 @@
   <progress id="prog" value="0" max="1"></progress>
   <div id="status" class="m"></div>
 </div>
-<div class="card wrap"><table id="tbl"><thead><tr><th>Model</th><th>Strategy</th><th>Tool</th><th>Full match</th><th>Holdout</th><th>Safety recall</th><th>False “down”</th><th>Median ms</th><th>p95 ms</th></tr></thead><tbody></tbody></table></div>
+<div class="card wrap"><table id="tbl"><thead><tr><th>Model</th><th>Strategy</th><th>Tool</th><th>Full match</th><th>Human-written</th><th>Safety recall</th><th>False “down”</th><th>Median ms</th><th>p95 ms</th></tr></thead><tbody></tbody></table></div>
 <div class="card"><b>Worst confusions</b><pre id="fails"></pre></div>
 
 <script src="engine.js"></script>
@@ -76,7 +76,7 @@ function summarise(model, rows) {
     for (const r of rows) {
       const p = r.strat[s], sc = score(p, r.gold);
       tool += sc.tool; full += sc.full;
-      if (r.src === "holdout") { hoN++; ho += sc.full; }
+      if (r.src !== "synthetic") { hoN++; ho += sc.full; }
       if (r.gold.tool === "confirm_down" || r.gold.tool === "report_hazard") { safN++; saf += p.tool === r.gold.tool; }
       if (p.tool === "confirm_down" && r.gold.tool !== "confirm_down") fd++;
     }

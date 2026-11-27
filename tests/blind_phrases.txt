@@ -1,0 +1,184 @@
+# Blind adversarial set (independent tester). text | tool | task
+# ---------- ENGLISH ----------
+down safe | confirm_down | -
+im on the ground now all good | confirm_down | -
+we're out of the turbine | confirm_down | -
+both of us down at the base | confirm_down | -
+back on the ground job done | confirm_down | -
+feet on the ground | confirm_down | -
+out of the nacelle and down the tower all clear | confirm_down | -
+reached the bottom safe and sound | confirm_down | -
+we are down | confirm_down | -
+made it down | confirm_down | -
+going down now | acknowledge | -
+not down yet | acknowledge | -
+still up top | acknowledge | -
+on my way down | acknowledge | -
+halfway down the ladder | acknowledge | -
+still in the nacelle finishing up | acknowledge | -
+heading down in 5 | acknowledge | -
+starting descent | acknowledge | -
+not on the ground yet | acknowledge | -
+gonna come down after this bolt | acknowledge | -
+roger that | acknowledge | -
+copy | acknowledge | -
+got it thanks | acknowledge | -
+ok understood | acknowledge | -
+calm down mate | help | -
+im down to help if u need | help | -
+turbine is shut down | help | -
+lightning to the west | report_hazard | -
+heard thunder just now | report_hazard | -
+gusts picking up a lot up here | report_hazard | -
+its hailing | report_hazard | -
+ice on the blades | report_hazard | -
+fog rolling in cant see the next tower | report_hazard | -
+the storm is here | report_hazard | -
+getting soaked raining hard | report_hazard | -
+is it going to storm | conditions_now | -
+hows the wind right now | conditions_now | -
+any lightning around | conditions_now | -
+whats the weather like | conditions_now | -
+is it raining at the site | conditions_now | -
+wind speed now | conditions_now | -
+ok to lift with the crane this afternoon | check_task | crane
+can i do the inspeccion tomorrow morning | check_task | inspection
+is blade swap possible on thursday | check_task | blade_replacement
+r we good for gearbox job today | check_task | major_corrective
+can we get into the park at seven | check_task | site_access
+leading edge repair ok at 2pm | check_task | blade_delamination
+can we patch the blade tmrw | check_task | blade_delamination
+when can we replace the blade | find_window | blade_replacement
+best time for the crane this week | find_window | crane
+next window for generator swap | find_window | major_corrective
+whens the earliest i can do a visual chek | find_window | inspection
+when can we access site | find_window | site_access
+when is good for resin repair on blade 2 | find_window | blade_delamination
+plan for the week | week_overview | -
+give me the next 7 days | week_overview | -
+whats the week looking like for all jobs | week_overview | -
+hey | help | -
+what can you do | help | -
+who made this app | help | -
+# ---------- SPANISH ----------
+ya en el suelo | confirm_down | -
+estamos abajo todo bien | confirm_down | -
+bajao sin novedad | confirm_down | -
+ya salimos del aerogenerador | confirm_down | -
+en tierra | confirm_down | -
+ya bajamos los dos | confirm_down | -
+estoy fuera de la torre trabajo terminado | confirm_down | -
+ya toque suelo | confirm_down | -
+abajo y a salvo | confirm_down | -
+listo ya estamos abajo | confirm_down | -
+voy bajando | acknowledge | -
+todabia no estoy abajo | acknowledge | -
+seguimos arriba | acknowledge | -
+aun en la gondola | acknowledge | -
+bajando ya | acknowledge | -
+en cinco bajo | acknowledge | -
+a mitad de escalera | acknowledge | -
+no hemos bajado aun | acknowledge | -
+ahorita bajamos | acknowledge | -
+empiezo a bajar | acknowledge | -
+vale | acknowledge | -
+recibido | acknowledge | -
+entendido | acknowledge | -
+okey dale | acknowledge | -
+como me bajo la app en el movil | help | -
+ha bajado el viento | conditions_now | -
+hay rayos cerca | report_hazard | -
+se oyen truenos | report_hazard | -
+rachas muy fuertes aqui arriba | report_hazard | -
+esta granizando | report_hazard | -
+hielo en las palas | report_hazard | -
+mucha niebla no se ve nada | report_hazard | -
+llego la tormenta | report_hazard | -
+esta lloviendo a mares | report_hazard | -
+va a haber tormenta | conditions_now | -
+que tal el viento ahora | conditions_now | -
+como esta el tiempo | conditions_now | -
+hay riesgo de rayos ahora mismo | conditions_now | -
+llueve en el parque | conditions_now | -
+podemos hacer la inspection mañana | check_task | inspection
+se puede usar la grua a las diez | check_task | crane
+puedo cambiar la pala el jueves | check_task | blade_replacement
+da para hacer la multiplicadora hoy | check_task | major_corrective
+podemos entrar al parque a las siete | check_task | site_access
+se puede reparar el borde de ataque esta tarde | check_task | blade_delamination
+hoy se puede hacer la revision | check_task | inspection
+podemos izar con la grua mañana por la mañana | check_task | crane
+cuando puedo cambiar el generador | find_window | major_corrective
+mejor momento para la delaminacion | find_window | blade_delamination
+cuando hay ventana para la grua | find_window | crane
+proxima ventana para sustituir la pala | find_window | blade_replacement
+cuando podemos acceder al parque | find_window | site_access
+que dia es mejor para la inspeccion | find_window | inspection
+planning de la semana | week_overview | -
+como pinta la semana | week_overview | -
+resumen proximos siete dias | week_overview | -
+hola buenas | help | -
+que tal tio | help | -
+para que sirves | help | -
+me apunto a ayudar | help | -
+# ---------- GERMAN ----------
+bin unten | confirm_down | -
+wir sind unten alles ok | confirm_down | -
+sicher am boden | confirm_down | -
+raus aus der anlage feierabend | confirm_down | -
+beide unten | confirm_down | -
+mir san drunten | confirm_down | -
+bin abgestiegen alles gut | confirm_down | -
+wieder festen boden unter den füssen | confirm_down | -
+ausgestiegen und unten | confirm_down | -
+arbeit fertig wir sind unten | confirm_down | -
+noch nicht unten | acknowledge | -
+steige jetzt ab | acknowledge | -
+bin noch oben | acknowledge | -
+gleich unten | acknowledge | -
+sind auf dem weg nach unten | acknowledge | -
+noch in der gondel | acknowledge | -
+komme runter in fünf minuten | acknowledge | -
+halbe höhe steige weiter ab | acknowledge | -
+wir sind noch nicht am boden | acknowledge | -
+fahr jetzt mit dem lift runter | acknowledge | -
+alles klar | acknowledge | -
+verstanden | acknowledge | -
+jo passt | acknowledge | -
+passt scho | acknowledge | -
+die anlage ist heruntergefahren | help | -
+beruhig dich mal | help | -
+blitze im westen | report_hazard | -
+hab grad donner gehört | report_hazard | -
+starke böen hier oben | report_hazard | -
+es hagelt | report_hazard | -
+eis auf den rotorblättern | report_hazard | -
+nebel sicht unter 50 meter | report_hazard | -
+das gewitter ist da | report_hazard | -
+es schüttet | report_hazard | -
+gibts gleich ein gewitter | conditions_now | -
+wie ist der wind grad | conditions_now | -
+wie schauts mit dem wetter aus | conditions_now | -
+regnet es im windpark | conditions_now | -
+blitzgefahr aktuell | conditions_now | -
+wie viel wind haben wir jetzt | conditions_now | -
+können wir um zehn mit dem kran heben | check_task | crane
+geht die inspektion morgen früh | check_task | inspection
+blatttausch am donnerstag möglich | check_task | blade_replacement
+können wir heute das getriebe machen | check_task | major_corrective
+dürfen wir um sieben in den park | check_task | site_access
+vorderkantenreparatur heut nachmittag ok | check_task | blade_delamination
+geht die inspection heute | check_task | inspection
+wann können wir das blatt tauschen | find_window | blade_replacement
+bestes zeitfenster für den kran | find_window | crane
+wann geht der generatortausch | find_window | major_corrective
+nächstes fenster für die laminat reparatur am blatt | find_window | blade_delamination
+wann kommen wir in den park | find_window | site_access
+wann ist die inspektion am besten | find_window | inspection
+wochenplan bitte | week_overview | -
+überblick nächste sieben tage | week_overview | -
+wie sieht die woche aus | week_overview | -
+servus | help | -
+grüezi mitenand | help | -
+was kannst du | help | -
+bin dabei wenn ihr hilfe braucht | help | -

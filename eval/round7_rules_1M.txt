@@ -1,0 +1,19 @@
+cases 1,000,000 in 15.0 s
+tool accuracy 97.16% · full match 95.61% · FALSE "down" 0
+SAFETY phrases (220,479): understood 98.01% · understood or asked back with buttons 98.64%
+  lang:de                  95.06%  (333364)
+  lang:en                  95.19%  (332811)
+  lang:es                  96.57%  (333825)
+  noise:0                  99.55%  (249818)
+  noise:1                  97.15%  (449650)
+  noise:2                  90.01%  (300532)
+  tool:acknowledge         97.72%  (80086)
+  tool:check_task          93.64%  (300060)
+  tool:conditions_now      98.57%  (80119)
+  tool:confirm_down        97.36%  (100414)
+  tool:find_window         92.09%  (199496)
+  tool:help                99.97%  (59898)
+  tool:report_hazard       98.54%  (120065)
+  tool:week_overview       97.20%  (59862)
+top failures:
+HOLDOUT (93 hand-written): tool 100.00% · full 100.00% · false down 0

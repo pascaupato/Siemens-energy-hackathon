@@ -29,9 +29,9 @@
     "blitz blitze gewitter donner regen regnet hagel hagelt nebel morgen heute ubermorgen montag dienstag mittwoch donnerstag freitag " +
     "samstag sonntag unten boden wetter woche fenster zeitfenster wann bedingungen inspection"
   ).split(/\s+/).filter((w) => w.length >= 5);
-  const SHORT = "down dawn abajo unten safe sind klar alles vale rain hail wind boen kran grua heute roger copy".split(" ");
+  const SHORT = "check down dawn abajo unten safe sind klar alles vale kran grua heute roger copy".split(" ");
   // real words that look like typos of vocabulary words: never "repair" them
-  const KEEP = ("site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
+  const KEEP = ("bien heil todo dale site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
     "where there their about after before right check today later please maybe start begin finish ready again " +
     "machen konnen heute moglich danach vorher spater bitte schon immer gegen anfangen fahren").split(" ");
   const VSET = new Set([...VOCAB, ...SHORT, ...KEEP]);
@@ -85,30 +85,32 @@
 
   // ------------------------------------------------------------ patterns (on normalised text: lower case, no accents, ß→ss)
   const TASKS = [
-    ["blade_replacement", /(swap|replac\w*|chang\w*|exchang\w*)( the| a| one)? blades?|blades? (swap|replacement|change|exchange)|(cambi\w*|sustitu\w*|reemplaz\w*)( de)?( la| una)? palas?|blatt ?(tausch|wechsel)|(blatt|rotorblatt|ein blatt) (tauschen|wechseln|austauschen)|blade swap/],
+    ["blade_replacement", /(swap\w*|replac\w*|chang\w*|exchang\w*)( the| a| one)? blades?|blades? (swap|replacement|change|exchange)|(cambi\w*|sustitu\w*|reemplaz\w*)( de)?( la| una)? palas?|blatt ?(tausch|wechsel)|(blatt|rotorblatt|ein blatt) (tauschen|wechseln|austauschen)|blade swap/],
     ["blade_delamination", /delam\w*|leading edge|\bresin|resina|patch\w*|parche\w*|(repair\w*|fix\w*|reparar|arreglar|reparacion)( de| del| on| the| la)* (blade|pala|borde)|blade repair|borde de ataque|blattrepar\w*|(blatt|rotorblatt)\w* (reparieren|flicken)|vorderkant\w*|harz|laminat/],
-    ["crane", /\bcran(e|es|ing)\b|crane|\blift(ing|s)?\b|\bgrua\b|\biza(do|r)\b|\bkran\w*|\bhub\b(?! hohe)/],
-    ["major_corrective", /major (repair|corrective|component)|corrective|gearbox|generator|main component|correctivo|multiplicadora|generador|reparacion gorda|instandsetz\w*|getriebe\w*|generatortausch|gross ?(reparatur|komponent\w*)|grosse (reparatur|instandsetzung)/],
+    ["crane", /\bcran(e|es|ing)\b|crane|\b(main|heavy) lift\b|\bgrua\b|\biza(do|r)\b|\bkran\w*/],
+    ["major_corrective", /major (repair|corrective|component)|corrective|gearbox|\bgenerator\w*|main component|correctivo|multiplicadora|\bgenerador\b|reparacion gorda|instandsetz\w*|getriebe\w*|generatortausch|gross ?(reparatur|komponent\w*)|grosse (reparatur|instandsetzung)/],
     ["inspection", /inspect\w*|(visual|routine|quick|annual) check|check (of|on) the turbine|inspeccion\w*|revision|revisar|ronda|inspektion\w*|sichtprufung|anlage prufen|rundgang|wartungsinsp\w*/],
-    ["site_access", /site access|access( to)?( the)? (site|park|wind farm)|(get|go|drive|come)( in| into| to| in to)? (the )?(site|wind farm|turbines|park)\b|drive in|enter the (wind farm|site|park)|acceso|acceder|entrar (al|en el|en al) parque|entrar al parque|ir al parque|llegar a las turbinas|zugang|zutritt|in den (wind)?park|zu den anlagen|windpark rein|parkzugang/],
+    ["site_access", /site access|access( to)?( the)? (site|park|wind farm)|(get|go|drive|come)( in| into| to| in to)? (the )?(site|wind farm|turbines|park)\b|drive in|enter the (wind farm|site|park)|acceso|acceder|entrar (al|en el|en al) parque|entrar al parque|ir al parque|llegar a las turbinas|zugang|zutritt|in den (wind)?park|zu den anlagen|windpark rein|parkzugang|(onto|on to|up to|to the) site\b|gelande|baustelle/],
   ];
   const HAZ = [
     ["lightning", /lightning|thunder\w*|\bstorm|strike|\brayos?\b|trueno\w*|tormenta|relampag\w*|\bblitz\w*|gewitter|donner/],
     ["ice", /\bice\b|icing|hielo|\beis\w*|vereis\w*/],
     ["fog", /\bfog\b|\bmist\b|visibility|can'?t see|cannot see|niebla|visibilidad|no (veo|se ve) nada|nebel|keine sicht|sieht nichts/],
-    ["rain", /\brain\w*|pouring|\bhail\w*|downpour|lluv\w*|llueve|llover|diluvi\w*|graniz\w*|\bregen\w*|regnet|schuttet|hagel\w*/],
+    ["rain", /\brain\w*|pouring|\bhail\w*|downpour|lluv\w*|llov\w*|llueve|llover|diluvi\w*|graniz\w*|\bregen\w*|regnet|schuttet|hagel\w*/],
     ["wind", /\bwind\w*|gusts?|shaking|viento|rachas?|sopla\w*|se mueve|\bboen\b|wackelt|\bblast\b|sturm/],
   ];
   const RX = {
-    notDown: /\b(estoy|voy|vamos|estamos) bajado\b|\b(not|n't)( yet)? (down|at the bottom)|not yet down|still (up|in the|on the)|(going|heading|coming|climbing|on my way|getting) down|will be down|be down in|down in \d+|(voy|estoy|vamos|estamos) bajando|ahora bajo|\bbajo (ya|en|ahora)|todavia no|aun no|no estoy abajo|aun estoy arriba|sigo arriba|steige( jetzt)? ab|komme? (gleich )?runter|noch (oben|nicht unten)|nicht unten|weg nach unten|steige ab/,
-    down: /\b(i'?m|i am|im|we'?re|we are|all|both( of us)?( are)?|ok i'?m)( now)? (safely )?(down|at the bottom|on the ground|off the tower|out of the (turbine|tower|nacelle))|made it down|down safe|back on the ground|feet on the ground|(estoy|estamos)( ya)? (abajo|en (el suelo|tierra)|fuera de la torre)|abajo ya|ya (estoy |estamos )?abajo|(he|hemos) (bajado|llegado abajo)|\bya baje\b|^ bajado|\b(he|hemos) bajado|ya en (el suelo|tierra)|bajamos|\b(bin|sind)( jetzt| wieder| beide)?( sicher)? (unten|am boden)|\bam boden\b|\bbeide (sicher )?unten|abgestiegen|raus aus der anlage/,
-    ack: /^ (ok|okay|vale|entendido|recibido|roger|copy( that)?|understood|got it|de acuerdo|comprendido|verstanden|alles klar|in ordnung|passt|perfecto|claro|jawohl|alright)\b/,
-    statement: /\b(i see|i hear|there'?s|there is|it'?s|it is|is coming|coming|started|starting|picking up|getting|nearby|up here|everywhere|falling|strike|pouring|veo|oigo|acabo de ver|se acerca|viene|empez\w*|esta (lloviendo|diluviando|granizando)|aqui arriba|cerca|caen|se mueve|no veo|no se ve|sopla\w*|ich sehe|ich hore|zieht|kommt|hier oben|schuttet|regnet|hagelt|eingeschlagen|wackelt|sieht nichts|keine sicht|in der ferne|a lo lejos|in the distance|abwurf|fangt an|werden|subiendo|se oyen|cerrada|dichter|extrem|gone|rolling in|on the blade|en la pala|am blatt|al oeste|im westen|to the west|stronger than|mas viento)\b/,
+    notDown: /\b(not|n't|no|nicht|noch nicht|aun no|todavia no|never)\b.{0,25}\b(down|ground|bottom|abajo|bajad\w*|suelo|tierra|unten|boden)\b|\b(still|seguimos|sigo|aun|todavia|noch)\b.{0,15}\b(up|in|on|arriba|en|oben|in der)\b|\b(going|heading|coming|climbing|getting|gonna|will|starting|start|about to)\b.{0,12}\b(down|descent|descend\w*)|\bhalfway\b|down the ladder|\b(nearly|almost|casi|fast)\b.{0,12}\b(bottom|down|abajo|unten)|on (my|our) way|be down in|down in \d+|\bdown after\b|descend\w*|\b(voy|estoy|vamos|estamos|empiezo|empezamos|ya)\b.{0,6}\bbajando\b|\bbajando\b|\bempiez\w* a bajar|\bahorita\b|\bya casi\b|\ba mitad\b|\ben \w+ (bajo|bajamos)\b|ahora (bajo|bajamos)|\bbajo (ya|en|ahora)\b|\b(estoy|voy|vamos|estamos) bajado\b|steige\w*( jetzt| weiter| gerade)? ab|komme? (gleich )?runter|\brunter\b|\bgleich unten\b|fast unten|halbe hohe|weg nach unten|\bdescent\b/,
+    down: /\b(i'?m|i am|im|we'?re|we are|all|both( of us)?( are)?|ok i'?m)( now)? (safely )?(down|at the bottom|on the ground|off the tower|out of the (turbine|tower|nacelle))\b(?! to| for| with)|made it down|down safe|safe and sound|reached the bottom|back on the ground|feet on the ground|out of the nacelle|down the tower all clear|(estoy|estamos)( ya)? (abajo|en (el suelo|tierra)|fuera de la torre)|abajo ya|ya (estoy |estamos )?abajo|abajo y a salvo|^ en tierra|(he|hemos) (bajado|llegado abajo)|\bya baje\b|^ bajado|\b(he|hemos) bajado|ya en (el suelo|tierra)|toque suelo|tocamos (el )?suelo|(salimos|fuera) del? (aerogenerador|la torre|la turbina)|bajamos( los dos)? sin|\b(bin|sind)( jetzt| wieder| beide)?( sicher)? (unten|am boden)|\bam boden\b|\bbeide (sicher )?unten|abgestiegen|raus aus der anlage|\b(drunten|herunten)\b|festen boden|^ t ?\d+ (down|unten|abajo)\b|\b(zwei|beide|both|two|dos|all) ?(mann|men|guys|of us|de nosotros)? (unten|down|abajo)\b|\bsan unten\b|\bbin heil unten\b|\bbaje\b.{0,10}\b(todo|bien|tranqui)|aus der anlage( raus)?|ya bajamos,? todo bien/,
+    ack: /^ (ok|okay|okey|ok dale|dale|jo passt|jo|passt scho|vale|entendido|recibido|roger|copy( that)?|understood|got it|de acuerdo|comprendido|verstanden|alles klar|in ordnung|passt|perfecto|claro|jawohl|alright)\b/,
+    statement: /\b(i see|i hear|heard|saw|just|vi|acabo|gesehen|gehort|a mares|there'?s|there is|it'?s|it is|is coming|coming|started|starting|picking up|getting|nearby|up here|everywhere|falling|strike|pouring|veo|oigo|acabo de ver|se acerca|viene|empez\w*|esta (lloviendo|diluviando|granizando)|aqui arriba|cerca|caen|se mueve|no veo|no se ve|sopla\w*|ich sehe|ich hore|zieht|kommt|hier oben|schuttet|regnet|hagelt|eingeschlagen|wackelt|sieht nichts|keine sicht|in der ferne|a lo lejos|in the distance|abwurf|fangt an|werden|subiendo|se oyen|cerrada|dichter|extrem|gone|rolling in|on the blade|en la pala|am blatt|al oeste|im westen|to the west|stronger than|mas viento)\b/,
     qword: /^ (can(?!'?t)|could|is|are|will|when|what|whats|how|hows|do|does|should|any|puedo|podemos|se puede|cuando|que|como|cuanto|llueve|hay \w+ (ahora|hoy)|kann|konnen|wann|wie|gibt es|ist|regnet es)\b/,
     week: /\bweek\w*|\b7 ?days?\b|seven days?|\bplan for the|plan de la semana|wochenplan|semana|woche\w*|7 days|seven days|7 dias|siete dias|7 tage|sieben tage|next days|proximos dias|planifica\w*|plan the|wochenubersicht|ubersicht|overview|resumen|which days|que dias|welche tage/,
-    when: /\bwhen\w*|earliest|best (time|slot|window|moment)|\bwindow|\bslot\b|what time|which day|what day|calm down|cuando|mejor (momento|hora)|ventana|hueco|a que hora|a partir de que|que dia|\bwann\b|ab wann|fruhestens|fenster|beste zeit|welche\w* tag/,
-    now: /weather|conditions|gusts?|\bwind|temperature|how'?s it|out there|update|\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
+    when: /\bwhen\w*|\bwen\b|earliest|best (time|slot|window|moment)|\bwindow|\bslot\b|what time|which day|what day|calm down|cuando|mejor (momento|hora)|ventana|hueco|a que hora|a partir de que|que dia|\bwann\b|ab wann|fruhestens|fenster|beste zeit|welche\w* tag/,
+    now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
   };
+  RX.future = /\b(va a (haber|llover|hacer)|habra|going to (storm|rain|be)|will (it|there)|is there going|gibt'?s gleich|wird es)\b/;
+  RX.easing = /\b(ha bajado el viento|baja el viento|se ha calmado|calmado|dropped|died down|eased|nachgelassen|abgeflaut)\b/;
   RX.nowq = /\b(now|ahora|jetzt|gerade|im moment|at the moment|update|current|actual\w*|aktuell\w*)\b/;
   const WD = { mon: /\b(monday|lunes|montag)\b/, tue: /\b(tuesday|martes|dienstag)\b/, wed: /\b(wednesday|miercoles|mittwoch)\b/,
     thu: /\b(thursday|jueves|donnerstag)\b/, fri: /\b(friday|viernes|freitag)\b/, sat: /\b(saturday|sabado|samstag)\b/, sun: /\b(sunday|domingo|sonntag)\b/ };
@@ -176,18 +178,18 @@
     if (RX.notDown.test(t)) tool = "acknowledge";
     else if (RX.down.test(t)) tool = "confirm_down";
     // a hazard said as a statement is a REPORT. When unsure we log it: a false report costs a 2-h NO-GO, a missed one could cost a life.
-    else if (hazard && !task && !isQuestion && (RX.statement.test(t) || !RX.nowq.test(t))) tool = "report_hazard";
-    else if (RX.ack.test(t) && !task && t.length <= 30) tool = "acknowledge";
+    else if (hazard && !task && !isQuestion && !RX.future.test(t) && !RX.easing.test(t) && (RX.statement.test(t) || !RX.nowq.test(t))) tool = "report_hazard";
+    else if ((RX.ack.test(t) && t.length <= 30 || /\b(understood|roger|copy that|verstanden|entendido|recibido)\b/.test(t) && t.split(" ").length <= 6) && !task) tool = "acknowledge";
     else if (task && RX.week.test(t) && !RX.when.test(t) && /(what can|que trabajos|was konnen)/.test(t)) tool = "week_overview";
     else if (task && (RX.when.test(t) || RX.week.test(t)) && !time) tool = "find_window";
     else if (task) tool = "check_task";
     else if (RX.week.test(t)) tool = "week_overview";
     else if (RX.now.test(t) || hazard) tool = "conditions_now";
-    else if (RX.when.test(t)) tool = "find_window";
+    else if (RX.when.test(t) && !/calm down/.test(t)) tool = "find_window";
     else tool = "help";
     // safety net: not understood, but it smells like "I'm down" or a hazard → the app asks with one-tap buttons
     let clarify = null;
-    if (tool === "help" && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";
+    if (tool === "help" && !RX.notDown.test(t) && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";
     else if (tool === "help" && hazard) clarify = "hazard";
     return { tool, task, day, time, hours, hazard: tool === "report_hazard" || tool === "conditions_now" || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim() };
   }

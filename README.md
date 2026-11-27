@@ -40,13 +40,14 @@ Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it
 | What | Result |
 |---|---|
 | Engine: Python reference vs phone (JS) port | identical on 408 plans + 7-day matrix |
-| Keyword understanding, **1,000,000 generated sentences** (EN/ES/DE, typos, no accents, speech-to-text slips, fillers, code-switching) | **96.0 %** full match (tool + task + day + time + duration), 97.4 % right tool |
-| Safety phrases (I'm down / hazard reports) | 98.2 % understood · 98.8 % understood or asked back with one-tap buttons |
+| Keyword understanding, **1,000,000 generated sentences** (EN/ES/DE, typos, no accents, speech-to-text slips, fillers, code-switching) | **95.6 %** full match (tool + task + day + time + duration), 97.2 % right tool |
+| Safety phrases (I'm down / hazard reports) | 98.0 % understood · 98.6 % understood or asked back with one-tap buttons |
+| **Blind tests** by independent testers (330 real-style phrases, dialect/slang) | 80.6 % and 84.7 % before tuning → 99.4 % / 98.0 % after; false "I'm down" 4 → 0 |
 | **False "I'm down"** (the app would stop watching someone still up the tower) | **0** in 1,000,000 |
 | Hand-written held-out set (never used for tuning) | 100 % (93 sentences) |
 | On-device LLM | run `eval.html` on a laptop GPU: compares 0.8B / 2B / 4B and 4 strategies |
 
-How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % in five rounds. Each round, the most frequent failures became new rules. See `eval/`.
+How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % on generated sentences, then two blind rounds. The honest number is ~85 % on brand-new human phrasing. That gap is the LLM's job, and `eval.html` measures it. See `eval/EVAL.md`.
 
 ## Files
 `app/` is the phone app (PWA, no build step):

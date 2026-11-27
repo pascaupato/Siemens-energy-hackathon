@@ -13,6 +13,22 @@ model would have to be recompiled for the phone's browser runtime 5 days before 
 | 4 | real words protected from "repair" (site≠siete, para≠pala), hazard statements lean to REPORT | 300k | 95.3 % | 96.7 % | **0** | 100 % |
 | 5 | more protected words (mejor≠major), safety net: unclear "down"/hazard → ask back with buttons | **1M** | **96.0 %** | **97.4 %** | **0** | 100 % |
 
+| 6–7 | fixes from the two blind tests below (negation veto on "down", dialect, site words, no fuzzy-repair into hazard words) | **1M** | 95.6 % | 97.2 % | **0** | 100 % |
+
+## Blind tests (the honest number)
+Two independent testers (separate AI agents that never saw the rules or the generator) wrote realistic phrases: radio style, slang, dialect
+(Mexico/Argentina, Austria/Bavaria, Scotland), typos, code-switching.
+
+| Set | Before tuning on it | False "I'm down" before | After fixing |
+|---|---|---|---|
+| blind 1 (180 phrases) | **80.6 %** | **4** (negations: "no hemos bajado aún", "noch nicht am Boden"; slang "I'm down to help") | 99.4 % · 0 |
+| blind 2 (150 phrases, written after the blind-1 fixes) | **84.7 %** | **0** | 98.0 % · 0 |
+
+Lesson: on synthetic sentences the rules score 96 %, on genuinely new human phrasing ~85 %. "After fixing" numbers are no longer blind.
+That ~15 % gap — open-ended human language — is exactly the job of the on-device LLM, and `app/eval.html` measures whether it closes it
+(the eval set now includes the 330 blind phrases as "human-written"). The biggest safety fix came from blind 1: any negation or
+future tense now vetoes "I'm down", and unclear cases are asked back with buttons instead of guessed.
+
 Safety phrases in round 5: 98.2 % understood, 98.8 % understood or asked back. Speed: 1M sentences in ~15 s (≈ 0.015 ms each).
 
 Honest caveats: the generated sentences come from our own templates, and the held-out set was written by the same team before tuning.
