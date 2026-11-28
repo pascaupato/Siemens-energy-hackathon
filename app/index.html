@@ -451,7 +451,9 @@ function addMsg(who, text, o = {}) {
   $("#chat").appendChild(el);
   el.scrollIntoView({ block: "end", behavior: "smooth" });
 }
-function nowLine() { return S.agent.tools.conditions_now({}, S.now).text.replace(/^[^:]+:\s*/, ""); }
+function nowLine() { return S.agent.tools.conditions_now({}, S.now).text.replace(/^[^(]*\([^)]*\):\s*/, ""); }
+// replies follow the language the technician just used (the agent detects it), not only the UI setting
+const tA = (k, o) => { const L = UI[S.agent.state.lang] || UI.en; let x = L[k] === undefined ? UI.en[k] : L[k]; return o && typeof x === "string" ? x.replace(/\{(\w+)\}/g, (_, y) => o[y]) : x; };
 async function doAsk(text, fromButton) {
   if (!text.trim()) return;
   if (!fromButton || S.view === "ask") addMsg("me", text);
@@ -459,18 +461,18 @@ async function doAsk(text, fromButton) {
   const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent" });
   const ms = Math.round(performance.now() - t0);
   if (r.intent.tool === "help" && r.intent.clarify === "down") {
-    addMsg("ai", t("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[t("yesDown"), () => doAsk(t("down"), true)], [t("no"), () => {}]] });
+    addMsg("ai", tA("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[tA("yesDown"), () => doAsk(tA("down"), true)], [tA("no"), () => {}]] });
   } else if (r.intent.tool === "help" && r.intent.clarify === "signs") {
     const now = nowLine();
-    addMsg("ai", t("signs", { now }), { by: r.by, byLabel: r.byLabel, buttons: [
-      [t("repStorm"), () => { const x = S.agent.tools.report_hazard({ hazard: "lightning" }, S.now); addMsg("ai", x.text, { by: "rules", byLabel: S.agent.words().by.rules }); renderJob(); }],
-      [t("seeNow"), () => doAsk(t("q")[2], true)], [t("no"), () => {}]] });
+    addMsg("ai", tA("signs", { now }), { by: r.by, byLabel: r.byLabel, buttons: [
+      [tA("repStorm"), () => { const x = S.agent.tools.report_hazard({ hazard: "lightning" }, S.now); addMsg("ai", x.text, { by: "rules", byLabel: S.agent.words().by.rules }); renderJob(); }],
+      [tA("seeNow"), () => doAsk(tA("q")[2], true)], [tA("no"), () => {}]] });
   } else if (r.intent.tool === "help" && !r.intent.greeting) {
-    const q = t("q");
-    addMsg("ai", t("notUnderstood", { now: nowLine() }), { by: r.by, byLabel: r.byLabel, buttons: [[q[0], () => doAsk(q[0])], [q[2], () => doAsk(q[2])], [q[3], () => doAsk(q[3])]] });
+    const q = tA("q");
+    addMsg("ai", tA("notUnderstood", { now: nowLine() }), { by: r.by, byLabel: r.byLabel, buttons: [[q[0], () => doAsk(q[0])], [q[2], () => doAsk(q[2])], [q[3], () => doAsk(q[3])]] });
   } else if (r.intent.tool === "help" && r.intent.clarify === "hazard") {
     const hz = S.agent.words().hz[r.intent.hazard] || "";
-    addMsg("ai", t("askHaz", { h: hz }), { by: r.by, byLabel: r.byLabel, buttons: [[t("yesHaz"), () => { const x = S.agent.tools.report_hazard({ hazard: r.intent.hazard }, S.now); addMsg("ai", x.text, { by: "rules", byLabel: S.agent.words().by.rules }); renderJob(); }], [t("no"), () => {}]] });
+    addMsg("ai", tA("askHaz", { h: hz }), { by: r.by, byLabel: r.byLabel, buttons: [[tA("yesHaz"), () => { const x = S.agent.tools.report_hazard({ hazard: r.intent.hazard }, S.now); addMsg("ai", x.text, { by: "rules", byLabel: S.agent.words().by.rules }); renderJob(); }], [tA("no"), () => {}]] });
   } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms });
   say(r.text);
   renderJob();
