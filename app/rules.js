@@ -31,7 +31,7 @@
   ).split(/\s+/).filter((w) => w.length >= 5);
   const SHORT = "nube cloud check down dawn abajo unten safe sind klar alles vale kran grua heute roger copy".split(" ");
   // real words that look like typos of vocabulary words: never "repair" them
-  const KEEP = ("bien heil todo dale site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
+  const KEEP = ("viendo vendo viene vienen siendo tiendo fea feo nubes rayas lleva llevo lluvioso regel site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
     "where there their about after before right check today later please maybe start begin finish ready again " +
     "machen konnen heute moglich danach vorher spater bitte schon immer gegen anfangen fahren").split(" ");
   const VSET = new Set([...VOCAB, ...SHORT, ...KEEP]);
