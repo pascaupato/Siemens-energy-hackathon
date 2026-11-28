@@ -29,7 +29,7 @@
     "blitz blitze gewitter donner regen regnet hagel hagelt nebel morgen heute ubermorgen montag dienstag mittwoch donnerstag freitag " +
     "samstag sonntag unten boden wetter woche fenster zeitfenster wann bedingungen inspection"
   ).split(/\s+/).filter((w) => w.length >= 5);
-  const SHORT = "check down dawn abajo unten safe sind klar alles vale kran grua heute roger copy".split(" ");
+  const SHORT = "nube cloud check down dawn abajo unten safe sind klar alles vale kran grua heute roger copy".split(" ");
   // real words that look like typos of vocabulary words: never "repair" them
   const KEEP = ("bien heil todo dale site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
     "where there their about after before right check today later please maybe start begin finish ready again " +
@@ -192,6 +192,8 @@
     let clarify = null;
     if (tool === "help" && !RX.notDown.test(t) && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";
     else if (tool === "help" && hazard) clarify = "hazard";
+    // signs of a coming storm are not a limit, but worth asking about
+    else if (tool === "help" && /\b(nube\w*|nublad\w*|cloud\w*|wolke\w*|bewolk\w*|cumulonimbus|cielo (negro|oscuro|feo)|se (esta )?(poniendo|pone) (feo|negro|oscuro)|dark (sky|clouds)|getting (ugly|nasty|dark)|dunkel\w*|zieht zu|schwarz)\b/.test(t)) clarify = "signs";
     return { tool, task, day, time, hours, hazard: tool === "report_hazard" || tool === "conditions_now" || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim() };
   }
 
