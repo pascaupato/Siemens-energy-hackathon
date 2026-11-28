@@ -32,7 +32,7 @@
     <label><input type="checkbox" class="mdl" value="small" checked> Qwen3.5 0.8B</label>
     <label><input type="checkbox" class="mdl" value="phone" checked> Qwen3.5 2B</label>
     <label><input type="checkbox" class="mdl" value="laptop"> Qwen3.5 4B</label>
-    <label>Cases <select id="limit"><option value="60">60 (smoke)</option><option value="300">300</option><option value="0" selected>all</option></select></label>
+    <label>Cases <select id="limit"><option value="human">human-written only (423) — recommended</option><option value="60">60 (smoke)</option><option value="300">300</option><option value="0">all</option></select></label>
   </div>
   <button id="run">Run</button><button id="stop" class="sec" disabled>Stop</button><button id="dl" class="sec" disabled>Download results (JSON)</button><button id="copy" class="sec" disabled>Copy summary</button>
   <div id="gpu" class="m"></div>
@@ -132,9 +132,10 @@ async function runModel(which, cases) {
 
 $("#run").onclick = async () => {
   stop = false; $("#run").disabled = true; $("#stop").disabled = false;
-  const lim = +$("#limit").value;
+  const sel = $("#limit").value, lim = +sel;
   let cases = SET.slice();
-  if (lim) { const step = SET.length / lim; cases = Array.from({ length: lim }, (_, i) => SET[Math.floor(i * step)]); }
+  if (sel === "human") cases = SET.filter((c) => c.src !== "synthetic");
+  else if (lim) { const step = SET.length / lim; cases = Array.from({ length: lim }, (_, i) => SET[Math.floor(i * step)]); }
   results.runs = [];
   // rules alone first (instant)
   const rr = cases.map((c) => ({ ...c, raw: null, ms: 0, strat: strategies(c, null) }));
