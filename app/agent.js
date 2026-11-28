@@ -39,6 +39,7 @@
       safest: "Safest slot: {day} {a}–{b} (furthest from the limits).",
       human: "Final authorisation stays with your supervisor.",
       nodata: "No forecast for that time. Update the forecast when you have signal.",
+      topicNow: "{v} now {x} {u}; next 3 h between {lo} and {hi} {u}.", topicOk: "Within the {task} limit ({lim}).", topicBad: "It breaks the {task} limit ({lim}) in the next 3 h — check the task.", topicNoLimit: "{task} has no limit on it.",
       now: "Now ({t}): wind {ws} m/s, gusts {wg} m/s, {temp} °C, rain {tp} mm, lightning {lpi} %.",
       nowNext: "Next change for {task}: {why}.",
       week: "Next 7 days: {list}.",
@@ -77,6 +78,7 @@
       safest: "Hueco más seguro: {day} {a}–{b} (lo más lejos de los límites).",
       human: "La autorización final la da tu supervisor.",
       nodata: "No hay previsión para esa hora. Actualiza cuando tengas cobertura.",
+      topicNow: "{v} ahora: {x} {u}; próximas 3 h entre {lo} y {hi} {u}.", topicOk: "Dentro del límite para {task} ({lim}).", topicBad: "Supera el límite para {task} ({lim}) en las próximas 3 h — comprueba la tarea.", topicNoLimit: "{task} no tiene límite de eso.",
       now: "Ahora ({t}): viento {ws} m/s, rachas {wg} m/s, {temp} °C, lluvia {tp} mm, rayos {lpi} %.",
       nowNext: "Próximo cambio para {task}: {why}.",
       week: "Próximos 7 días: {list}.",
@@ -115,6 +117,7 @@
       safest: "Sicherstes Fenster: {day} {a}–{b} (am weitesten von den Grenzwerten).",
       human: "Die endgültige Freigabe gibt dein Vorgesetzter.",
       nodata: "Keine Prognose für diese Zeit. Bei Netz aktualisieren.",
+      topicNow: "{v} jetzt {x} {u}; nächste 3 h zwischen {lo} und {hi} {u}.", topicOk: "Innerhalb des Grenzwerts für {task} ({lim}).", topicBad: "Überschreitet den Grenzwert für {task} ({lim}) in den nächsten 3 h — Aufgabe prüfen.", topicNoLimit: "{task} hat dafür keinen Grenzwert.",
       now: "Jetzt ({t}): Wind {ws} m/s, Böen {wg} m/s, {temp} °C, Regen {tp} mm, Blitz {lpi} %.",
       nowNext: "Nächste Änderung für {task}: {why}.",
       week: "Nächste 7 Tage: {list}.",
@@ -345,12 +348,24 @@
       conditions_now(it, now) {
         const v = E.valuesAt(pack, now);
         const f = (x) => (x === null || x === undefined ? "–" : fmtNum(x));
-        let text = fill(L().now, { t: hm(now), ws: f(v.wind_speed), wg: f(v.wind_gust), temp: f(v.temperature), tp: f(v.precipitation), lpi: f(v.lightning) });
         const tid = it.task || st.lastTask;
+        const VAR = { temperature: "temperature", wind: "wind_gust", rain: "precipitation", lightning: "lightning", humidity: "humidity" }[it.topic];
+        let text;
+        if (VAR) {                                   // answer what was asked: that variable, its limit for the task, the next 3 h
+          const xs = pack.series[VAR] || [], T0 = Date.parse(pack.t0), i0 = Math.floor((now - T0) / (pack.step_min * MIN));
+          const nxt = xs.slice(i0, i0 + 18).filter((x) => x !== null && x !== undefined);
+          const hi = nxt.length ? Math.max(...nxt) : null, lo = nxt.length ? Math.min(...nxt) : null;
+          text = fill(L().topicNow, { v: L().v[VAR], x: f(v[VAR]), u: unit(VAR), lo: f(lo), hi: f(hi) });
+          const rules = tid ? pack.tasks[tid].rules.filter((r) => r.variable === VAR) : [];
+          if (rules.length) {
+            const okAll = rules.every((r) => nxt.every((x) => ({ "<": x < r.limit, "<=": x <= r.limit, ">": x > r.limit, ">=": x >= r.limit }[r.op])));
+            text += " " + fill(okAll ? L().topicOk : L().topicBad, { task: shortName(tid), lim: rules.map((r) => `${r.op} ${r.limit} ${unit(VAR)}`).join(", ") });
+          } else if (tid) text += " " + fill(L().topicNoLimit, { task: shortName(tid) });
+        } else text = fill(L().now, { t: hm(now), ws: f(v.wind_speed), wg: f(v.wind_gust), temp: f(v.temperature), tp: f(v.precipitation), lpi: f(v.lightning) });
         if (tid) {
           const r = E.assess(pack, pack.tasks[tid], now, { horizonH: 12 });
           const all = E.assess(pack, pack.tasks[tid], now, { planHours: 12, horizonH: 12 });
-          if (all.hazards_in_plan && all.hazards_in_plan[0]) text += " " + fill(L().nowNext, { task: shortName(tid), why: why(all.hazards_in_plan[0]) });
+          if (!VAR && all.hazards_in_plan && all.hazards_in_plan[0]) text += " " + fill(L().nowNext, { task: shortName(tid), why: why(all.hazards_in_plan[0]) });
           return { text, result: r };
         }
         return { text };
@@ -431,6 +446,7 @@
       const kw = parseKeywords(text, st.lang);
       // Measured on the M3 Pro (eval.html): LLM-first lost accuracy and produced false "I'm down"; rules-first was best.
       // So: the rules answer whenever they are sure; the model is asked only when they are not.
+      if (kw.ctxTask && !kw.task) kw.task = ctx.task || (st.job && st.job.task) || st.lastTask || null;   // "my job", "la tarea de hoy"
       const unsure = (kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task);
       if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
       if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl); if (it) by = "cloud"; }
@@ -440,8 +456,9 @@
       // Keep a model answer only when it adds something actionable.
       if (it && by !== "rules" && (["acknowledge", "help"].includes(it.tool) && !it.clarify || (["check_task", "find_window"].includes(it.tool) && !it.task))) { it = null; by = "rules"; }
       if (!it) it = kw;
-      if (!it.task && (it.tool === "check_task" || it.tool === "find_window" || it.tool === "conditions_now")) it.task = kw.task || st.lastTask;
+      if (!it.task && (it.tool === "check_task" || it.tool === "find_window" || it.tool === "conditions_now")) it.task = kw.task || st.lastTask || ctx.task || null;
       if (!it.time && kw.time) it.time = kw.time;
+      if (!it.topic && kw.topic) it.topic = kw.topic;
       if (!it.day && kw.day) it.day = kw.day;
       if (it.lang && ctx.followLang !== false) st.lang = it.lang;
       if (it.task) st.lastTask = it.task;

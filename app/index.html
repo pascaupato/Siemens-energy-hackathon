@@ -458,7 +458,7 @@ async function doAsk(text, fromButton) {
   if (!text.trim()) return;
   if (!fromButton || S.view === "ask") addMsg("me", text);
   const t0 = performance.now();
-  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent" });
+  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent", task: S.task });
   const ms = Math.round(performance.now() - t0);
   if (r.intent.tool === "help" && r.intent.clarify === "down") {
     addMsg("ai", tA("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[tA("yesDown"), () => doAsk(tA("down"), true)], [tA("no"), () => {}]] });

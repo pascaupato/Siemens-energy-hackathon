@@ -107,10 +107,15 @@
     qword: /^ (can(?!'?t)|could|is|are|will|when|what|whats|how|hows|do|does|should|any|puedo|podemos|se puede|cuando|que|como|cuanto|llueve|hay \w+ (ahora|hoy)|kann|konnen|wann|wie|gibt es|ist|regnet es)\b/,
     week: /\bweek\w*|\b7 ?days?\b|seven days?|\bplan for the|plan de la semana|wochenplan|semana|woche\w*|7 days|seven days|7 dias|siete dias|7 tage|sieben tage|next days|proximos dias|planifica\w*|plan the|wochenubersicht|ubersicht|overview|resumen|which days|que dias|welche tage/,
     when: /\bwhen\w*|\bwen\b|earliest|best (time|slot|window|moment)|\bwindow|\bslot\b|what time|which day|what day|calm down|cuando|mejor (momento|hora)|ventana|hueco|a que hora|a partir de que|que dia|\bwann\b|ab wann|fruhestens|fenster|beste zeit|welche\w* tag/,
-    now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
+    now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|(?<!da )\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|calor|frio|heat|cold|hitze|kalt|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
   };
   RX.future = /\b(va a (haber|llover|hacer)|habra|going to (storm|rain|be)|will (it|there)|is there going|gibt'?s gleich|wird es)\b/;
   RX.easing = /\b(ha bajado el viento|baja el viento|se ha calmado|calmado|dropped|died down|eased|nachgelassen|abgeflaut)\b/;
+  RX.topic = [["temperature", /\b(calor|caliente|frio|helad[oa]|temperatur\w*|heat|hot|cold|freezing|warm\w*|hitze|heiss|kalt)\b/],
+    ["wind", /\b(viento|rachas?|sopla\w*|wind\w*|gusts?|boen|sturm)\b/], ["rain", /\b(lluv\w*|llueve|llov\w*|rain\w*|regen\w*|regnet)\b/],
+    ["lightning", /\b(rayos?|tormenta|lightning|thunder\w*|storm|blitz\w*|gewitter)\b/], ["humidity", /\b(humedad|humid\w*|feucht\w*)\b/]];
+  RX.ctxTask = /\b(la tarea|mi tarea|el trabajo|mi trabajo|lo de hoy|lo de antes|la faena|my job|the job|my task|the task|this job|meine aufgabe|die aufgabe|den auftrag|meinen auftrag|die arbeit)\b/;
+  RX.haveTime = /\b((me|nos|te) da tiempo|da tiempo a|do i have time|have we got time|enough time|time to (finish|do|get)|schaff\w* ich|schaffen wir|reicht die zeit|zeit genug)\b/;
   RX.nowq = /\b(now|ahora|jetzt|gerade|im moment|at the moment|update|current|actual\w*|aktuell\w*)\b/;
   const WD = { mon: /\b(monday|lunes|montag)\b/, tue: /\b(tuesday|martes|dienstag)\b/, wed: /\b(wednesday|miercoles|mittwoch)\b/,
     thu: /\b(thursday|jueves|donnerstag)\b/, fri: /\b(friday|viernes|freitag)\b/, sat: /\b(saturday|sabado|samstag)\b/, sun: /\b(sunday|domingo|sonntag)\b/ };
@@ -183,6 +188,7 @@
     else if (task && RX.week.test(t) && !RX.when.test(t) && /(what can|que trabajos|was konnen)/.test(t)) tool = "week_overview";
     else if (task && (RX.when.test(t) || RX.week.test(t)) && !time) tool = "find_window";
     else if (task) tool = "check_task";
+    else if (RX.haveTime.test(t) || RX.ctxTask.test(t) && /\b(puedo|podemos|can i|can we|kann ich|konnen wir|da tiempo|go|ok)\b/.test(t)) tool = "check_task";
     else if (RX.week.test(t)) tool = "week_overview";
     else if (RX.now.test(t) || hazard) tool = "conditions_now";
     else if (RX.when.test(t) && !/calm down/.test(t)) tool = "find_window";
@@ -194,7 +200,9 @@
     else if (tool === "help" && hazard) clarify = "hazard";
     // signs of a coming storm are not a limit, but worth asking about
     else if (tool === "help" && /\b(nube\w*|nublad\w*|cloud\w*|wolke\w*|bewolk\w*|cumulonimbus|cielo (negro|oscuro|feo)|se (esta )?(poniendo|pone) (feo|negro|oscuro)|dark (sky|clouds)|getting (ugly|nasty|dark)|dunkel\w*|zieht zu|schwarz)\b/.test(t)) clarify = "signs";
-    return { tool, task, day, time, hours, hazard: tool === "report_hazard" || tool === "conditions_now" || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim() };
+    const topic = (RX.topic.find(([, re]) => re.test(t)) || [null])[0];
+    const ctx = !task && (RX.ctxTask.test(t) || RX.haveTime.test(t));
+    return { tool, task, day, time, hours, topic, ctxTask: ctx, hazard: tool === "report_hazard" || tool === "conditions_now" || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim() };
   }
 
   return { parse, normalise, detectLang, WD };
