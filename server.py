@@ -52,7 +52,7 @@ class H(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=APP, **k)
 
     def log_message(self, fmt, *args):
-        if "/api/" in (args[0] if args else ""):
+        if args and "/api/" in str(args[0]):
             sys.stderr.write("%s\n" % (fmt % args))
 
     def _json(self, code, obj):
