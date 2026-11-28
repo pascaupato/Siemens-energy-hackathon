@@ -35,3 +35,17 @@ Honest caveats: the generated sentences come from our own templates, and the hel
 That is why `tests/blind_phrases.txt` (written by an independent tester who never saw the rules) and `tests/team_phrases.txt`
 (teammates, blind) exist — scored with `node tests/score_phrases.js <file>`.
 The on-device LLM is measured separately in `app/eval.html` (needs a WebGPU laptop): rules-only vs LLM-only vs LLM→rules vs rules→LLM-when-unsure.
+
+## On-device LLM, measured on Luis's MacBook Pro M3 Pro (WebLLM, Chrome)
+| Model | Alone: right tool / full | False "I'm down" alone | Latency (median) | Rules + model as the app does it |
+|---|---|---|---|---|
+| Qwen3.5 0.8B (60 cases) | 67 % / 45 % | 3 | ~2.0 s | – |
+| Qwen3.5 2B (300 cases, 101 human-written) | 70 % / 57 % | 1 | ~1.9 s | **98.0 %** vs 97.7 % rules alone, 0 false "down" |
+
+What we changed because of it:
+1. **Rules first, model only when the rules are unsure** (LLM-first lost 25 points and let false "I'm down" through).
+2. **The model can never confirm "I'm down"**: its "down" becomes a one-tap question to the technician.
+3. **A model answer is kept only if it adds something actionable** (a task, a hazard report, weather, the week): its "ok"/"help"
+   answers had only replaced correct replies to greetings (11 cases hurt, 2 helped → after the filter: 0 hurt).
+Conclusion for the pitch: small on-device models are not reliable enough to decide anything safety-related; used as a guarded
+fallback behind deterministic rules they add coverage for odd phrasings at no safety cost.

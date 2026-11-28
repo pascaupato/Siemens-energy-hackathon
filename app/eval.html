@@ -67,8 +67,13 @@ function strategies(c, llmPred) {
     "LLM → rules fallback": safeFirst ? rules : (llmPred || rules),                       // what the app does today
     "rules → LLM when unsure": safeFirst || (rules.tool !== "help" && (rules.task || !["check_task", "find_window"].includes(rules.tool))) ? rules : (llmPred || rules),
     // what the app does now: rules first, model only when unsure, and the model's "I'm down" is asked back, never accepted
-    "APP: rules → LLM, guarded": safeFirst || (rules.tool !== "help" && (rules.task || !["check_task", "find_window"].includes(rules.tool))) ? rules
-      : llmPred && llmPred.tool === "confirm_down" ? { ...rules, tool: "help", clarify: "down" } : (llmPred || rules),
+    "APP: rules → LLM, guarded": (() => {
+      const unsure = (rules.tool === "help" && !rules.greeting) || (["check_task", "find_window"].includes(rules.tool) && !rules.task);
+      if (safeFirst || !unsure || !llmPred) return rules;
+      if (llmPred.tool === "confirm_down") return { ...rules, tool: "help", clarify: "down" };
+      if (["acknowledge", "help"].includes(llmPred.tool) || (["check_task", "find_window"].includes(llmPred.tool) && !llmPred.task)) return rules;
+      return llmPred;
+    })(),
   };
 }
 function summarise(model, rows) {

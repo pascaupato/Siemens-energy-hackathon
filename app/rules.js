@@ -187,6 +187,7 @@
     else if (RX.now.test(t) || hazard) tool = "conditions_now";
     else if (RX.when.test(t) && !/calm down/.test(t)) tool = "find_window";
     else tool = "help";
+    if (tool === "help" && /^ (hi|hello|hey|hola|buenas|buenos dias|hallo|servus|moin|gruezi|good (morning|afternoon|evening)|guten (morgen|tag)|que tal|thanks|thank you|gracias|danke|what can you do|que puedes hacer|was kannst du|who are you|quien eres|wer bist du)\b/.test(t)) return { tool, task: null, day, time, hours, hazard: null, lang, clarify: null, greeting: true, norm: t.trim() };
     // safety net: not understood, but it smells like "I'm down" or a hazard → the app asks with one-tap buttons
     let clarify = null;
     if (tool === "help" && !RX.notDown.test(t) && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";

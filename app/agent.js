@@ -431,11 +431,14 @@
       const kw = parseKeywords(text, st.lang);
       // Measured on the M3 Pro (eval.html): LLM-first lost accuracy and produced false "I'm down"; rules-first was best.
       // So: the rules answer whenever they are sure; the model is asked only when they are not.
-      const unsure = kw.tool === "help" || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task);
+      const unsure = (kw.tool === "help" && !kw.greeting) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task);
       if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
       if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl); if (it) by = "cloud"; }
       // A model can never close the safety watch on its own: its "I'm down" becomes a question with buttons.
       if (it && it.tool === "confirm_down") it = { ...kw, tool: "help", clarify: "down" };
+      // Measured (eval.html, 2B): the model's "ok"/"help" answers only replaced correct "help" replies to greetings.
+      // Keep a model answer only when it adds something actionable.
+      if (it && by !== "rules" && (["acknowledge", "help"].includes(it.tool) && !it.clarify || (["check_task", "find_window"].includes(it.tool) && !it.task))) { it = null; by = "rules"; }
       if (!it) it = kw;
       if (!it.task && (it.tool === "check_task" || it.tool === "find_window" || it.tool === "conditions_now")) it.task = kw.task || st.lastTask;
       if (!it.time && kw.time) it.time = kw.time;
