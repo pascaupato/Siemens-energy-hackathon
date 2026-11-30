@@ -1,0 +1,15 @@
+{
+  "_note": "SINTETICO, escrito a mano, no calculado por el motor. NO conectar directo: requiere soporte futuro (estado NO_VERDICT propuesto, no existe en el ZIP).",
+  "task": "blade_delamination",
+  "plan_start": "2025-06-04T06:10:00+00:00",
+  "plan_end": "2025-06-04T09:10:00+00:00",
+  "required_h": 3,
+  "horizon_h": 24,
+  "status": "NO_VERDICT",
+  "reason": "missing_in_requested",
+  "window": null,
+  "hazards_in_plan": [],
+  "gaps": [
+    {"variable": "wind_gust", "from": "2025-06-04T07:10:00+00:00", "to": "2025-06-04T07:20:00+00:00", "where": "requested", "effect": "no_verdict"}
+  ]
+}

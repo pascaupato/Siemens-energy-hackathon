@@ -74,6 +74,7 @@ def margins(df: pd.DataFrame, task: Task) -> pd.DataFrame:
             m = (x - r.limit) / scale
             ok = OPS[r.op](x, r.limit)
         m = np.where(ok, np.maximum(m, 1e-9), np.minimum(m, 0.0))   # ties on "<=" count as safe with ~0 margin
+        m = np.where(np.isnan(x), -1.0, m)   # no data = not safe, and reported as a hazard (same as app/engine.js)
         if r.limit == 0:                     # "ice <= 0": no ice at all is fully safe, not "close to the limit"
             m = np.where(ok & (x == 0), 1.0, m)
         out[f"{r.variable} {r.op} {r.limit:g}"] = m
@@ -122,7 +123,8 @@ def hazards(df: pd.DataFrame, task: Task, m: pd.DataFrame, a, b) -> list[dict]:
             worst = vals.max() if r.op in ("<", "<=") else vals.min()
             res.append({"rule": k, "variable": r.variable, "op": r.op, "limit": r.limit,
                         "from": times[0].isoformat(), "to": (times[-1] + pd.Timedelta(minutes=STEP_MIN)).isoformat(),
-                        "minutes": int(bad.sum()) * STEP_MIN, "worst": round(float(worst), 2)})
+                        "minutes": int(bad.sum()) * STEP_MIN,
+                        "worst": None if pd.isna(worst) else round(float(worst), 2)})   # all missing -> null, like JS
     return sorted(res, key=lambda h: h["from"])
 
 

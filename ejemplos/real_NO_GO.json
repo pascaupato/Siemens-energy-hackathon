@@ -1,0 +1,22 @@
+{
+  "task": "blade_delamination",
+  "plan_start": "2025-06-05T20:00:00+00:00",
+  "plan_end": "2025-06-05T23:00:00+00:00",
+  "required_h": 3,
+  "horizon_h": 24,
+  "windows": [],
+  "hazards_in_plan": [
+    {
+      "rule": "lightning < 10",
+      "variable": "lightning",
+      "op": "<",
+      "limit": 10,
+      "from": "2025-06-05T22:00:00+00:00",
+      "to": "2025-06-05T23:00:00+00:00",
+      "minutes": 60,
+      "worst": 30
+    }
+  ],
+  "status": "NO_GO",
+  "window": null
+}
