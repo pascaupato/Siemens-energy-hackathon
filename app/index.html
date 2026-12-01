@@ -136,6 +136,15 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .field.up { background: #DCEBFA; color: #0B3B6E; } .field.down { background: var(--go-bg); color: var(--go); } .field.alert { background: var(--nogo-bg); color: var(--nogo); }
 .myorders { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 8px; } .myorders button { flex: 0 0 auto; border: 2px solid var(--acc); background: var(--card); border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: left; }
 
+/* crew plan */
+.crew { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 12px; min-width: 640px; }
+.crew th { color: var(--mut); font-weight: 600; text-align: center; } .crew th.w { text-align: left; color: var(--ink); min-width: 120px; }
+.crew td { vertical-align: top; background: var(--bg); border-radius: 8px; padding: 3px; min-width: 70px; height: 54px; }
+.cjob { background: var(--go-bg); color: var(--ink); border-left: 4px solid var(--go); border-radius: 6px; padding: 3px 5px; margin-bottom: 3px; line-height: 1.25; cursor: pointer; }
+.cjob b { font: 700 13px var(--fc); } .cjob.moved { border-left-color: var(--delay); } .cjob .tag2 { font-size: 10px; color: var(--delay); font-weight: 700; }
+.skills { font-size: 11px; color: var(--mut); line-height: 1.5; } .skills .no { text-decoration: line-through; opacity: .55; }
+.unpl { border-left: 6px solid var(--nogo); background: var(--card); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
+
 /* settings */
 .set { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
 .set label { font-weight: 600; } .set .hint { grid-column: 1 / -1; font-size: 13px; color: var(--mut); margin-top: -6px; }
@@ -204,6 +213,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <section id="v-plan">
     <div class="seg" id="planSeg" style="margin-bottom:10px"><button data-p="orders" data-t="segOrders"></button><button data-p="week" data-t="segWeek"></button></div>
     <div id="pWeek" hidden>
+    <h2 data-t="crewTitle"></h2>
+    <p class="small" data-t="crewHint"></p>
+    <div class="card" style="overflow-x:auto"><div id="crew"></div></div>
+    <h2 data-t="matrixTitle"></h2>
     <p class="small" data-t="weekHint"></p>
     <div class="card" style="overflow-x:auto"><table class="wk" id="wk"></table></div>
     <div class="legend"><span><i style="background:var(--go-bg)"></i><span data-t="lgOk"></span></span><span><i style="background:var(--delay-bg)"></i><span data-t="lgNight"></span></span><span><i style="background:var(--nogo-bg)"></i><span data-t="lgNone"></span></span></div>
@@ -256,7 +269,7 @@ const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : n
 
 /* ============================================================ words */
 const UI = {
-  en: { check: "Check", segOrders: "Work orders", segWeek: "Week overview", plan: "Manager", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
+  en: { check: "Check", crewTitle: "Crew plan · next 7 days", crewHint: "Each work order goes to a certified technician at the earliest slot that is GO for the whole job, inside working hours and without overlapping their other jobs. Orange = moved from the planned time.", matrixTitle: "Which tasks fit each day", loadCrew: "Load sample orders and crew", moved: "moved", reassigned: "reassigned", notCert: "{who} is not certified for {task}", busyLater: "{who} busy · earlier with {to}", unplacedT: "Cannot be scheduled this week", rNobody: "nobody in the crew is certified", rWeather: "no safe window in 7 days", rBusy: "certified crew fully booked", certified: "certified", crewNote: "Crew and orders are made up for the demo.", segOrders: "Work orders", segWeek: "Week overview", plan: "Manager", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
     today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast {age}", fOld: "Forecast {age} — update when you have signal",
     window: "Safe window", latest: "Latest start", safest: "Safest slot", next: "Next window", start: "Start job", why: "Ask why", caution: "close to limit",
     human: "Decision support. Final authorisation stays with the supervisor.", ours: "our addition", onTower: "On the tower", until: "until", gotIt: "Got it", down: "I'm down",
@@ -268,7 +281,7 @@ const UI = {
     q: ["Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "Week plan", "I'm down", "I see lightning"],
     signs: "A cloud on its own isn't a limit, but it can announce a storm. Right now: {now} Report it to ground?", repStorm: "Report storm coming", seeNow: "Next hours", notUnderstood: "I didn't get that. Right now: {now} You can ask about a task, the weather or the week:", askDown: "Did you mean you are down?", yesDown: "Yes, I'm down", no: "No", askHaz: "Are you reporting {h}?", yesHaz: "Yes, report it", modelAuto: "auto",
     hzIn: "Breaks in your plan", none: "none" },
-  es: { check: "Comprobar", segOrders: "Órdenes de trabajo", segWeek: "Vista semanal", plan: "Jefe de parque", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
+  es: { check: "Comprobar", crewTitle: "Plan del equipo · próximos 7 días", crewHint: "Cada orden va a un técnico certificado en el primer hueco que es GO durante todo el trabajo, en horario laboral y sin solaparse con sus otros trabajos. Naranja = movida de su hora prevista.", matrixTitle: "Qué tareas caben cada día", loadCrew: "Cargar órdenes y equipo de ejemplo", moved: "movida", reassigned: "reasignada", notCert: "{who} no está certificado para {task}", busyLater: "{who} ocupado · antes con {to}", unplacedT: "No se puede programar esta semana", rNobody: "nadie del equipo está certificado", rWeather: "sin ventana segura en 7 días", rBusy: "el equipo certificado está completo", certified: "certificado", crewNote: "El equipo y las órdenes son inventados para la demo.", segOrders: "Órdenes de trabajo", segWeek: "Vista semanal", plan: "Jefe de parque", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
     today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión {age}", fOld: "Previsión {age} — actualiza cuando tengas cobertura",
     window: "Ventana segura", latest: "Empezar como tarde", safest: "Hueco más seguro", next: "Próxima ventana", start: "Empezar trabajo", why: "Preguntar por qué", caution: "cerca del límite",
     human: "Ayuda a decidir. La autorización final la da el supervisor.", ours: "añadido nuestro", onTower: "En la torre", until: "hasta", gotIt: "Entendido", down: "Estoy abajo",
@@ -280,7 +293,7 @@ const UI = {
     q: ["¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Plan de la semana", "Estoy abajo", "Veo rayos"],
     signs: "Una nube sola no es un límite, pero puede anunciar tormenta. Ahora: {now} ¿Aviso a tierra?", repStorm: "Avisar de tormenta", seeNow: "Próximas horas", notUnderstood: "No te he entendido del todo. Ahora mismo: {now} Puedes preguntarme por una tarea, el tiempo o la semana:", askDown: "¿Quieres decir que estás abajo?", yesDown: "Sí, estoy abajo", no: "No", askHaz: "¿Estás avisando de {h}?", yesHaz: "Sí, avisar", modelAuto: "auto",
     hzIn: "Falla en tu plan", none: "nada" },
-  de: { check: "Prüfen", segOrders: "Arbeitsaufträge", segWeek: "Wochenübersicht", plan: "Parkleitung", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
+  de: { check: "Prüfen", crewTitle: "Teamplan · nächste 7 Tage", crewHint: "Jeder Auftrag geht an einen zertifizierten Techniker zum frühesten Termin, der für die ganze Arbeit GO ist, in der Arbeitszeit und ohne Überschneidung. Orange = vom geplanten Termin verschoben.", matrixTitle: "Welche Aufgaben an welchem Tag passen", loadCrew: "Beispielaufträge und Team laden", moved: "verschoben", reassigned: "umbesetzt", notCert: "{who} ist für {task} nicht zertifiziert", busyLater: "{who} belegt · früher mit {to}", unplacedT: "Diese Woche nicht planbar", rNobody: "niemand im Team ist zertifiziert", rWeather: "kein sicheres Fenster in 7 Tagen", rBusy: "zertifiziertes Team ausgebucht", certified: "zertifiziert", crewNote: "Team und Aufträge sind für die Demo erfunden.", segOrders: "Arbeitsaufträge", segWeek: "Wochenübersicht", plan: "Parkleitung", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
     today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose {age}", fOld: "Prognose {age} — bei Netz aktualisieren",
     window: "Sicheres Fenster", latest: "Spätester Beginn", safest: "Sicherstes Fenster", next: "Nächstes Fenster", start: "Auftrag starten", why: "Warum?", caution: "nahe Grenzwert",
     human: "Entscheidungshilfe. Die endgültige Freigabe gibt der Vorgesetzte.", ours: "unsere Ergänzung", onTower: "Auf der Anlage", until: "bis", gotIt: "Verstanden", down: "Ich bin unten",
@@ -593,9 +606,40 @@ S.planSeg = "orders";
 function renderPlanTab() {
   document.querySelectorAll("#planSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === S.planSeg));
   $("#pWeek").hidden = S.planSeg !== "week"; $("#pOrders").hidden = S.planSeg !== "orders";
-  if (S.planSeg === "week") renderWeek(); else renderPlan();
+  if (S.planSeg === "week") { renderCrew(); renderWeek(); } else renderPlan();
 }
 document.querySelectorAll("#planSeg button").forEach((b) => (b.onclick = () => { S.planSeg = b.dataset.p; renderPlanTab(); }));
+function renderCrew() {
+  const el = $("#crew"), W = S.agent.words(), tasks = S.pack.tasks, short = (id) => (tasks[id] && tasks[id].short[S.lang]) || id;
+  if (!S.crew || !S.orders.length) {
+    el.innerHTML = `<button class="big" id="crewLoad">${t("loadCrew")}</button><p class="small">${t("crewNote")}</p>`;
+    $("#crewLoad").onclick = async () => { loadOrders(await (await fetch("work_orders_sample.csv")).text()); renderPlanTab(); };
+    return;
+  }
+  const r = Orders.scheduleCrew(S.pack, S.orders, S.crew, S.now, 7);
+  S.crewPlan = r;
+  const d0 = localMid(S.now), days = [...Array(7)].map((_, k) => localMid(d0 + k * 24 * H + 2 * H));
+  let h = `<table class="crew"><tr><th></th>${days.map((d) => `<th>${wday(d + 12 * H)}<br>${new Intl.DateTimeFormat(locale(), { timeZone: tz(), day: "2-digit" }).format(new Date(d + 12 * H))}</th>`).join("")}</tr>`;
+  for (const w of S.crew) {
+    const can = Object.keys(tasks).map((k) => `<span class="${w.skills.includes(k) ? "" : "no"}">${esc(short(k))}</span>`).join(" · ");
+    h += `<tr><th class="w">${esc(w.name)}<div class="skills">${esc(w.role)}<br>${can}</div></th>`;
+    days.forEach((d) => {
+      const jobs = r.plan.filter((x) => x.worker.id === w.id && x.start >= d && x.start < d + 24 * H).sort((a, b) => a.start - b.start);
+      h += `<td>${jobs.map((x) => {
+        const why = x.reassigned ? (x.reassigned.code === "not_certified" ? t("notCert", { who: x.reassigned.who, task: short(x.order.task) }) : t("busyLater", { who: x.reassigned.who, to: w.name })) : "";
+        return `<div class="cjob ${x.moved ? "moved" : ""}" data-id="${esc(x.order.id)}" title="${esc(x.order.description)}"><b>${hm(x.start)}–${hm(x.end)}</b><br>${esc(short(x.order.task))} · ${esc(x.order.location)}${x.moved ? `<br><span class="tag2">${t("moved")} (${wday(x.order.planned)} ${hm(x.order.planned)})</span>` : ""}${why ? `<br><span class="tag2">${t("reassigned")}: ${esc(why)}</span>` : ""}</div>`;
+      }).join("")}</td>`;
+    });
+    h += "</tr>";
+  }
+  h += "</table>";
+  if (r.unplaced.length) h += `<h3 style="margin:10px 0 4px">${t("unplacedT")}</h3>` + r.unplaced.map((u) => {
+    const why = u.reason.code === "nobody_certified" ? t("rNobody") : u.reason.code === "crew_busy" ? t("rBusy") : t("rWeather") + (u.reason.hazard ? " · " + esc(S.agent.why(u.reason.hazard)) : "");
+    return `<div class="unpl"><b>${esc(u.order.id)}</b> ${esc(u.order.location)} · ${esc(short(u.order.task))} — ${why}</div>`;
+  }).join("");
+  el.innerHTML = h;
+  el.querySelectorAll(".cjob").forEach((j) => (j.onclick = () => { const x = r.plan.find((p) => p.order.id === j.dataset.id); const o = { ...x.order, planned: x.start }; openOrder(o); }));
+}
 function renderPlan() {
   const tasks = S.pack.tasks, list = $("#woList");
   const evals = S.orders.map((o) => Orders.evaluate(S.pack, o, S.now));
@@ -723,6 +767,7 @@ bc && (bc.onmessage = (e) => { if (e.data && e.data.type === "call" && e.data.to
   try { pack = await (await fetch("pack.json", { cache: "no-cache" })).json(); }
   catch (e) { document.body.innerHTML = "<p style='padding:20px'>Forecast pack missing. Run build_pack.py.</p>"; return; }
   S.pack = pack;
+  try { S.crew = (await (await fetch("crew_sample.json")).json()).crew; } catch (e) { S.crew = null; }
   S.now = Date.parse(pack.now);                   // the organisers' forecast is treated as "now" (Q&A); the demo clock starts there
   S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();

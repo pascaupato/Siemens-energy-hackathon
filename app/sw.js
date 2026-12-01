@@ -1,7 +1,7 @@
 // Offline shell: after one visit the app, the forecast pack and the AI runtime work with no signal.
 // (The AI model weights are cached separately by WebLLM in the browser's Cache Storage.)
-const CACHE = "fsa-v2";
-const FILES = ["./", "index.html", "ground.html", "engine.js", "rules.js", "agent.js", "orders.js", "work_orders_sample.csv", "pack.json", "manifest.webmanifest", "vendor/web-llm.js",
+const CACHE = "fsa-v3";
+const FILES = ["./", "index.html", "ground.html", "engine.js", "rules.js", "agent.js", "orders.js", "work_orders_sample.csv", "crew_sample.json", "pack.json", "manifest.webmanifest", "vendor/web-llm.js",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith("fsa-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

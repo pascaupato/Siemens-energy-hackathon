@@ -1,0 +1,7 @@
+{"_note": "SYNTHETIC crew for the demo: names and certifications are made up.",
+ "crew": [
+  {"id": "ana",   "name": "Ana",   "role": "Senior technician",  "skills": ["inspection", "major_corrective", "site_access"]},
+  {"id": "ben",   "name": "Ben",   "role": "Blade technician",   "skills": ["blade_delamination", "blade_replacement", "inspection"]},
+  {"id": "carla", "name": "Carla", "role": "Crane operator",     "skills": ["crane", "site_access"]},
+  {"id": "david", "name": "David", "role": "Technician (junior)", "skills": ["inspection", "blade_delamination"]}
+ ]}

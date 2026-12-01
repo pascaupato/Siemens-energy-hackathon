@@ -55,6 +55,52 @@
     return null;
   }
 
+  // earliest start ≥ from: GO for the whole job (engine windows), inside one working day, not overlapping `busy`
+  function findSlot(pack, task, from, hours, busy = [], days = 7) {
+    const tz = pack.site.tz, [w0, w1] = pack.settings.workday, need = hours * H, step = 10 * MIN;
+    const r = E.assess(pack, task, from, { planHours: hours, horizonH: 24 * days });
+    for (const [a, b] of (r.windows || []).map(([x, y]) => [Date.parse(x), Date.parse(y)])) {
+      for (let st = Math.ceil(Math.max(a, from) / step) * step; st + need <= b; st += step) {
+        const [y, m, d] = E.localParts(st, tz), mid = E.localMidnight(y, m, d, tz);
+        if (st < mid + w0 * H) { st = mid + w0 * H - step; continue; }
+        if (st + need > mid + w1 * H) { st = E.localMidnight(y, m, d + 1, tz) + w0 * H - step; continue; }
+        const clash = busy.find(([x, z]) => st < z && x < st + need);
+        if (clash) { st = Math.ceil(clash[1] / step) * step - step; continue; }
+        return { start: st, end: st + need };
+      }
+    }
+    return null;
+  }
+
+  // crew plan: highest priority first; each order goes to a certified worker at the earliest safe, free slot
+  function scheduleCrew(pack, orders, crew, now, days = 7) {
+    const busy = Object.fromEntries(crew.map((w) => [w.id, []])), plan = [], unplaced = [];
+    const byName = (n) => crew.find((w) => w.name.toLowerCase() === String(n || "").toLowerCase());
+    const sorted = orders.map((o, i) => ({ o, i })).filter((x) => x.o.task && pack.tasks[x.o.task])
+      .sort((a, b) => (+a.o.priority || 9) - (+b.o.priority || 9) || a.o.planned - b.o.planned);
+    for (const { o } of sorted) {
+      const task = pack.tasks[o.task], hours = Math.max(o.hours, task.min_hours), from = Math.max(now, o.planned || now);
+      const certified = crew.filter((w) => w.skills.includes(o.task)), asked = byName(o.technician);
+      const note = asked && !asked.skills.includes(o.task) ? { code: "not_certified", who: asked.name } : null;
+      if (!certified.length) { unplaced.push({ order: o, reason: { code: "nobody_certified" } }); continue; }
+      let best = null;
+      for (const w of certified) {
+        const s = findSlot(pack, task, from, hours, busy[w.id], days);
+        if (s && (!best || s.start < best.slot.start || (s.start === best.slot.start && asked && w.id === asked.id))) best = { w, slot: s };
+      }
+      if (!best) {
+        const weatherOnly = findSlot(pack, task, from, hours, [], days);
+        const hz = (E.assess(pack, task, from, { planHours: hours, horizonH: 24 }).hazards_in_plan || [])[0] || null;
+        unplaced.push({ order: o, reason: weatherOnly ? { code: "crew_busy" } : { code: "no_weather_window", hazard: hz } });
+        continue;
+      }
+      busy[best.w.id].push([best.slot.start, best.slot.end]);
+      plan.push({ order: o, worker: best.w, start: best.slot.start, end: best.slot.end, moved: best.slot.start !== o.planned,
+        reassigned: asked && asked.id !== best.w.id ? (note || { code: "busy_or_later", who: asked.name }) : null });
+    }
+    return { plan, unplaced };
+  }
+
   function evaluate(pack, o, now) {
     if (!o.task || !pack.tasks[o.task] || !isFinite(o.planned)) return { status: "INVALID" };
     const task = pack.tasks[o.task], hours = Math.max(o.hours, task.min_hours);
@@ -77,5 +123,5 @@
     return head.join(",") + "\n" + rows.join("\n") + "\n";
   }
 
-  return { parseCSV, load, evaluate, bestSlot, toCSV, localToMs };
+  return { parseCSV, load, evaluate, bestSlot, findSlot, scheduleCrew, toCSV, localToMs };
 });
