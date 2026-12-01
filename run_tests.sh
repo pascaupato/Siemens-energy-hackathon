@@ -9,6 +9,8 @@ echo "== agent: understanding EN/ES/DE, tools, alerts"; node tests/test_agent.js
 echo "== dialogue: follow-ups, corrections, slot filling, cancel"; node tests/test_dialogue.js
 echo "== manager plan: work orders"; node tests/test_orders.js
 echo "== roles: assistant for technician vs site manager"; node tests/test_roles.js
+echo "== roles: team tools handed to the on-device model (fake model, guards)"; node tests/test_team_llm.js | tail -1
+echo -n "== "; node tests/score_team.js | tail -1
 echo "== bug fixes: agent (#1 long input, #4 'a las 3', #5 hour after 'cuándo', #6 card expires)"; out=$(node tests/test_bugfixes.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"

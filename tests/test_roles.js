@@ -20,6 +20,9 @@ const cases = [
   [carla, "what is John doing today?", (r) => /nobody called John/.test(r.text)],
   [boss, "que hace el viento?", (r) => r.intent.tool === "conditions_now"],                                           // not a person
   [boss, "¿qué tengo hoy?", (r) => r.intent.tool === "team_status"],
+  [boss, "is anyone free for the crane on Thursday?", (r) => r.intent.tool === "who_can"],
+  [boss, "wie läuft es bei den Jungs?", (r) => r.intent.tool === "team_status"],
+  [carla, "¿cómo va el equipo?", (r) => /^Carla/.test(r.text)],
   [boss, "¿cómo está el equipo?", (r) => r.intent.tool === "team_status" && ["Ana", "Ben", "Carla", "David"].every((n) => r.text.includes(n))],
 ];
 (async () => {

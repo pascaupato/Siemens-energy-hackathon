@@ -34,7 +34,7 @@
     <label><input type="checkbox" class="mdl" value="laptop"> Qwen3.5 4B</label>
     <label>Cases <select id="limit"><option value="human">human-written only (423) — recommended</option><option value="60">60 (smoke)</option><option value="300">300</option><option value="0">all</option></select></label>
   </div>
-  <button id="run">Run</button><button id="stop" class="sec" disabled>Stop</button><button id="dl" class="sec" disabled>Download results (JSON)</button><button id="copy" class="sec" disabled>Copy summary</button>
+  <button id="run">Run</button><button id="team" class="sec" title="30 hand-written team questions, run through the real app path (rules first, model when unsure), as site manager and as technician Carla">Team test (manager / technician)</button><button id="stop" class="sec" disabled>Stop</button><button id="dl" class="sec" disabled>Download results (JSON)</button><button id="copy" class="sec" disabled>Copy summary</button>
   <div id="gpu" class="m"></div>
   <progress id="prog" value="0" max="1"></progress>
   <div id="status" class="m"></div>
@@ -45,6 +45,8 @@
 <script src="engine.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
+<script src="orders.js"></script>
+<script src="team_eval.js"></script>
 <script type="module">
 const $ = (s) => document.querySelector(s);
 const SET = await (await fetch("eval_set.json")).json();
@@ -156,6 +158,32 @@ $("#run").onclick = async () => {
   $("#run").disabled = false; $("#stop").disabled = true; $("#dl").disabled = false; $("#copy").disabled = false;
 };
 $("#stop").onclick = () => { stop = true; };
+
+// ---- team questions through the full app path (who is talking + crew plan), rules only vs rules → model
+$("#team").onclick = async () => {
+  $("#team").disabled = $("#run").disabled = true;
+  const pack = await (await fetch("pack.json")).json(), crew = (await (await fetch("crew_sample.json")).json()).crew;
+  const set = (await (await fetch("team_eval.json")).json()).cases;
+  const plan = Orders.scheduleCrew(pack, Orders.load(await (await fetch("work_orders_sample.csv")).text(), pack), crew, Date.parse(pack.now), 7).plan;
+  const out = [], show = () => {
+    const tb = $("#tbl tbody"); tb.innerHTML = "";
+    for (const o of out) { const ok = o.rows.filter((r) => r.ok).length, ms = o.rows.map((r) => r.ms).sort((a, b) => a - b);
+      const tr = document.createElement("tr"); const f = ok / o.rows.length;
+      tr.innerHTML = `<td>${o.label}</td><td>team questions</td><td colspan="2" class="${f >= .9 ? "ok" : f >= .75 ? "warn" : "bad"}">${ok}/${o.rows.length}</td><td colspan="3">model used on ${o.rows.filter((r) => r.by === "llm").length}</td><td>${ms[ms.length >> 1] || 0}</td><td>${ms[Math.floor(ms.length * .95)] || 0}</td>`; tb.appendChild(tr); }
+    $("#fails").textContent = out.map((o) => o.label + "\n" + o.rows.filter((r) => !r.ok).map((r) => `  ✗ [${r.who}] «${r.text}» → ${r.tool} ${r.worker || r.person || r.task || ""} (${r.by}) want ${JSON.stringify(r.gold)}`).join("\n")).join("\n\n");
+  };
+  const engine = Agent.llm.engine; Agent.llm.engine = null;
+  out.push({ label: "keyword rules", rows: await TeamEval.run(pack, set, crew, plan) }); show();
+  for (const el of document.querySelectorAll(".mdl:checked")) {
+    const M = Agent.MODELS[el.value];
+    $("#status").textContent = `Loading ${M.label}…`;
+    const okL = await Agent.loadLLM(el.value, (st) => { $("#status").textContent = `Loading ${M.label}: ${Math.round(100 * (st.progress || 0))}%`; });
+    if (!okL) { $("#status").textContent = `Could not load ${M.label}`; continue; }
+    out.push({ label: M.label + " (rules → model)", rows: await TeamEval.run(pack, set, crew, plan, (r, i) => { $("#prog").value = i / set.length; $("#status").textContent = `${M.label}: ${i}/${set.length}`; }) }); show();
+  }
+  results.team = out; $("#status").textContent = "Team test done."; $("#dl").disabled = false;
+  $("#team").disabled = $("#run").disabled = false;
+};
 $("#dl").onclick = () => {
   const slim = { ...results, runs: results.runs.map((r) => ({ ...r, rows: r.rows.map((x) => ({ id: x.id, text: x.text, src: x.src, gold: x.gold, raw: x.raw, ms: Math.round(x.ms), llm: x.strat["LLM only"] })) })) };
   const a = document.createElement("a");

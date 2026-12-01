@@ -17,6 +17,8 @@
   "use strict";
   const H = 3600000, MIN = 60000;
   const TOOLS = ["check_task", "find_window", "conditions_now", "week_overview", "report_hazard", "confirm_down", "acknowledge", "help"];
+  // Team tools: only offered to the model when the app knows who is talking (tctx = {role, me, crew: [names]}).
+  const TEAM_TOOLS = ["worker_plan", "who_can", "team_status"];
   const HAZ = ["lightning", "wind", "rain", "ice", "fog", "other"];
   const DAYS = ["today", "tomorrow", "day_after", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const MODELS = {
@@ -184,11 +186,11 @@
   }
 
   // grammar-friendly schema: every field required, "none" instead of null (no union types for the JSON grammar engine)
-  function intentSchema(taskIds) {
-    return {
+  function intentSchema(taskIds, tctx) {
+    const sch = {
       type: "object",
       properties: {
-        tool: { type: "string", enum: TOOLS },
+        tool: { type: "string", enum: tctx ? [...TOOLS, ...TEAM_TOOLS] : TOOLS },
         task: { type: "string", enum: [...taskIds, "none"] },
         day: { type: "string", enum: [...DAYS, "none"] },
         time: { type: "string", pattern: "^(none|([01][0-9]|2[0-3]):[0-5][0-9])$" },
@@ -198,9 +200,11 @@
       },
       required: ["tool", "task", "day", "time", "hours", "hazard", "lang"],
     };
+    if (tctx) { sch.properties.person = { type: "string", maxLength: 24 }; sch.required.push("person"); }
+    return sch;
   }
-  function systemPrompt(taskIds) {
-    return [
+  function systemPrompt(taskIds, tctx) {
+    const base = [
       "You route questions from wind-turbine technicians to ONE tool. Reply with JSON only.",
       "Tools: check_task (can I do task X at time/day?), find_window (when can I do X?), conditions_now (weather now),",
       "week_overview (7-day plan for all tasks), report_hazard (technician SEES/HEARS a hazard on site),",
@@ -220,21 +224,37 @@
       '"Kran morgen um 8 für 6 Stunden?" -> {"tool":"check_task","task":"crane","day":"tomorrow","time":"08:00","hours":6,"hazard":"none","lang":"de"}',
       '"how windy is it now" -> {"tool":"conditions_now","task":"none","day":"none","time":"none","hours":0,"hazard":"wind","lang":"en"}',
       '"voy bajando" -> {"tool":"acknowledge","task":"none","day":"none","time":"none","hours":0,"hazard":"none","lang":"es"}',
-    ].join("\n");
+    ];
+    if (!tctx) return base.join("\n");
+    const N = '"task":"none","day":"none","time":"none","hours":0,"hazard":"none"';
+    return base.concat([
+      "",
+      "TEAM. The person writing is " + (tctx.role === "manager" ? "the SITE MANAGER" : "technician " + tctx.me) + ". Crew: " + tctx.crew.join(", ") + ".",
+      "Extra tools: worker_plan (what a person does / their jobs / where they are; person = that name as written, or \"me\" for the writer's own jobs),",
+      "who_can (who in the crew can do / is free for task X), team_status (how is the whole crew / everyone / who is on a tower).",
+      "Field person: a person's name exactly as written in the message (even if not in the crew), \"me\" for the writer, or \"none\". Never invent a name.",
+      "Examples:",
+      '"¿en qué anda Benja esta tarde?" -> {"tool":"worker_plan",' + N.replace('"day":"none"', '"day":"today"') + ',"lang":"es","person":"Benja"}',
+      '"is anyone free for the crane on Thursday?" -> {"tool":"who_can","task":"crane","day":"thu","time":"none","hours":0,"hazard":"none","lang":"en","person":"none"}',
+      '"wie läuft es bei den Jungs da draußen?" -> {"tool":"team_status",' + N + ',"lang":"de","person":"none"}',
+      '"qué me toca mañana" -> {"tool":"worker_plan",' + N.replace('"day":"none"', '"day":"tomorrow"') + ',"lang":"es","person":"me"}',
+      '"¿Puedo hacer la inspección a las 10?" -> {"tool":"check_task","task":"inspection","day":"none","time":"10:00","hours":0,"hazard":"none","lang":"es","person":"none"}',
+    ]).join("\n");
   }
-  function validIntent(o, taskIds) {
-    if (!o || typeof o !== "object" || !TOOLS.includes(o.tool)) return null;
+  function validIntent(o, taskIds, tctx) {
+    if (!o || typeof o !== "object" || !(TOOLS.includes(o.tool) || (tctx && TEAM_TOOLS.includes(o.tool)))) return null;
     const out = { tool: o.tool, task: taskIds.includes(o.task) ? o.task : null, day: DAYS.includes(o.day) ? o.day : null,
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(o.time || "") ? o.time : null,
       hours: typeof o.hours === "number" && o.hours > 0 && o.hours <= 24 ? o.hours : null,
       hazard: HAZ.includes(o.hazard) ? o.hazard : null, lang: ["en", "es", "de"].includes(o.lang) ? o.lang : null };
+    if (tctx && typeof o.person === "string" && o.person.trim() && !/^(none|null|nobody|-)$/i.test(o.person.trim())) out.person = o.person.trim().slice(0, 24);
     if ((out.tool === "check_task" || out.tool === "find_window") && !out.task) return { ...out, tool: out.tool };
     return out;
   }
   // WebLLM options differ between model builds: try the strictest request first, remember what works.
   let llmMode = 0;
-  async function llmRaw(messages, taskIds) {
-    const schema = JSON.stringify(intentSchema(taskIds));
+  async function llmRaw(messages, taskIds, tctx) {
+    const schema = JSON.stringify(intentSchema(taskIds, tctx));
     const modes = [
       { response_format: { type: "json_object", schema }, extra_body: { enable_thinking: false } },
       { response_format: { type: "json_object", schema } },
@@ -250,15 +270,15 @@
     }
     throw err;
   }
-  async function llmIntent(text, taskIds, history) {
+  async function llmIntent(text, taskIds, history, tctx) {
     if (!llm.engine) return null;
-    const msgs = [{ role: "system", content: systemPrompt(taskIds) }];
+    const msgs = [{ role: "system", content: systemPrompt(taskIds, tctx) }];
     for (const h of (history || []).slice(-2)) msgs.push({ role: "user", content: h });
     msgs.push({ role: "user", content: text });
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const raw = await llmRaw(msgs, taskIds);
-        const v = validIntent(JSON.parse(raw.replace(/^[^{]*/, "").replace(/[^}]*$/, "")), taskIds);
+        const raw = await llmRaw(msgs, taskIds, tctx);
+        const v = validIntent(JSON.parse(raw.replace(/^[^{]*/, "").replace(/[^}]*$/, "")), taskIds, tctx);
         if (v) return v;
       } catch (e) { /* retry once, then fall back to rules */ }
     }
@@ -482,9 +502,9 @@
     function teamIntent(kw, nt, text) {
       const tm = team(), crew = (tm && tm.crew) || [];
       const named = crew.find((w) => nameRx(w.name).test(nt) && (!user || w.id !== user.id || isMgr()));
-      const who = /\b(quien|quienes|who|wer)\b/.test(nt);
+      const who = /\b(quien|quienes|who|wer|alguien|anyone|anybody|someone|somebody|jemand)\b/.test(nt);
       const mine = /\b(que tengo|que me toca|mis (tareas|ordenes|trabajos)|my (jobs|orders|tasks|day)|what do i have|whats on|was habe ich|meine (auftrage|aufgaben|arbeit))\b/.test(nt);
-      const crewQ = /\b(el equipo|la plantilla|la cuadrilla|the team|the crew|my team|das team|die mannschaft|todos|everyone|alle)\b/.test(nt) || /\b(donde (estan|esta)|where is|where are|wo ist|wo sind)\b/.test(nt) && !kw.task;
+      const crewQ = /\b(el equipo|la plantilla|la cuadrilla|the team|the crew|my team|das team|die mannschaft|todos|everyone|alle|los chicos|la gente|the guys|the boys|the lads|(?:die|den) (?:jungs|leute|kollegen))\b/.test(nt) || /\b(donde (estan|esta)|where is|where are|wo ist|wo sind)\b/.test(nt) && !kw.task;
       if (who && kw.task) return { tool: "who_can", task: kw.task, day: kw.day, hours: kw.hours };
       if (named) return { tool: "worker_plan", worker: named.id, day: kw.day };
       // "¿qué va a hacer Pedro hoy?" with nobody called Pedro: say so, never answer about a task instead
@@ -501,6 +521,20 @@
       if (crewQ) return { tool: "team_status" };
       if (mine) return isMgr() ? { tool: "team_status" } : { tool: "worker_plan", worker: user ? user.id : null, day: kw.day };
       return null;
+    }
+    function modelTeamIntent(it, text) {
+      const crew = (team() || {}).crew || [];
+      if (it.tool === "who_can") return it.task ? { tool: "who_can", task: it.task, day: it.day, hours: it.hours } : null;
+      if (it.tool === "team_status") return isMgr() ? { tool: "team_status" } : { tool: "worker_plan", worker: user.id, day: it.day };
+      // worker_plan
+      const p = it.person ? R.normalise(it.person).t.trim() : "";
+      if (!p || /^(me|yo|ich|mi|mich|myself)$/.test(p)) return isMgr() ? { tool: "team_status" } : { tool: "worker_plan", worker: user.id, day: it.day };
+      const words = (String(text).match(/\p{L}+/gu) || []).map((w) => [w, R.normalise(w).t.trim()]);
+      const seen = words.find(([, n]) => n.length >= 3 && (n.startsWith(p) || p.startsWith(n)));
+      if (!seen) return null;                                         // the model named someone who is not in the message
+      const w = crew.find((c) => { const n = R.normalise(c.name).t.trim(); return seen[1] === n || seen[1].startsWith(n) || n.startsWith(seen[1]); });
+      if (w) return { tool: "worker_plan", worker: w.id, day: it.day };
+      return { tool: "unknown_person", person: seen[0] };
     }
     const teamTools = {
       unknown_person(it) {
@@ -534,7 +568,7 @@
       },
       team_status(it, now) {
         const tm = team(), tl = TL();
-        if (!isMgr()) return { text: tl.techOnly };
+        if (!isMgr()) return teamTools.worker_plan({ worker: user.id, day: it.day }, now);   // a technician gets their own jobs
         if (!tm || !tm.plan) return { text: tl.noOrders };
         const parts = tm.crew.map((w) => {
           const mine = tm.plan.filter((x) => x.worker.id === w.id).sort((p, q) => p.start - q.start);
@@ -616,13 +650,25 @@
       // So: the rules answer whenever they are sure; the model is asked only when they are not.
       if (kw.ctxTask && !kw.task) kw.task = ctx.task || (st.job && st.job.task) || st.lastTask || null;   // "my job", "la tarea de hoy"
       const unsure = !kw.carried && ((kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task));
-      if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
+      const tctx = opts.team && user && team() ? { role: user.role, me: user.name, crew: team().crew.map((w) => w.name) } : null;
+      if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history, tctx); if (it) by = "llm"; }
       if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl, ctx.cloudKey); if (it) by = "cloud"; }
       // A model can never close the safety watch on its own: its "I'm down" becomes a question with buttons.
       if (it && it.tool === "confirm_down") it = { ...kw, tool: "help", clarify: "down" };
       // Measured (eval.html, 2B): the model's "ok"/"help" answers only replaced correct "help" replies to greetings.
       // Keep a model answer only when it adds something actionable.
       if (it && by !== "rules" && (["acknowledge", "help"].includes(it.tool) && !it.clarify || (["check_task", "find_window"].includes(it.tool) && !it.task))) { it = null; by = "rules"; }
+      // A team answer from the model: the name must really be in the message (no invented people), then the same team tools answer.
+      if (it && by !== "rules" && TEAM_TOOLS.includes(it.tool)) {
+        const ti = modelTeamIntent(it, text);
+        if (ti) {
+          st.teamFrame = ti.tool === "unknown_person" ? null : ti; st.frame = null; st.pending = null;
+          if (it.lang && ctx.followLang !== false) st.lang = it.lang;
+          st.history.push(text); st.history = st.history.slice(-4);
+          return Object.assign({ intent: { ...kw, ...ti }, by, byLabel: L().by[by] }, teamTools[ti.tool](ti, now));
+        }
+        it = null; by = "rules";
+      }
       if (!it) it = kw;
       if (!it.task && (it.tool === "check_task" || it.tool === "find_window" || it.tool === "conditions_now")) it.task = kw.task || st.lastTask || ctx.task || null;
       if (!it.time && kw.time) it.time = kw.time;
