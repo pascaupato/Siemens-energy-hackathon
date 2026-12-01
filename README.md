@@ -45,7 +45,11 @@ Each person has their own key (header `X-FSA-Key`). On first start `server.py` g
 |---|---|---|
 | Technician (Ana, Ben, Carla, David) | Check + Assistant; only *their* work orders; no Manager tab | sends own events (the server stamps the sender, so nobody can post as someone else); receives only calls addressed to them |
 | Site manager | everything, incl. Manager tab and ground control | reads every event; only one who can call technicians |
-| No key | local demo, all views, nothing sent to the server | 401 on every `/api/*` |
+| No key | login screen; "Demo without server" only if the server is unreachable | 401 on every `/api/*` |
+
+The app asks for the key on first open; after that it is remembered and works without signal. "Demo without server" only appears when the server cannot be reached.
+
+**The assistant knows who it talks to.** Technician: greets by name, warns when they ask about a task they are not certified for, answers "What do I have today?" with their own jobs, and does not reveal colleagues' plans. Site manager: team questions — "Who can do the crane lift tomorrow?" (certified people, free or busy, plus the weather verdict), "What is Ben doing today?", "How is the crew?" — and everything a technician can ask. Tested in `tests/test_roles.js`.
 
 Limits: bodies over 16 KB → 413, broken JSON → 400, the server keeps the last 500 events (`since`/`next` offsets stay correct). This is a demo gate (shared secrets over plain HTTP), not real authentication: production needs HTTPS and a proper login (e.g. the company's SSO).
 

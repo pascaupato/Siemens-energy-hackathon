@@ -69,10 +69,10 @@
     },
     es: {
       GO: "GO", DELAY: "ESPERAR", NO_GO: "NO-GO", NO_DATA: "SIN DATOS",
-      go: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana. Empieza como tarde a las {latest}.",
+      go: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana. Último inicio posible: {latest}.",
       goOpen: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana, y sigue bien el resto de la jornada.",
       goCaution: "Cerca del límite: {list}.",
-      delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (empieza antes de las {latest}).",
+      delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (último inicio: {latest}).",
       nogo: "No hay ventana continua de {h} h en las próximas {hz} h. Motivo principal: {why}.",
       nogoNext: "Próxima ventana posible: {day} {a}–{b}.",
       nogoNone: "Nada adecuado en la previsión. Habla con tu jefe de parque.",
@@ -278,6 +278,28 @@
     } catch (e) { return null; }
   }
 
+  // ------------------------------------------------------------------ words for "who am I talking to" and team questions
+  const TW = {
+    en: { hi: "Hi {n}. ", hiMgr: "Hi. ", helpMgr: "Ask me about the team: “Who can do the crane lift tomorrow?”, “What is Ben doing today?”, “How is the crew?” — or any task and time, as a technician would.",
+      helpTech: "Also: “What do I have today?”", notCert: "Careful, {n}: you are not certified for {task}. This is only the forecast — talk to the site manager.",
+      noOrders: "No work orders loaded yet.", planNone: "{n}: nothing planned {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nothing {day}; next: ",
+      whoHead: "{task} {day} — certified: ", nobody: "Nobody in the crew is certified for {task}.", free: "free", busyAt: "busy {a}–{b}",
+      weather: "Weather: ", teamHead: "Crew now: ", onTower: "on tower ({task}, until {b})", alert: "ALERT ({task})", down: "down", idle: "on the ground", nextJob: "next {when}", noJob: "no job this week",
+      techOnly: "That is for the site manager. I can tell you your own jobs: “What do I have today?”" },
+    es: { hi: "Hola {n}. ", hiMgr: "Hola. ", helpMgr: "Pregúntame por el equipo: «¿Quién puede hacer la grúa mañana?», «¿Qué hace Ben hoy?», «¿Cómo está el equipo?» — o por cualquier tarea y hora, como un técnico.",
+      helpTech: "También: «¿Qué tengo hoy?»", notCert: "Ojo, {n}: no tienes la certificación de {task}. Esto es solo la previsión — habla con el jefe de parque.",
+      noOrders: "Todavía no hay órdenes de trabajo cargadas.", planNone: "{n}: nada previsto {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nada {day}; lo siguiente: ",
+      whoHead: "{task} {day} — certificados: ", nobody: "Nadie del equipo tiene la certificación de {task}.", free: "libre", busyAt: "ocupado {a}–{b}",
+      weather: "Tiempo: ", teamHead: "Equipo ahora: ", onTower: "en torre ({task}, hasta las {b})", alert: "AVISO ({task})", down: "abajo", idle: "en tierra", nextJob: "siguiente {when}", noJob: "sin trabajos esta semana",
+      techOnly: "Eso es para el jefe de parque. Te puedo decir tus trabajos: «¿Qué tengo hoy?»" },
+    de: { hi: "Hallo {n}. ", hiMgr: "Hallo. ", helpMgr: "Frag mich zum Team: „Wer kann morgen den Kranhub machen?“, „Was macht Ben heute?“, „Wie steht das Team?“ — oder wie ein Techniker nach Aufgabe und Uhrzeit.",
+      helpTech: "Auch: „Was habe ich heute?“", notCert: "Achtung, {n}: Du bist für {task} nicht zertifiziert. Das ist nur die Prognose — sprich mit der Parkleitung.",
+      noOrders: "Noch keine Arbeitsaufträge geladen.", planNone: "{n}: {day} nichts geplant.", planHead: "{n} · {day}: ", planNext: "{n}: {day} nichts; als Nächstes: ",
+      whoHead: "{task} {day} — zertifiziert: ", nobody: "Niemand im Team ist für {task} zertifiziert.", free: "frei", busyAt: "belegt {a}–{b}",
+      weather: "Wetter: ", teamHead: "Team jetzt: ", onTower: "auf der Anlage ({task}, bis {b})", alert: "WARNUNG ({task})", down: "unten", idle: "am Boden", nextJob: "nächster {when}", noJob: "diese Woche keine Arbeit",
+      techOnly: "Das ist für die Parkleitung. Ich kann dir deine Arbeiten sagen: „Was habe ich heute?“" },
+  };
+
   // ------------------------------------------------------------------ guardrail for LLM-worded answers
   function numbersIn(s) { return (s.match(/\d{1,2}:\d{2}|\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", ".")); }
   function verifyNumbers(text, facts) {
@@ -294,6 +316,7 @@
     const unit = (v) => (pack.units[v] || "").replace("kg/m²", "kg/m²");
 
     const L = () => W[st.lang] || W.en;
+    const TL = () => TW[st.lang] || TW.en;
     const hm = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
     function dayName(ms, now) {
       const [y, m, d] = E.localParts(now, tz), m0 = E.localMidnight(y, m, d, tz);
@@ -443,6 +466,74 @@
       return { ...out, text: `${l[r.status]} — ${lines.join(" ")}` };
     }
 
+    // ---------------- who is talking, and the team (crew + crew plan) for manager questions
+    // opts.user = {id, name, role: "tech"|"manager", skills}; opts.team() = {crew, plan} (plan from Orders.scheduleCrew, may be null)
+    let user = opts.user || null;
+    const team = () => (opts.team ? opts.team() : null) || null;
+    const isMgr = () => !!(user && user.role === "manager");
+    const nameRx = (n) => new RegExp("\\b" + R.normalise(n).t.trim() + "\\b");
+    function dayRange(it, now) {
+      const s = resolveStart({ day: it.day || null }, now), [y, m, d] = E.localParts(s, tz);
+      const a = E.localMidnight(y, m, d, tz); return [a, E.localMidnight(y, m, d + 1, tz)];
+    }
+    const dayWord = (a, now) => { const w = dayName(a + 12 * H, now); return w === L().day.today || w === L().day.tomorrow ? w.toLowerCase() : w; };
+    const jobLine = (x) => `${hm(x.start)}–${hm(x.end)} ${shortName(x.order.task)} · ${x.order.location || x.order.id}`;
+    // understand team questions (only words that the task rules do not use, so nothing else changes)
+    function teamIntent(kw, nt) {
+      const tm = team(), crew = (tm && tm.crew) || [];
+      const named = crew.find((w) => nameRx(w.name).test(nt) && (!user || w.id !== user.id || isMgr()));
+      const who = /\b(quien|quienes|who|wer)\b/.test(nt);
+      const mine = /\b(que tengo|que me toca|mis (tareas|ordenes|trabajos)|my (jobs|orders|tasks|day)|what do i have|whats on|was habe ich|meine (auftrage|aufgaben|arbeit))\b/.test(nt);
+      const crewQ = /\b(el equipo|la plantilla|la cuadrilla|the team|the crew|my team|das team|die mannschaft|todos|everyone|alle)\b/.test(nt) || /\b(donde (estan|esta)|where is|where are|wo ist|wo sind)\b/.test(nt) && !kw.task;
+      if (who && kw.task) return { tool: "who_can", task: kw.task, day: kw.day, hours: kw.hours };
+      if (named) return { tool: "worker_plan", worker: named.id, day: kw.day };
+      if (crewQ) return { tool: "team_status" };
+      if (mine) return { tool: "worker_plan", worker: user ? user.id : null, day: kw.day };
+      return null;
+    }
+    const teamTools = {
+      worker_plan(it, now) {
+        const tm = team(), tl = TL();
+        if (!tm || !tm.plan) return { text: tl.noOrders };
+        if (!isMgr() && user && it.worker !== user.id) return { text: tl.techOnly };
+        const w = tm.crew.find((x) => x.id === it.worker) || user; if (!w) return { text: tl.noOrders };
+        const [a, b] = dayRange(it, now), mine = tm.plan.filter((x) => x.worker.id === w.id).sort((p, q) => p.start - q.start);
+        const day = mine.filter((x) => x.end > Math.max(a, it.day ? a : now - 12 * H) && x.start < b);
+        if (day.length) return { text: fill(tl.planHead, { n: w.name, day: dayWord(a, now) }) + day.map(jobLine).join(" · ") };
+        const next = mine.find((x) => x.start >= b);
+        return { text: next ? fill(tl.planNext, { n: w.name, day: dayWord(a, now) }) + dayName(next.start, now) + " " + jobLine(next) : fill(tl.planNone, { n: w.name, day: dayWord(a, now) }) };
+      },
+      who_can(it, now) {
+        const tm = team(), tl = TL(), task = pack.tasks[it.task];
+        const crew = (tm && tm.crew) || [], cert = crew.filter((w) => (w.skills || []).includes(it.task));
+        if (!cert.length) return { text: fill(tl.nobody, { task: shortName(it.task) }) };
+        const start = resolveStart({ day: it.day, time: null }, now), hours = Math.max(it.hours || 0, task.min_hours);
+        const r = E.assess(pack, task, start, { planHours: hours, horizonH: pack.settings.tech_horizon_h, caution: st.settings.caution });
+        const ws = r.status === "GO" ? Date.parse(r.plan_start) : r.earliest_start ? Date.parse(r.earliest_start) : null, we = ws && ws + hours * H;
+        const names = cert.map((w) => {
+          const clash = ws && tm && tm.plan ? tm.plan.find((x) => x.worker.id === w.id && x.start < we && x.end > ws) : null;
+          return w.name + " (" + (clash ? fill(tl.busyAt, { a: hm(clash.start), b: hm(clash.end) }) : tl.free) + ")";
+        });
+        const weather = describe(r, task, now, start, true);
+        return { result: r, status: weather.status, text: fill(tl.whoHead, { task: shortName(it.task), day: dayWord(dayRange(it, now)[0], now) }) + names.join(" · ") + ". " + tl.weather + weather.text };
+      },
+      team_status(it, now) {
+        const tm = team(), tl = TL();
+        if (!isMgr()) return { text: tl.techOnly };
+        if (!tm || !tm.plan) return { text: tl.noOrders };
+        const parts = tm.crew.map((w) => {
+          const mine = tm.plan.filter((x) => x.worker.id === w.id).sort((p, q) => p.start - q.start);
+          const cur = mine.find((x) => x.start <= now && x.end > now), f = cur && cur.order.field && cur.order.field.state;
+          let s;
+          if (f === "alert") s = fill(tl.alert, { task: shortName(cur.order.task) });
+          else if (cur && f !== "down") s = fill(tl.onTower, { task: shortName(cur.order.task), b: hm(cur.end) });
+          else { const nx = mine.find((x) => x.start > now); s = tl.idle + " · " + (nx ? fill(tl.nextJob, { when: when(nx.start, now) + " " + shortName(nx.order.task) }) : tl.noJob); }
+          return w.name + ": " + s;
+        });
+        return { text: tl.teamHead + parts.join(" · ") };
+      },
+    };
+
     // ---------------- ask: understand → act → answer
     const MAX_INPUT = 300;   // nobody types more on a phone with gloves; longer input only slows the model and the history
     async function ask(text, ctx = {}) {
@@ -465,6 +556,20 @@
         return { intent: { ...kw, tool: "help" }, by: "rules", byLabel: L().by.rules, text: L().cancelled };
       }
       const SAFE = ["confirm_down", "report_hazard", "acknowledge"];
+      // team questions ("¿qué hace Ben hoy?", "¿quién puede hacer la grúa?", "¿qué tengo hoy?"); safety always wins
+      if (opts.team && !SAFE.includes(kw.tool)) {
+        let ti = teamIntent(kw, nt);
+        const fu = /^ (y|e|and|und|what about|how about|y si|entonces|then|dann)\b/.test(nt);
+        if (!ti && st.teamFrame && fu && (kw.day || kw.task) && !kw.time) ti = { ...st.teamFrame, day: kw.day || st.teamFrame.day, task: st.teamFrame.task && kw.task ? kw.task : st.teamFrame.task };
+        if (ti && (ti.tool !== "who_can" || ti.task)) {
+          st.teamFrame = ti; st.frame = null; st.pending = null;
+          if (kw.lang && ctx.followLang !== false) st.lang = kw.lang;
+          st.history.push(text); st.history = st.history.slice(-4);
+          const res = teamTools[ti.tool](ti, now);
+          return Object.assign({ intent: { ...kw, ...ti }, by: "rules", byLabel: L().by.rules }, res);
+        }
+      }
+      st.teamFrame = null;
       const followUp = /^ (y|e|and|und|what about|how about|que tal|y si|and if|und wenn|entonces|then|dann|no,?|nein,?|mejor|better|lieber)\b/.test(nt);
       const hasSlot = kw.task || kw.day || kw.time || kw.hours;
       const fr = st.frame;
@@ -516,6 +621,14 @@
       }
       st.history.push(text); st.history = st.history.slice(-4);
       const res = tools[it.tool](it, now);
+      if (user) {
+        if (it.tool === "help" && (it.greeting || !it.clarify)) {
+          const base = isMgr() ? TL().helpMgr : L().help + " " + TL().helpTech;
+          res.text = (it.greeting ? (isMgr() ? TL().hiMgr : fill(TL().hi, { n: user.name })) : "") + (it.greeting || res.text === L().help ? base : res.text);
+        }
+        if (!isMgr() && it.task && user.skills && !user.skills.includes(it.task) && ["check_task", "find_window"].includes(it.tool))
+          res.text = fill(TL().notCert, { n: user.name, task: shortName(it.task) }) + " " + res.text;
+      }
       return Object.assign({ intent: it, by, byLabel: L().by[by] }, res);
     }
 
@@ -567,7 +680,8 @@
       return { job, hazards: hz };
     }
 
-    return { ask, tools, tick, startJob, state: st, describe, setLang: (l) => (st.lang = l), words: () => L(), hm, dayName, taskName, shortName, why };
+    return { ask, tools, tick, startJob, state: st, describe, setLang: (l) => (st.lang = l), setUser: (u) => { user = u || null; st.frame = null; st.pending = null; st.teamFrame = null; st.lastTask = null; }, user: () => user,
+      greet: () => (user ? (isMgr() ? TL().hiMgr + TL().helpMgr : fill(TL().hi, { n: user.name }) + L().help + " " + TL().helpTech) : L().help), words: () => L(), teamWords: () => TL(), hm, dayName, taskName, shortName, why };
   }
 
   return { create, llmRaw, llmMode: () => llmMode, parseKeywords, detectLang, llm, loadLLM, hasWebGPU, pickModel, MODELS, verifyNumbers, intentSchema, systemPrompt, validIntent, W };

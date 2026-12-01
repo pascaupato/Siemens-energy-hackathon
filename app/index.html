@@ -51,6 +51,12 @@ header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10p
 .alert .t { flex: 1; } .alert button { border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; background: rgba(255,255,255,.9); color: #111; }
 .job { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
 .job .t { flex: 1; font-size: 15px; }
+#gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left, 0px)); }
+#gate[hidden] { display: none; }
+#gate .gbox { width: min(360px, 100%); display: grid; gap: 12px; }
+#gate .gtitle { font-family: var(--fc); font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+#gate input { padding: 14px; border-radius: 12px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 18px; }
+#gate .m { color: #a9bac4; min-height: 1.2em; margin: 0; }
 .big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
 .big.down { background: var(--go); color: #fff; } .big.ghost { background: var(--chip); color: var(--ink); }
 
@@ -166,6 +172,16 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 </style>
 </head>
 <body>
+<div id="gate" hidden>
+  <div class="gbox">
+    <div class="gtitle">Field Safety Assistant</div>
+    <label for="gKey" id="gKeyL"></label>
+    <input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="big" id="gGo"></button>
+    <p class="m" id="gMsg"></p>
+    <button class="big ghost" id="gDemo" hidden></button>
+  </div>
+</div>
 <header>
   <div class="wrap">
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#5CB8FF"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#EAF2F6" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#EAF2F6"/></svg>
@@ -311,9 +327,9 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
-Object.assign(UI.en, { keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
-Object.assign(UI.es, { keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
-Object.assign(UI.de, { keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
+Object.assign(UI.en, { qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
+Object.assign(UI.es, { qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
+Object.assign(UI.de, { qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
 const t = (k, o) => { let s = (UI[S.lang] || UI.en)[k]; if (s === undefined) s = UI.en[k] || k; return o ? s.replace(/\{(\w+)\}/g, (_, x) => o[x]) : s; };
 const locale = () => (S.lang === "en" ? "en-GB" : S.lang);
 
@@ -544,7 +560,7 @@ function renderAI() {
   else h = `<span>${t("aiOff")}</span><button id="aiLoad">${t("aiLoad")} (${M.label}, ~${M.gb} GB)</button>${l.state === "error" ? `<span class="small">${esc(l.error || "")}</span>` : ""}`;
   $("#aiStatus").innerHTML = h;
   if ($("#aiLoad")) $("#aiLoad").onclick = () => { Agent.loadLLM(S.model, renderAI).then(() => { ls.set("llmLoaded", S.model); renderAI(); }); renderAI(); };
-  $("#quick").innerHTML = t("q").map((x) => `<button>${esc(x)}</button>`).join("");
+  $("#quick").innerHTML = t(S.me && S.me.role === "manager" ? "qMgr" : isTech() ? "qTech" : "q").map((x) => `<button>${esc(x)}</button>`).join("");
   document.querySelectorAll("#quick button").forEach((b) => (b.onclick = () => doAsk(b.textContent)));
   $("#q").placeholder = t("ph");
 }
@@ -631,7 +647,7 @@ function renderCrew() {
   const d0 = localMid(S.now), days = [...Array(7)].map((_, k) => localMid(d0 + k * 24 * H + 2 * H));
   let h = `<table class="crew"><tr><th></th>${days.map((d) => `<th>${wday(d + 12 * H)}<br>${new Intl.DateTimeFormat(locale(), { timeZone: tz(), day: "2-digit" }).format(new Date(d + 12 * H))}</th>`).join("")}</tr>`;
   for (const w of S.crew) {
-    const can = Object.keys(tasks).map((k) => `<span class="${w.skills.includes(k) ? "" : "no"}">${esc(short(k))}</span>`).join(" · ");
+    const can = Object.keys(tasks).filter((k) => w.skills.includes(k)).map((k) => esc(short(k))).join(" · ");
     h += `<tr><th class="w">${esc(w.name)}<div class="skills">${esc(w.role)}<br>${can}</div></th>`;
     days.forEach((d) => {
       const jobs = r.plan.filter((x) => x.worker.id === w.id && x.start >= d && x.start < d + 24 * H).sort((a, b) => a.start - b.start);
@@ -706,7 +722,7 @@ function renderSettings() {
   const sw = (id, on) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
   const who = S.me ? t(S.me.role === "manager" ? "asMgr" : "asTech", { n: esc(S.me.name) }) : t("demoMode");
   $("#setCard").innerHTML = `
-    <label>${t("keyL")}</label><div style="display:flex;gap:8px;flex-wrap:wrap">${S.me ? `<button class="ghost" id="sLogout">${t("logout")}</button>` : `<input id="sKey" type="password" autocomplete="off" style="width:140px"><button id="sLogin">${t("login")}</button>`}</div>
+    <label>${t("keyL")}</label><div><button class="ghost" id="sLogout">${t(S.me ? "logout" : "login")}</button></div>
     <p class="m" id="sWho" style="grid-column:1/-1;margin:0">${who}</p>
     <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
     <label>${t("voice")}</label>${sw("sVoice", S.voice)}
@@ -729,8 +745,7 @@ function renderSettings() {
   num("#sEsc", "escalateMin", () => (S.agent.state.settings.escalateMin = S.escalateMin));
   num("#sCau", "caution", () => (S.agent.state.settings.caution = S.caution / 100));
   if ($("#sGround")) $("#sGround").onclick = () => window.open("ground.html", "_blank");
-  if ($("#sLogin")) $("#sLogin").onclick = () => login($("#sKey").value.trim());
-  if ($("#sLogout")) $("#sLogout").onclick = () => { S.key = ""; S.me = null; ls.set("key", ""); ls.set("me", null); renderNav(); renderSettings(); renderMyOrders(); };
+  $("#sLogout").onclick = logout;
   $("#sReset").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("fsa:") && k !== "fsa:llmLoaded").forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } location.reload(); };
   const W = S.agent.words();
   $("#thr").innerHTML = `<tr><th>Task</th><th>Condition</th><th>Min. window</th></tr>` + Object.values(S.pack.tasks).map((x) =>
@@ -740,17 +755,40 @@ function renderSettings() {
     <p>Our additions, labelled in the app: caution margin, safest slot, latest start, hazard reports, safety watch.</p>`;
 }
 
+/* ---- the key is asked first; once signed in it is remembered, so the app keeps working without signal */
+function showGate() {
+  $("#gKeyL").textContent = t("keyL"); $("#gGo").textContent = t("login"); $("#gDemo").textContent = t("demoBtn");
+  $("#gMsg").textContent = t("gateHint"); $("#gDemo").hidden = true; $("#gKey").value = "";
+  $("#gate").hidden = false; setTimeout(() => $("#gKey").focus(), 50);
+}
 async function login(key) {
   if (!key) return;
+  $("#gMsg").textContent = "…";
   try {
     const r = await fetch("api/me", { headers: { "X-FSA-Key": key } });
-    if (r.status === 401) { $("#sWho").textContent = t("badKey"); return; }
+    if (r.status === 401) { $("#gMsg").textContent = t("badKey"); return; }
     if (!r.ok) throw new Error(r.status);
     S.me = await r.json(); S.key = key; ls.set("key", key); ls.set("me", S.me);
-    if (isTech() && S.view === "plan") S.view = "check";
-    renderNav(); renderSettings(); renderMyOrders();
-  } catch (e) { $("#sWho").textContent = t("noServer"); }
+    signedIn();
+  } catch (e) { $("#gMsg").textContent = t("noServer"); $("#gDemo").hidden = false; }   // demo only offered when there is no server
 }
+function signedIn() {
+  $("#gate").hidden = true;
+  if (isTech() && S.view === "plan") S.view = "check";
+  S.agent.setUser(agentUser());
+  $("#chat") && ($("#chat").innerHTML = ""); addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
+  renderAll(); renderMyOrders();
+}
+function logout() { S.key = ""; S.me = null; ls.set("key", ""); ls.set("me", null); S.agent.setUser(null); showGate(); }
+function agentUser() {
+  if (!S.me) return null;
+  const c = (S.crew || []).find((w) => w.id === S.me.id);
+  return { ...S.me, skills: c ? c.skills : null };
+}
+const teamNow = () => (S.crew ? { crew: S.crew, plan: S.orders.length ? Orders.scheduleCrew(S.pack, S.orders, S.crew, S.now, 7).plan : null } : null);
+$("#gGo").onclick = () => login($("#gKey").value.trim());
+$("#gKey").onkeydown = (e) => { if (e.key === "Enter") login($("#gKey").value.trim()); };
+$("#gDemo").onclick = () => { $("#gate").hidden = true; };   // local demo: nothing is sent, all views visible
 // A technician's phone also hears calls from ground control on other devices (the server only gives each one their own).
 async function pollCalls() {
   if (!S.key || !online()) return;
@@ -815,9 +853,11 @@ bc && (bc.onmessage = (e) => onCall(e.data));
   S.pack = pack;
   try { S.crew = (await (await fetch("crew_sample.json")).json()).crew; } catch (e) { S.crew = null; }
   S.now = Date.parse(pack.now);                   // the organisers' forecast is treated as "now" (Q&A); the demo clock starts there
-  S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
+  if (!S.orders.length) { try { S.orders = Orders.load(await (await fetch("work_orders_sample.csv")).text(), pack); saveOrders(); } catch (e) { /* no sample */ } }   // demo: the ERP export
+  S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, user: agentUser(), team: teamNow, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();
-  addMsg("ai", S.agent.words().help, { by: "rules", byLabel: S.agent.words().by.rules });
+  addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
+  if (!S.me) showGate();
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (ls.get("llmLoaded", null) && Agent.hasWebGPU()) Agent.loadLLM(ls.get("llmLoaded"), renderAI).then(renderAI);   // weights are cached: no download
 })();
