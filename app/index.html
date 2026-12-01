@@ -147,7 +147,7 @@ table.th { width: 100%; border-collapse: collapse; font-size: 13px; } table.th t
 
 /* bottom nav */
 nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 25; }
-nav .wrap { display: grid; grid-template-columns: repeat(5, 1fr); }
+nav .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
 nav button { border: 0; background: none; padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--mut); min-height: 62px; }
 nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { color: var(--acc); }
 .speed { display: flex; gap: 4px; } .speed button { border: 0; border-radius: 8px; padding: 3px 7px; font-size: 12px; background: #22323D; color: var(--top-ink); }
@@ -200,15 +200,16 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     </form>
   </section>
 
-  <!-- WEEK -->
-  <section id="v-week">
+  <!-- PLAN (site manager: work orders from the ERP) -->
+  <section id="v-plan">
+    <div class="seg" id="planSeg" style="margin-bottom:10px"><button data-p="orders" data-t="segOrders"></button><button data-p="week" data-t="segWeek"></button></div>
+    <div id="pWeek" hidden>
     <p class="small" data-t="weekHint"></p>
     <div class="card" style="overflow-x:auto"><table class="wk" id="wk"></table></div>
     <div class="legend"><span><i style="background:var(--go-bg)"></i><span data-t="lgOk"></span></span><span><i style="background:var(--delay-bg)"></i><span data-t="lgNight"></span></span><span><i style="background:var(--nogo-bg)"></i><span data-t="lgNone"></span></span></div>
-  </section>
 
-  <!-- PLAN (site manager: work orders from the ERP) -->
-  <section id="v-plan">
+    </div>
+    <div id="pOrders">
     <p class="small" data-t="planHint"></p>
     <div class="row" style="margin-bottom:10px">
       <label class="big ghost" style="cursor:pointer"><input type="file" id="woFile" accept=".csv,text/csv" hidden><span data-t="woImport"></span></label>
@@ -217,6 +218,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     </div>
     <div class="kpis" id="woKpis"></div>
     <div id="woList"></div>
+    </div>
   </section>
 
   <!-- SETTINGS -->
@@ -254,7 +256,7 @@ const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : n
 
 /* ============================================================ words */
 const UI = {
-  en: { check: "Check", plan: "Plan", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
+  en: { check: "Check", segOrders: "Work orders", segWeek: "Week overview", plan: "Manager", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
     today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast {age}", fOld: "Forecast {age} — update when you have signal",
     window: "Safe window", latest: "Latest start", safest: "Safest slot", next: "Next window", start: "Start job", why: "Ask why", caution: "close to limit",
     human: "Decision support. Final authorisation stays with the supervisor.", ours: "our addition", onTower: "On the tower", until: "until", gotIt: "Got it", down: "I'm down",
@@ -266,7 +268,7 @@ const UI = {
     q: ["Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "Week plan", "I'm down", "I see lightning"],
     signs: "A cloud on its own isn't a limit, but it can announce a storm. Right now: {now} Report it to ground?", repStorm: "Report storm coming", seeNow: "Next hours", notUnderstood: "I didn't get that. Right now: {now} You can ask about a task, the weather or the week:", askDown: "Did you mean you are down?", yesDown: "Yes, I'm down", no: "No", askHaz: "Are you reporting {h}?", yesHaz: "Yes, report it", modelAuto: "auto",
     hzIn: "Breaks in your plan", none: "none" },
-  es: { check: "Comprobar", plan: "Plan", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
+  es: { check: "Comprobar", segOrders: "Órdenes de trabajo", segWeek: "Vista semanal", plan: "Jefe de parque", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
     today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión {age}", fOld: "Previsión {age} — actualiza cuando tengas cobertura",
     window: "Ventana segura", latest: "Empezar como tarde", safest: "Hueco más seguro", next: "Próxima ventana", start: "Empezar trabajo", why: "Preguntar por qué", caution: "cerca del límite",
     human: "Ayuda a decidir. La autorización final la da el supervisor.", ours: "añadido nuestro", onTower: "En la torre", until: "hasta", gotIt: "Entendido", down: "Estoy abajo",
@@ -278,7 +280,7 @@ const UI = {
     q: ["¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Plan de la semana", "Estoy abajo", "Veo rayos"],
     signs: "Una nube sola no es un límite, pero puede anunciar tormenta. Ahora: {now} ¿Aviso a tierra?", repStorm: "Avisar de tormenta", seeNow: "Próximas horas", notUnderstood: "No te he entendido del todo. Ahora mismo: {now} Puedes preguntarme por una tarea, el tiempo o la semana:", askDown: "¿Quieres decir que estás abajo?", yesDown: "Sí, estoy abajo", no: "No", askHaz: "¿Estás avisando de {h}?", yesHaz: "Sí, avisar", modelAuto: "auto",
     hzIn: "Falla en tu plan", none: "nada" },
-  de: { check: "Prüfen", plan: "Plan", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
+  de: { check: "Prüfen", segOrders: "Arbeitsaufträge", segWeek: "Wochenübersicht", plan: "Parkleitung", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
     today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose {age}", fOld: "Prognose {age} — bei Netz aktualisieren",
     window: "Sicheres Fenster", latest: "Spätester Beginn", safest: "Sicherstes Fenster", next: "Nächstes Fenster", start: "Auftrag starten", why: "Warum?", caution: "nahe Grenzwert",
     human: "Entscheidungshilfe. Die endgültige Freigabe gibt der Vorgesetzte.", ours: "unsere Ergänzung", onTower: "Auf der Anlage", until: "bis", gotIt: "Verstanden", down: "Ich bin unten",
@@ -587,6 +589,13 @@ function fieldUpdate(m) {                         // technician events update th
   if (state) { o.field = { state, at: m.at }; saveOrders(); if (S.view === "plan") renderPlan(); }
   if (m.type === "down") S.curOrder = null;
 }
+S.planSeg = "orders";
+function renderPlanTab() {
+  document.querySelectorAll("#planSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === S.planSeg));
+  $("#pWeek").hidden = S.planSeg !== "week"; $("#pOrders").hidden = S.planSeg !== "orders";
+  if (S.planSeg === "week") renderWeek(); else renderPlan();
+}
+document.querySelectorAll("#planSeg button").forEach((b) => (b.onclick = () => { S.planSeg = b.dataset.p; renderPlanTab(); }));
 function renderPlan() {
   const tasks = S.pack.tasks, list = $("#woList");
   const evals = S.orders.map((o) => Orders.evaluate(S.pack, o, S.now));
@@ -673,14 +682,15 @@ function renderSettings() {
 
 /* ============================================================ nav + clock */
 function go(v) {
+  if (v === "week") { S.planSeg = "week"; v = "plan"; }
   S.view = v;
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-  if (v === "check") renderCheck(); if (v === "week") renderWeek(); if (v === "plan") renderPlan(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
+  if (v === "check") renderCheck(); if (v === "week") { S.planSeg = "week"; v = "plan"; } if (v === "plan") renderPlanTab(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
   scrollTo(0, 0);
 }
 function renderNav() {
-  $("#nav").innerHTML = ["check", "ask", "week", "plan", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
+  $("#nav").innerHTML = ["check", "ask", "plan", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
   document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
   $("#speed").innerHTML = [[1, "1×"], [60, "60×"], [600, "600×"]].map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === S.speed}">${l}</button>`).join("");
   document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => { S.speed = +b.dataset.s; renderNav(); }));

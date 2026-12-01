@@ -23,7 +23,7 @@ with sync_playwright() as p:
     print("jobbar:", pg.inner_text("#jobbar")[:200].replace("\n", " "))
     pg.click("#net"); pg.click("#jbDown"); pg.wait_for_timeout(300)
     print("net:", pg.inner_text("#net")); pg.click("#net"); pg.wait_for_timeout(500)
-    pg.click("nav button[data-v=week]"); pg.wait_for_timeout(300); pg.screenshot(path="eval/shot_week.png", full_page=True)
+    pg.click("nav button[data-v=plan]"); pg.click("#planSeg button[data-p=week]"); pg.wait_for_timeout(300); pg.screenshot(path="eval/shot_week.png", full_page=True)
     print("week cells:", pg.locator(".wk td").count())
     pg.click("nav button[data-v=set]"); pg.wait_for_timeout(200); pg.screenshot(path="eval/shot_set.png", full_page=True)
     gr.wait_for_timeout(2500); print("ground log:", gr.locator(".ev").count(), "events;", gr.inner_text("#techs")[:120].replace("\n", " "))
