@@ -266,10 +266,11 @@
   }
 
   // ------------------------------------------------------------------ cloud LLM through our server (no key on the phone)
-  async function cloudIntent(text, taskIds, lang, url) {
+  async function cloudIntent(text, taskIds, lang, url, key) {
     try {
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(url || "/api/intent", { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
+      const headers = { "content-type": "application/json" }; if (key) headers["X-FSA-Key"] = key;
+      const r = await fetch(url || "/api/intent", { method: "POST", headers, signal: ctl.signal,
         body: JSON.stringify({ text, tasks: taskIds, lang, system: systemPrompt(taskIds), schema: intentSchema(taskIds) }) });
       clearTimeout(to);
       if (!r.ok) return null;
@@ -287,7 +288,7 @@
   // ------------------------------------------------------------------ the agent
   function create(pack, opts = {}) {
     const st = { lang: opts.lang || "en", frame: null, lastTask: null, history: [], job: null, alerts: [], reports: [],
-      settings: Object.assign({ descentMin: 30, infoMin: 90, escalateMin: 15, caution: pack.settings.caution }, opts.settings || {}) };
+      settings: Object.assign({ descentMin: 30, infoMin: 90, escalateMin: 15, frameTtlMin: 15, caution: pack.settings.caution }, opts.settings || {}) };
     const tz = pack.site.tz;
     const taskIds = Object.keys(pack.tasks);
     const unit = (v) => (pack.units[v] || "").replace("kg/m²", "kg/m²");
@@ -443,10 +444,20 @@
     }
 
     // ---------------- ask: understand → act → answer
+    const MAX_INPUT = 300;   // nobody types more on a phone with gloves; longer input only slows the model and the history
     async function ask(text, ctx = {}) {
       const now = ctx.now;
+      text = String(text == null ? "" : text).slice(0, MAX_INPUT);
+      // The conversation "card" (frame/pending) expires after a while with no messages, measured in real time
+      // (ctx.wallNow, else the device clock), not in demo time, so a fast demo clock does not wipe it mid-sentence.
+      const wall = ctx.wallNow != null ? ctx.wallNow : Date.now();
+      if (st.lastMsgAt != null && wall - st.lastMsgAt > st.settings.frameTtlMin * 60000) {
+        st.frame = null; st.pending = null; st.lastTask = null;
+      }
+      st.lastMsgAt = wall;
       let it = null, by = "rules";
       const kw = parseKeywords(text, st.lang);
+      const said = { tool: kw.tool, time: kw.time };   // what this message itself asked, before carrying the frame
       // ---- dialogue management (frame-based): follow-ups, corrections, cancel. Safety intents always preempt.
       const nt = " " + R.normalise(text).t.trim() + " ";
       if (/\b(cancel\w*|olvida\w*|da igual|dejalo|forget it|never ?mind|vergiss\w*|egal|lass es)\b/.test(nt) && !kw.task) {
@@ -467,7 +478,8 @@
           const newDay = kw.day && kw.day !== fr.day;
           Object.assign(kw, { tool: kw.tool === "help" ? fr.tool : kw.tool, task: kw.task || fr.task,
             day: kw.day || fr.day, time: kw.time || fr.time, hours: kw.hours || fr.hours });
-          if (kw.tool === "find_window") kw.time = null;
+          // After "¿cuándo puedo…?", "¿y a las 14?" is a new question about that hour: check it instead of dropping it.
+          if (kw.tool === "find_window") { if (said.time && said.tool !== "find_window") kw.tool = "check_task"; else kw.time = null; }
           kw.carried = true;
         }
       }
@@ -485,7 +497,7 @@
       if (kw.ctxTask && !kw.task) kw.task = ctx.task || (st.job && st.job.task) || st.lastTask || null;   // "my job", "la tarea de hoy"
       const unsure = !kw.carried && ((kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task));
       if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
-      if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl); if (it) by = "cloud"; }
+      if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl, ctx.cloudKey); if (it) by = "cloud"; }
       // A model can never close the safety watch on its own: its "I'm down" becomes a question with buttons.
       if (it && it.tool === "confirm_down") it = { ...kw, tool: "help", clarify: "down" };
       // Measured (eval.html, 2B): the model's "ok"/"help" answers only replaced correct "help" replies to greetings.

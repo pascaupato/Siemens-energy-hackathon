@@ -156,6 +156,10 @@
       const after = m[0].replace(/^[^\d]*\d{1,2}([:.h]\d{2})?/, "") + tt.slice(tt.indexOf(m[0]) + m[0].length, tt.indexOf(m[0]) + m[0].length + 18);
       if (/^\s*(pm|de la tarde|de la noche|nachmittags|abends)/.test(after) && h < 12) h += 12;
       if (/^\s*am/.test(after) && h === 12) h = 0;
+      // "¿y a las 3?" with no am/pm: nobody climbs a turbine at 03:00, so 1–5 means afternoon (15:00).
+      // Only when nothing says morning/night and the hour was not written as "03".
+      else if (h >= 1 && h <= 5 && !/^0/.test(m[1]) && !/^\s*(am|pm|de la manana|de la madrugada|de la noche|morgens|nachts|in the morning|at night)/.test(after)
+               && !/madrugada|esta manana|por la manana|de la manana|morning|morgens|fruh|nachts|tonight|esta noche/.test(tt)) h += 12;
       if (h < 24 && +mm < 60) return pad(h) + ":" + mm;
     }
     if (/por la tarde|esta tarde|this afternoon|in the afternoon|nachmittag/.test(tt)) return "14:00";

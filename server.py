@@ -5,7 +5,15 @@ Demo server (standard library only).
                                      http://localhost:8000/eval.html  (agent stress test on this computer's GPU)
   GROQ_API_KEY=... python server.py  → also enables the cloud understanding path (/api/intent). The key stays here, never on the phone.
 
-Endpoints
+Access keys (header X-FSA-Key) — one key per person, so the server knows who is talking:
+  technicians ana, ben, carla, david → may send their own events and receive calls addressed to them
+  manager                            → sees every event (ground control) and may call technicians
+  Keys come from FSA_KEYS="ana=...,ben=...,manager=..." or keys.local.json (git-ignored). If neither exists,
+  random keys are generated on first start, saved to keys.local.json and printed here. Never commit them.
+  This is a demo gate (shared secrets over plain HTTP), not real authentication: use HTTPS + proper login in production.
+
+Endpoints (all need a key; static files do not, so the app still opens offline)
+  GET  /api/me                              → {id, name, role}
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
   GET  /api/events?since=N                    ground view polls this
@@ -13,8 +21,10 @@ Endpoints
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
+import secrets
 import sys
 import threading
 import time
@@ -25,7 +35,48 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.join(ROOT, "app")
 EVENTS: list[dict] = []
+DROPPED = 0                 # events removed from the front; offsets (since/next) stay absolute
+MAX_EVENTS = int(os.environ.get("FSA_MAX_EVENTS", 500))
+MAX_BODY = int(os.environ.get("FSA_MAX_BODY", 16 * 1024))
 LOCK = threading.Lock()
+KEYS_FILE = os.path.join(ROOT, "keys.local.json")
+PEOPLE = {"ana": ("Ana", "tech"), "ben": ("Ben", "tech"), "carla": ("Carla", "tech"), "david": ("David", "tech"),
+          "manager": ("Site manager", "manager")}
+MANAGER_ONLY = {"call"}     # event types only ground control may send
+
+
+def load_keys() -> dict[str, str]:
+    """Return {key: person_id}. Order: FSA_KEYS env → keys.local.json → generate and save."""
+    env = os.environ.get("FSA_KEYS")
+    if env:
+        pairs = dict(p.split("=", 1) for p in env.split(",") if "=" in p)
+    elif os.path.exists(KEYS_FILE):
+        with open(KEYS_FILE) as f:
+            pairs = json.load(f)
+    else:
+        pairs = {pid: secrets.token_urlsafe(6) for pid in PEOPLE}
+        with open(KEYS_FILE, "w") as f:
+            json.dump(pairs, f, indent=1)
+    return {k.strip(): pid.strip() for pid, k in pairs.items() if pid.strip() in PEOPLE and k.strip()}
+
+
+KEYS = load_keys()
+
+
+def who(key: str | None) -> dict | None:
+    if not key:
+        return None
+    for k, pid in KEYS.items():
+        if hmac.compare_digest(k.encode(), key.encode()):
+            name, role = PEOPLE[pid]
+            return {"id": pid, "name": name, "role": role}
+    return None
+
+
+class BadRequest(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg)
+        self.code = code
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant")
 
 
@@ -63,21 +114,60 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(n) or b"{}")
+    def _body(self) -> dict:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise BadRequest(400, "bad Content-Length")
+        if n > MAX_BODY:
+            raise BadRequest(413, f"body over {MAX_BODY} bytes")
+        raw = self.rfile.read(n) if n > 0 else b""
+        try:
+            obj = json.loads(raw or b"{}")
+        except (ValueError, UnicodeDecodeError):
+            raise BadRequest(400, "body is not valid JSON")
+        if not isinstance(obj, dict):
+            raise BadRequest(400, "body must be a JSON object")
+        return obj
+
+    def _user(self):
+        """The person behind the X-FSA-Key header, or None after sending 401."""
+        u = who(self.headers.get("X-FSA-Key"))
+        if not u:
+            self.close_connection = True   # do not read an unauthenticated body
+            self._json(401, {"error": "missing or wrong X-FSA-Key"})
+        return u
 
     def do_POST(self):
+        global DROPPED
         u = urlparse(self.path)
+        if not u.path.startswith("/api/"):
+            return self._json(404, {"error": "not found"})
+        user = self._user()
+        if not user:
+            return
+        try:
+            body = self._body()
+        except BadRequest as e:
+            self.close_connection = True
+            return self._json(e.code, {"error": str(e)})
         if u.path.endswith("/api/event"):
-            ev = self._body()
-            ev["server_at"] = time.time()
+            if body.get("type") in MANAGER_ONLY and user["role"] != "manager":
+                return self._json(403, {"error": "only the site manager can send " + str(body.get("type"))})
+            body["from"] = user["id"]            # the server says who sent it: nobody can post as someone else
+            body["from_name"] = user["name"]
+            body["role"] = user["role"]
+            body["server_at"] = time.time()
             with LOCK:
-                EVENTS.append(ev)
+                EVENTS.append(body)
+                if len(EVENTS) > MAX_EVENTS:     # keep the newest; offsets stay absolute so pollers never re-read or skip
+                    cut = len(EVENTS) - MAX_EVENTS
+                    del EVENTS[:cut]
+                    DROPPED += cut
             return self._json(200, {"ok": True})
         if u.path.endswith("/api/intent"):
             try:
-                it = groq_intent(self._body())
+                it = groq_intent(body)
             except Exception as e:  # noqa: BLE001 — the phone falls back to on-device understanding
                 return self._json(502, {"error": str(e)})
             return self._json(200, it or {"tool": None, "note": "no cloud model configured"})
@@ -85,10 +175,25 @@ class H(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
+        if not u.path.startswith("/api/"):
+            return super().do_GET()
+        user = self._user()
+        if not user:
+            return
+        if u.path.endswith("/api/me"):
+            return self._json(200, user)
         if u.path.endswith("/api/events"):
-            since = int(parse_qs(u.query).get("since", ["0"])[0])
+            try:
+                since = max(0, int(parse_qs(u.query).get("since", ["0"])[0]))
+            except ValueError:
+                return self._json(400, {"error": "since must be a number"})
             with LOCK:
-                return self._json(200, {"events": EVENTS[since:], "next": len(EVENTS)})
+                start = max(since, DROPPED)
+                evs = EVENTS[start - DROPPED:]
+                nxt = DROPPED + len(EVENTS)
+            if user["role"] != "manager":        # a technician only gets what is addressed to them (calls)
+                evs = [e for e in evs if e.get("to") == user["id"]]
+            return self._json(200, {"events": evs, "next": nxt, "missed": start > since})
         if u.path.endswith("/api/pack"):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             sys.path.insert(0, ROOT)
@@ -99,7 +204,7 @@ class H(SimpleHTTPRequestHandler):
                 return self._json(200, pack)
             except Exception as e:  # noqa: BLE001
                 return self._json(502, {"error": str(e)})
-        return super().do_GET()
+        return self._json(404, {"error": "not found"})
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
@@ -109,5 +214,9 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", sys.argv[1] if len(sys.argv) > 1 else 8000))
     print(f"Phone app      http://localhost:{port}/\nGround control http://localhost:{port}/ground.html\nAgent eval     http://localhost:{port}/eval.html")
+    if not os.environ.get("FSA_KEYS"):
+        print(f"Access keys (from {os.path.basename(KEYS_FILE)}, not in git):")
+        for k, pid in KEYS.items():
+            print(f"  {PEOPLE[pid][0]:<13} {PEOPLE[pid][1]:<8} {k}")
     print("Cloud understanding:", "ON (" + GROQ_MODEL + ")" if os.environ.get("GROQ_API_KEY") else "off (set GROQ_API_KEY to enable)")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

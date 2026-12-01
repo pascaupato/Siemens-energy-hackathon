@@ -38,6 +38,17 @@ python3 build_pack.py --lat 52.27 --lon 8.444 --now "2025-06-04 06:00"   # rebui
 
 Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it to the home screen. After one visit it works in airplane mode. **Download offline AI** stores the model on the phone: Qwen3.5 2B, ~1.3 GB download, phones with 8 GB RAM. 0.8B is for weaker phones and 4B for laptops.
 
+### Access keys: who is this phone?
+Each person has their own key (header `X-FSA-Key`). On first start `server.py` generates random keys, saves them in `keys.local.json` (git-ignored, never commit it) and prints them. Or set them yourself: `FSA_KEYS="ana=...,ben=...,carla=...,david=...,manager=..." python3 server.py`.
+
+| Key | In the app (Settings → Access key) | On the server |
+|---|---|---|
+| Technician (Ana, Ben, Carla, David) | Check + Assistant; only *their* work orders; no Manager tab | sends own events (the server stamps the sender, so nobody can post as someone else); receives only calls addressed to them |
+| Site manager | everything, incl. Manager tab and ground control | reads every event; only one who can call technicians |
+| No key | local demo, all views, nothing sent to the server | 401 on every `/api/*` |
+
+Limits: bodies over 16 KB → 413, broken JSON → 400, the server keeps the last 500 events (`since`/`next` offsets stay correct). This is a demo gate (shared secrets over plain HTTP), not real authentication: production needs HTTPS and a proper login (e.g. the company's SSO).
+
 ## On 3 December
 1. Put the official thresholds file in `config/thresholds.csv`. If its columns differ, adapt `engine.read_rows` (one function).
 2. Confirm which API variables are the heat index and 2 m humidity, and edit `config/variables.json`.
@@ -53,6 +64,7 @@ Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it
 | **Blind tests** by independent testers (330 real-style phrases, dialect/slang) | 80.6 % and 84.7 % before tuning → 99.4 % / 98.0 % after; false "I'm down" 4 → 0 |
 | **False "I'm down"** (the app would stop watching someone still up the tower) | **0** in 1,000,000 |
 | Hand-written held-out set (never used for tuning) | 100 % (93 sentences) |
+| Bug regressions (long input, keys per person, body limits, "a las 3" = 15:00, "¿y a las 14?" after "¿cuándo?", conversation expires after 15 min) | 8/8 (`tests/test_bugfixes.js`, `tests/test_server.py`) |
 | On-device LLM | run `eval.html` on a laptop GPU: compares 0.8B / 2B / 4B and 4 strategies |
 
 How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % on generated sentences, then two blind rounds. The honest number is ~85 % on brand-new human phrasing. That gap is the LLM's job, and `eval.html` measures it. See `eval/EVAL.md`.

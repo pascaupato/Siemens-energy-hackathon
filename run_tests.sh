@@ -8,9 +8,11 @@ echo "== engine: the 3 reference examples (Adrián/Aarón)"; python3 tests/repro
 echo "== agent: understanding EN/ES/DE, tools, alerts"; node tests/test_agent.js | head -1
 echo "== dialogue: follow-ups, corrections, slot filling, cancel"; node tests/test_dialogue.js
 echo "== manager plan: work orders"; node tests/test_orders.js
+echo "== bug fixes: agent (#1 long input, #4 'a las 3', #5 hour after 'cuándo', #6 card expires)"; out=$(node tests/test_bugfixes.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
 for f in blind1 blind2 team; do echo -n "== blind set $f: "; node tests/score_phrases.js tests/${f}_phrases.txt | tail -1; done
 if python3 -c "import playwright" 2>/dev/null; then
-  python3 server.py 8765 >/dev/null 2>&1 & S=$!; sleep 1
+  FSA_KEYS="ana=k-ana,ben=k-ben,carla=k-carla,david=k-david,manager=k-boss" python3 server.py 8765 >/dev/null 2>&1 & S=$!; sleep 1
   echo "== browser smoke test"; python3 tests/smoke_app.py http://localhost:8765 | tail -1; kill $S
 fi

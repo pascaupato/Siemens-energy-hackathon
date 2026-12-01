@@ -30,6 +30,7 @@ button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; b
 <body>
 <h1>Ground / control room</h1>
 <div class="m">Receives what the technicians' phones send: job start, alerts, “I’m down”, hazard reports and escalations. Messages sent without signal arrive late, marked <span class="tag">delayed</span>. Same browser: instant (BroadcastChannel). Other devices: through the server (<code>server.py</code>).</div>
+<div class="m" id="keybar" style="margin:10px 0">Site-manager key: <input id="key" type="password" autocomplete="off" style="width:140px"> <button id="keyGo">Sign in</button> <span id="keyMsg"></span></div>
 <div class="banner" id="banner"></div>
 <div class="grid">
   <div class="card"><b>Technicians</b><div id="techs"></div></div>
@@ -41,11 +42,18 @@ const techs = {}, seen = new Set(), $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hm = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
+// Only the site manager's key can read every event and call technicians (server.py checks it, this page just sends it).
+let KEY = (() => { try { return JSON.parse(localStorage.getItem("fsa:key") || '""'); } catch (e) { return ""; } })();
+const hdr = () => Object.assign({ "content-type": "application/json" }, KEY ? { "X-FSA-Key": KEY } : {});
+function keyState(msg) { $("#keyMsg").textContent = msg; }
+$("#keyGo").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("fsa:key", JSON.stringify(KEY)); } catch (e) {} since = 0; keyState("…"); };
 let audio;
 function beep() { try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 520; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.3, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .5); o.start(); o.stop(audio.currentTime + .5); } catch (e) {} }
 function handle(m) {
   if (!m || !m.type || seen.has(m.id)) return; seen.add(m.id);
+  if (m.type === "call") return;   // our own calls coming back from the server
   const tk = techs[m.from] = techs[m.from] || { id: m.from, state: "IDLE", task: null, last: "" };
+  if (m.from_name) tk.name = m.from_name;
   if (m.type === "job_start") { tk.state = "UP"; tk.task = m.task; tk.until = m.end; }
   if (m.type === "alert") tk.state = m.level === "crit" ? "CRIT" : "ALERT";
   if (m.type === "ack") tk.last = "acknowledged";
@@ -59,12 +67,23 @@ function handle(m) {
   render();
 }
 function render() {
-  $("#techs").innerHTML = Object.values(techs).map((x) => `<div class="tech ${x.state}"><span class="dot"></span><div class="grow"><div class="st">${esc(x.id)} · ${esc(x.state)}</div><div class="m">${x.task ? esc(x.task) + (x.until ? " · until " + hm(x.until) : "") : "on the ground"} · ${esc(x.last)}</div></div><button data-id="${esc(x.id)}">Call</button></div>`).join("") || '<p class="m">No technician has started a job yet.</p>';
-  document.querySelectorAll("#techs button").forEach((b) => (b.onclick = () => { const msg = { type: "call", to: b.dataset.id, text: "Ground control is calling you — answer or confirm you are down.", id: Date.now() }; bc && bc.postMessage(msg); fetch("api/event", { method: "POST", body: JSON.stringify(msg) }).catch(() => {}); }));
+  $("#techs").innerHTML = Object.values(techs).map((x) => `<div class="tech ${x.state}"><span class="dot"></span><div class="grow"><div class="st">${esc(x.name || x.id)} · ${esc(x.state)}</div><div class="m">${x.task ? esc(x.task) + (x.until ? " · until " + hm(x.until) : "") : "on the ground"} · ${esc(x.last)}</div></div><button data-id="${esc(x.id)}">Call</button></div>`).join("") || '<p class="m">No technician has started a job yet.</p>';
+  document.querySelectorAll("#techs button").forEach((b) => (b.onclick = () => { const msg = { type: "call", to: b.dataset.id, text: "Ground control is calling you — answer or confirm you are down.", id: Date.now() }; bc && bc.postMessage(msg); if (KEY) fetch("api/event", { method: "POST", headers: hdr(), body: JSON.stringify(msg) }).catch(() => {}); }));
 }
 bc && (bc.onmessage = (e) => handle(e.data));
 let since = 0;
-setInterval(async () => { try { const r = await fetch("api/events?since=" + since); if (!r.ok) return; const j = await r.json(); j.events.forEach(handle); since = j.next; } catch (e) {} }, 2000);
+setInterval(async () => {
+  if (!KEY) { keyState("no key: only this browser's phone tabs are shown"); return; }
+  try {
+    const r = await fetch("api/events?since=" + since, { headers: hdr() });
+    if (r.status === 401) { keyState("wrong key"); return; }
+    if (!r.ok) return;
+    const me = await (await fetch("api/me", { headers: hdr() })).json().catch(() => ({}));
+    if (me.role !== "manager") { keyState("this key is a technician's: ground control needs the site-manager key"); return; }
+    keyState("signed in · site manager");
+    const j = await r.json(); j.events.forEach(handle); since = j.next;
+  } catch (e) { keyState("server not reachable"); }
+}, 2000);
 render();
 </script>
 </body>

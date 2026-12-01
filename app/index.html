@@ -265,6 +265,11 @@ const S = {
   outbox: ls.get("outbox", []), descentMin: ls.get("descentMin", 30), escalateMin: ls.get("escalateMin", 15), caution: ls.get("caution", 10),
 };
 if (!["en", "es", "de"].includes(S.lang)) S.lang = "en";
+// Access key: decides who this phone is (technician Ana/Ben/Carla/David or site manager). No key = local demo, everything visible.
+S.key = ls.get("key", ""); S.me = ls.get("me", null); S.evSince = ls.get("evSince", 0);
+const isTech = () => !!(S.me && S.me.role === "tech");
+const myId = () => (S.me ? S.me.id : "tech-1");
+const apiHeaders = () => Object.assign({ "content-type": "application/json" }, S.key ? { "X-FSA-Key": S.key } : {});
 const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
 
 /* ============================================================ words */
@@ -306,6 +311,9 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
+Object.assign(UI.en, { keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
+Object.assign(UI.es, { keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
+Object.assign(UI.de, { keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
 const t = (k, o) => { let s = (UI[S.lang] || UI.en)[k]; if (s === undefined) s = UI.en[k] || k; return o ? s.replace(/\{(\w+)\}/g, (_, x) => o[x]) : s; };
 const locale = () => (S.lang === "en" ? "en-GB" : S.lang);
 
@@ -342,14 +350,16 @@ function ageText() {
 /* ============================================================ connectivity + outbox (simulated SMS/data link) */
 const online = () => navigator.onLine && !S.simOffline;
 function send(msg) {
-  msg = { ...msg, from: "tech-1", lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
+  msg = { ...msg, from: myId(), lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
   fieldUpdate(msg);
   if (!online()) { S.outbox.push(msg); ls.set("outbox", S.outbox); renderTop(); return "queued"; }
   deliver(msg); return "sent";
 }
 function deliver(msg) {
   bc && bc.postMessage(msg);
-  fetch("api/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(msg) }).catch(() => {});
+  if (!S.key) return;   // local demo: same-browser channel only
+  fetch("api/event", { method: "POST", headers: apiHeaders(), body: JSON.stringify(msg) })
+    .then((r) => { if (r.status === 401) { S.me = null; ls.set("me", null); addMsg("ai", t("keyLost"), { by: "watch" }); renderNav(); } }).catch(() => {});
 }
 function flush() {
   if (!online() || !S.outbox.length) return;
@@ -504,7 +514,7 @@ async function doAsk(text, fromButton) {
   if (!text.trim()) return;
   if (!fromButton || S.view === "ask") addMsg("me", text);
   const t0 = performance.now();
-  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent", task: S.task });
+  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent", cloudKey: S.key, task: S.task });
   const ms = Math.round(performance.now() - t0);
   if (r.intent.tool === "help" && r.intent.clarify === "down") {
     addMsg("ai", tA("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[tA("yesDown"), () => doAsk(tA("down"), true)], [tA("no"), () => {}]] });
@@ -677,7 +687,8 @@ function openOrder(o) {                           // the technician (or the mana
   renderTasks(); go("check");
 }
 function renderMyOrders() {
-  const mine = (S.orders || []).filter((o) => o.assigned && !(o.field && o.field.state === "down"));
+  const mine = (S.orders || []).filter((o) => o.assigned && !(o.field && o.field.state === "down")
+    && (!isTech() || String(o.technician || "").toLowerCase() === S.me.name.toLowerCase()));
   const el = $("#myOrders"); if (!el) return;
   el.innerHTML = mine.length ? `<div class="role">${t("myOrders")}</div><div class="myorders">${mine.map((o) => `<button data-id="${esc(o.id)}"><b>${esc(o.id)}</b> · ${esc(o.location)}<br>${esc((S.pack.tasks[o.task] || {}).short?.[S.lang] || o.task)} · ${dhm(o.planned)}</button>`).join("")}</div>` : "";
   el.querySelectorAll("button").forEach((b) => (b.onclick = () => openOrder(S.orders.find((x) => x.id === b.dataset.id))));
@@ -693,7 +704,10 @@ $("#woExport").onclick = async () => {
 /* ============================================================ SETTINGS view */
 function renderSettings() {
   const sw = (id, on) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
+  const who = S.me ? t(S.me.role === "manager" ? "asMgr" : "asTech", { n: esc(S.me.name) }) : t("demoMode");
   $("#setCard").innerHTML = `
+    <label>${t("keyL")}</label><div style="display:flex;gap:8px;flex-wrap:wrap">${S.me ? `<button class="ghost" id="sLogout">${t("logout")}</button>` : `<input id="sKey" type="password" autocomplete="off" style="width:140px"><button id="sLogin">${t("login")}</button>`}</div>
+    <p class="m" id="sWho" style="grid-column:1/-1;margin:0">${who}</p>
     <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
     <label>${t("voice")}</label>${sw("sVoice", S.voice)}
     <label>${t("sim")}</label>${sw("sSim", S.simOffline)}
@@ -702,7 +716,7 @@ function renderSettings() {
     <label>${t("descent")}</label><input class="num" id="sDesc" type="number" min="5" max="120" step="5" value="${S.descentMin}" style="width:90px">
     <label>${t("esc")}</label><input class="num" id="sEsc" type="number" min="5" max="60" step="5" value="${S.escalateMin}" style="width:90px">
     <label>${t("cautionL")}</label><input class="num" id="sCau" type="number" min="0" max="50" step="5" value="${S.caution}" style="width:90px">
-    <button class="big ghost" id="sGround" style="grid-column:1/-1">${t("ground")}</button>
+    ${isTech() ? "" : `<button class="big ghost" id="sGround" style="grid-column:1/-1">${t("ground")}</button>`}
     <button class="big ghost" id="sReset" style="grid-column:1/-1">${t("reset")}</button>`;
   $("#sLang").value = S.lang; $("#sModel").value = S.model;
   $("#sLang").onchange = (e) => { S.lang = e.target.value; ls.set("lang", S.lang); S.agent.setLang(S.lang); renderAll(); };
@@ -714,7 +728,9 @@ function renderSettings() {
   num("#sDesc", "descentMin", () => (S.agent.state.settings.descentMin = S.descentMin));
   num("#sEsc", "escalateMin", () => (S.agent.state.settings.escalateMin = S.escalateMin));
   num("#sCau", "caution", () => (S.agent.state.settings.caution = S.caution / 100));
-  $("#sGround").onclick = () => window.open("ground.html", "_blank");
+  if ($("#sGround")) $("#sGround").onclick = () => window.open("ground.html", "_blank");
+  if ($("#sLogin")) $("#sLogin").onclick = () => login($("#sKey").value.trim());
+  if ($("#sLogout")) $("#sLogout").onclick = () => { S.key = ""; S.me = null; ls.set("key", ""); ls.set("me", null); renderNav(); renderSettings(); renderMyOrders(); };
   $("#sReset").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("fsa:") && k !== "fsa:llmLoaded").forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } location.reload(); };
   const W = S.agent.words();
   $("#thr").innerHTML = `<tr><th>Task</th><th>Condition</th><th>Min. window</th></tr>` + Object.values(S.pack.tasks).map((x) =>
@@ -724,9 +740,38 @@ function renderSettings() {
     <p>Our additions, labelled in the app: caution margin, safest slot, latest start, hazard reports, safety watch.</p>`;
 }
 
+async function login(key) {
+  if (!key) return;
+  try {
+    const r = await fetch("api/me", { headers: { "X-FSA-Key": key } });
+    if (r.status === 401) { $("#sWho").textContent = t("badKey"); return; }
+    if (!r.ok) throw new Error(r.status);
+    S.me = await r.json(); S.key = key; ls.set("key", key); ls.set("me", S.me);
+    if (isTech() && S.view === "plan") S.view = "check";
+    renderNav(); renderSettings(); renderMyOrders();
+  } catch (e) { $("#sWho").textContent = t("noServer"); }
+}
+// A technician's phone also hears calls from ground control on other devices (the server only gives each one their own).
+async function pollCalls() {
+  if (!S.key || !online()) return;
+  try {
+    const r = await fetch("api/events?since=" + S.evSince, { headers: apiHeaders() });
+    if (!r.ok) return;
+    const j = await r.json(); S.evSince = j.next; ls.set("evSince", S.evSince);
+    j.events.forEach((m) => onCall(m));
+  } catch (e) { /* no signal: try again later */ }
+}
+const heardCalls = new Set();
+function onCall(m) {
+  if (!m || m.type !== "call" || m.to !== myId() || heardCalls.has(m.id)) return;
+  heardCalls.add(m.id); beep("crit"); addMsg("ai", "📞 " + (m.text || "Ground is calling you."), { by: "watch" });
+}
+setInterval(() => { if (isTech()) pollCalls(); }, 5000);
+
 /* ============================================================ nav + clock */
 function go(v) {
   if (v === "week") { S.planSeg = "week"; v = "plan"; }
+  if (v === "plan" && isTech()) v = "check";
   S.view = v;
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
@@ -734,7 +779,8 @@ function go(v) {
   scrollTo(0, 0);
 }
 function renderNav() {
-  $("#nav").innerHTML = ["check", "ask", "plan", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
+  if (isTech() && S.view === "plan") S.view = "check";   // the manager view is not for technicians
+  $("#nav").innerHTML = ["check", "ask", ...(isTech() ? [] : ["plan"]), "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
   document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
   $("#speed").innerHTML = [[1, "1×"], [60, "60×"], [600, "600×"]].map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === S.speed}">${l}</button>`).join("");
   document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => { S.speed = +b.dataset.s; renderNav(); }));
@@ -759,7 +805,7 @@ $("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S
 $("#time").onchange = (e) => { S.time = e.target.value; renderCheck(); };
 $("#hm").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.max(task.min_hours, (S.hours || task.min_hours) - 1); renderCheck(); };
 $("#hp").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.min(24, (S.hours || task.min_hours) + 1); renderCheck(); };
-bc && (bc.onmessage = (e) => { if (e.data && e.data.type === "call" && e.data.to === "tech-1") { beep("crit"); addMsg("ai", "📞 " + (e.data.text || "Ground is calling you."), { by: "watch" }); } });
+bc && (bc.onmessage = (e) => onCall(e.data));
 
 /* ============================================================ boot */
 (async function boot() {

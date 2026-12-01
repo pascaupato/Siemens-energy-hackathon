@@ -1,0 +1,156 @@
+"""python tests/test_server.py — bugs #2 (keys per person: technician A–D or manager) and #3 (body limit, bad JSON, event cap).
+
+Starts server.py on a free port with throwaway test keys (FSA_KEYS), so no real key is needed or written."""
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KEYS = {"ana": "k-ana", "ben": "k-ben", "carla": "k-carla", "david": "k-david", "manager": "k-boss"}
+
+
+def free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+PORT = free_port()
+env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", PORT=str(PORT))
+env.pop("GROQ_API_KEY", None)
+srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def req(method, path, body=None, key=None, raw=None, headers=None):
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    h = dict(headers or {})
+    if key:
+        h["X-FSA-Key"] = key
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    if data is not None:
+        h["Content-Type"] = "application/json"
+    try:
+        c.request(method, path, body=data, headers=h)
+        r = c.getresponse()
+        txt = r.read()
+    except (ConnectionResetError, BrokenPipeError, http.client.RemoteDisconnected):
+        return 0, None   # server closed early (allowed for oversized bodies) — caller decides
+    finally:
+        c.close()
+    try:
+        return r.status, json.loads(txt)
+    except ValueError:
+        return r.status, txt
+
+
+for _ in range(50):
+    try:
+        req("GET", "/index.html")
+        break
+    except OSError:
+        time.sleep(0.1)
+
+results = []
+
+
+def check(name, fn):
+    try:
+        fn()
+        results.append(True)
+        print("ok  ", name)
+    except AssertionError as e:
+        results.append(False)
+        print("FAIL", name, "—", e)
+
+
+def t2_keys_required():
+    for m, p, b in [("POST", "/api/event", {"type": "start"}), ("GET", "/api/events?since=0", None),
+                    ("GET", "/api/me", None), ("POST", "/api/intent", {"text": "hola"})]:
+        s, _ = req(m, p, b)
+        assert s == 401, f"{m} {p} without key → {s}"
+        s, _ = req(m, p, b, key="wrong")
+        assert s == 401, f"{m} {p} wrong key → {s}"
+    s, _ = req("GET", "/index.html")
+    assert s == 200, "the app itself must still load without a key (offline PWA)"
+
+
+def t2_roles():
+    s, me = req("GET", "/api/me", key="k-ana")
+    assert s == 200 and me == {"id": "ana", "name": "Ana", "role": "tech"}, me
+    s, me = req("GET", "/api/me", key="k-david")
+    assert me["id"] == "david" and me["role"] == "tech", me
+    s, me = req("GET", "/api/me", key="k-boss")
+    assert me["role"] == "manager", me
+    # a technician cannot pretend to be someone else: the server stamps who sent it
+    s, _ = req("POST", "/api/event", {"type": "start", "from": "ben", "task": "inspection"}, key="k-ana")
+    assert s == 200
+    # a technician cannot call people (ground-control action) …
+    s, _ = req("POST", "/api/event", {"type": "call", "to": "ben"}, key="k-ana")
+    assert s == 403, f"tech sending a call → {s}"
+    # … the manager can
+    s, _ = req("POST", "/api/event", {"type": "call", "to": "ana", "text": "call me"}, key="k-boss")
+    assert s == 200
+    # manager sees everything, with the real sender
+    s, j = req("GET", "/api/events?since=0", key="k-boss")
+    assert s == 200
+    starts = [e for e in j["events"] if e.get("type") == "start"]
+    assert starts and starts[-1]["from"] == "ana" and starts[-1]["from_name"] == "Ana", starts
+    # a technician only receives what is addressed to them
+    s, j = req("GET", "/api/events?since=0", key="k-ana")
+    assert s == 200 and [e["type"] for e in j["events"]] == ["call"], j["events"]
+    s, j = req("GET", "/api/events?since=0", key="k-ben")
+    assert j["events"] == [], "Ben must not see Ana's start or Ana's call"
+
+
+def t3_limits():
+    s, j = req("POST", "/api/event", raw=b'{"type": "start", "pad": "' + b"x" * 20000 + b'"}', key="k-ana")
+    assert s in (413, 0), f"20 KB body → {s}"
+    s, j = req("POST", "/api/event", raw=b"{not json", key="k-ana")
+    assert s == 400, f"bad JSON → {s}"
+    s, j = req("POST", "/api/event", raw=b"[1, 2]", key="k-ana")
+    assert s == 400, f"JSON array → {s}"
+    s, j = req("POST", "/api/event", raw=b'{"type": "\xff\xfe"}', key="k-ana")
+    assert s == 400, f"broken UTF-8 → {s}"
+    s, j = req("GET", "/api/events?since=abc", key="k-boss")
+    assert s == 400, f"since=abc → {s}"
+    s, _ = req("GET", "/api/me", key="k-ana")
+    assert s == 200, "server still alive after bad requests"
+
+
+def t3_event_cap():
+    s, j = req("GET", "/api/events?since=0", key="k-boss")
+    base = j["next"]
+    for i in range(12):
+        assert req("POST", "/api/event", {"type": "info", "n": i}, key="k-carla")[0] == 200
+    s, j = req("GET", "/api/events?since=0", key="k-boss")
+    assert len(j["events"]) == 5, f"cap 5 → kept {len(j['events'])}"
+    assert [e["n"] for e in j["events"]] == [7, 8, 9, 10, 11], "keeps the newest"
+    assert j["next"] == base + 12 and j["missed"] is True, j
+    # a poller that is up to date gets nothing twice and nothing skipped
+    nxt = j["next"]
+    s, j = req("GET", f"/api/events?since={nxt}", key="k-boss")
+    assert j["events"] == [] and j["next"] == nxt and j["missed"] is False, j
+    req("POST", "/api/event", {"type": "info", "n": 12}, key="k-carla")
+    s, j = req("GET", f"/api/events?since={nxt}", key="k-boss")
+    assert [e["n"] for e in j["events"]] == [12] and j["next"] == nxt + 1, j
+
+
+try:
+    check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)
+    check("#2 key decides who you are: technician Ana/Ben/Carla/David or manager", t2_roles)
+    check("#3 413 for big bodies, 400 for bad JSON / non-object / bad since", t3_limits)
+    check("#3 stored events capped, offsets stay correct", t3_event_cap)
+finally:
+    srv.terminate()
+    srv.wait(5)
+ok = sum(results)
+print(f"bugfixes (server) {ok}/{len(results)}")
+sys.exit(0 if ok == len(results) else 1)
