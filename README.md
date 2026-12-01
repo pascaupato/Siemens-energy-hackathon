@@ -19,6 +19,14 @@
 
 **Why this design.** It follows how deployed on-device AI works in the field. Crane AI's EaseHealth is an offline Android assistant for 268 health workers: the model never produces the critical output, and doses are excluded. Kakao Mobility puts Gemini Nano on the phone and uses the cloud only as a backup. Apple's Foundation Models use tool calling to ground answers in app logic. Rule: **the model routes, the engine decides.**
 
+## For the site manager: work orders in, status out (Plan tab)
+Import maintenance work orders as a CSV export (SAP PM / IBM Maximo shape: order id, turbine, task, duration, planned start, technician).
+Every order gets the engine's GO / DELAY / NO-GO at its planned time. If it does not fit, the app proposes the best slot this week
+inside working hours (re-checked GO for the full duration). The manager can move it with one tap and send it to the technician's phone
+("My work orders" in Check). The technician's job start, alerts and "I'm down" come back to the order, and **Export for ERP** writes
+a CSV with verdict, reason, proposed slot and field status. Sample orders: `ejemplos/work_orders_sample.csv` (made up for the demo).
+Today the hand-off to the ERP is a file; with the customer's API it is a connector.
+
 ## Run it
 
 ```bash

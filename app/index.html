@@ -121,6 +121,21 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .wk td small { display: block; font-weight: 400; font-size: 11px; }
 .detail { font-size: 15px; }
 
+/* plan (manager) */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.kpi { background: var(--card); border-radius: 12px; padding: 10px; text-align: center; box-shadow: 0 1px 0 var(--line); }
+.kpi b { display: block; font: 700 28px/1 var(--fc); } .kpi span { font-size: 12px; color: var(--mut); }
+.wo { background: var(--card); border-radius: var(--r); padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 0 var(--line); border-left: 6px solid var(--line); }
+.wo.GO { border-left-color: var(--go); } .wo.DELAY { border-left-color: var(--delay); } .wo.NO_GO, .wo.INVALID, .wo.NO_DATA { border-left-color: var(--nogo); }
+.wo .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .wo .st { font: 700 20px var(--fc); }
+.wo.GO .st { color: var(--go); } .wo.DELAY .st { color: var(--delay); } .wo.NO_GO .st, .wo.INVALID .st { color: var(--nogo); }
+.wo .meta { font-size: 13px; color: var(--mut); } .wo .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.wo .acts button { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; background: var(--chip); min-height: 40px; }
+.wo .acts button.pri { background: var(--acc); color: var(--acc-ink); }
+.field { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--chip); }
+.field.up { background: #DCEBFA; color: #0B3B6E; } .field.down { background: var(--go-bg); color: var(--go); } .field.alert { background: var(--nogo-bg); color: var(--nogo); }
+.myorders { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 8px; } .myorders button { flex: 0 0 auto; border: 2px solid var(--acc); background: var(--card); border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: left; }
+
 /* settings */
 .set { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
 .set label { font-weight: 600; } .set .hint { grid-column: 1 / -1; font-size: 13px; color: var(--mut); margin-top: -6px; }
@@ -132,7 +147,7 @@ table.th { width: 100%; border-collapse: collapse; font-size: 13px; } table.th t
 
 /* bottom nav */
 nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 25; }
-nav .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
+nav .wrap { display: grid; grid-template-columns: repeat(5, 1fr); }
 nav button { border: 0; background: none; padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--mut); min-height: 62px; }
 nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { color: var(--acc); }
 .speed { display: flex; gap: 4px; } .speed button { border: 0; border-radius: 8px; padding: 3px 7px; font-size: 12px; background: #22323D; color: var(--top-ink); }
@@ -159,6 +174,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <main class="wrap">
   <!-- CHECK -->
   <section id="v-check" class="on">
+    <div id="myOrders"></div>
     <div class="role" data-t="tech"></div>
     <div class="tasks" id="tasksT"></div>
     <div class="role" data-t="mgr"></div>
@@ -191,6 +207,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="legend"><span><i style="background:var(--go-bg)"></i><span data-t="lgOk"></span></span><span><i style="background:var(--delay-bg)"></i><span data-t="lgNight"></span></span><span><i style="background:var(--nogo-bg)"></i><span data-t="lgNone"></span></span></div>
   </section>
 
+  <!-- PLAN (site manager: work orders from the ERP) -->
+  <section id="v-plan">
+    <p class="small" data-t="planHint"></p>
+    <div class="row" style="margin-bottom:10px">
+      <label class="big ghost" style="cursor:pointer"><input type="file" id="woFile" accept=".csv,text/csv" hidden><span data-t="woImport"></span></label>
+      <button class="big ghost" id="woSample" data-t="woSample"></button>
+      <button class="big" id="woExport" data-t="woExport"></button>
+    </div>
+    <div class="kpis" id="woKpis"></div>
+    <div id="woList"></div>
+  </section>
+
   <!-- SETTINGS -->
   <section id="v-set">
     <div class="card set" id="setCard"></div>
@@ -207,6 +235,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <script src="engine.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
+<script src="orders.js"></script>
 <script>
 "use strict";
 /* ============================================================ state */
@@ -225,7 +254,7 @@ const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : n
 
 /* ============================================================ words */
 const UI = {
-  en: { check: "Check", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
+  en: { check: "Check", plan: "Plan", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
     today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast {age}", fOld: "Forecast {age} — update when you have signal",
     window: "Safe window", latest: "Latest start", safest: "Safest slot", next: "Next window", start: "Start job", why: "Ask why", caution: "close to limit",
     human: "Decision support. Final authorisation stays with the supervisor.", ours: "our addition", onTower: "On the tower", until: "until", gotIt: "Got it", down: "I'm down",
@@ -237,7 +266,7 @@ const UI = {
     q: ["Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "Week plan", "I'm down", "I see lightning"],
     signs: "A cloud on its own isn't a limit, but it can announce a storm. Right now: {now} Report it to ground?", repStorm: "Report storm coming", seeNow: "Next hours", notUnderstood: "I didn't get that. Right now: {now} You can ask about a task, the weather or the week:", askDown: "Did you mean you are down?", yesDown: "Yes, I'm down", no: "No", askHaz: "Are you reporting {h}?", yesHaz: "Yes, report it", modelAuto: "auto",
     hzIn: "Breaks in your plan", none: "none" },
-  es: { check: "Comprobar", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
+  es: { check: "Comprobar", plan: "Plan", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
     today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión {age}", fOld: "Previsión {age} — actualiza cuando tengas cobertura",
     window: "Ventana segura", latest: "Empezar como tarde", safest: "Hueco más seguro", next: "Próxima ventana", start: "Empezar trabajo", why: "Preguntar por qué", caution: "cerca del límite",
     human: "Ayuda a decidir. La autorización final la da el supervisor.", ours: "añadido nuestro", onTower: "En la torre", until: "hasta", gotIt: "Entendido", down: "Estoy abajo",
@@ -249,7 +278,7 @@ const UI = {
     q: ["¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Plan de la semana", "Estoy abajo", "Veo rayos"],
     signs: "Una nube sola no es un límite, pero puede anunciar tormenta. Ahora: {now} ¿Aviso a tierra?", repStorm: "Avisar de tormenta", seeNow: "Próximas horas", notUnderstood: "No te he entendido del todo. Ahora mismo: {now} Puedes preguntarme por una tarea, el tiempo o la semana:", askDown: "¿Quieres decir que estás abajo?", yesDown: "Sí, estoy abajo", no: "No", askHaz: "¿Estás avisando de {h}?", yesHaz: "Sí, avisar", modelAuto: "auto",
     hzIn: "Falla en tu plan", none: "nada" },
-  de: { check: "Prüfen", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
+  de: { check: "Prüfen", plan: "Plan", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
     today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose {age}", fOld: "Prognose {age} — bei Netz aktualisieren",
     window: "Sicheres Fenster", latest: "Spätester Beginn", safest: "Sicherstes Fenster", next: "Nächstes Fenster", start: "Auftrag starten", why: "Warum?", caution: "nahe Grenzwert",
     human: "Entscheidungshilfe. Die endgültige Freigabe gibt der Vorgesetzte.", ours: "unsere Ergänzung", onTower: "Auf der Anlage", until: "bis", gotIt: "Verstanden", down: "Ich bin unten",
@@ -273,7 +302,7 @@ const IC = {
   blade_replacement: '<path d="M12 12 4 3c4 0 8 3 8 9ZM12 12l9 3c-2 3-6 4-9-3ZM12 12l-2 9c-3-2-3-6 2-9Z"/><path d="M18 3l3 3-3 3M21 6h-6"/>',
   blade_delamination: '<path d="M12 12 4 3c4 0 8 3 8 9ZM12 12l9 3c-2 3-6 4-9-3ZM12 12l-2 9c-3-2-3-6 2-9Z"/><path d="M16 18l5 3M19 16l1 4"/>',
   inspection: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 6 6M8 10.5h5M10.5 8v5"/>',
-  check: '<path d="M4 12.5 9 17 20 6"/>', ask: '<path d="M4 5h16v11H9l-5 4z"/>', week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  check: '<path d="M4 12.5 9 17 20 6"/>', plan: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', ask: '<path d="M4 5h16v11H9l-5 4z"/>', week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -298,7 +327,8 @@ function ageText() {
 /* ============================================================ connectivity + outbox (simulated SMS/data link) */
 const online = () => navigator.onLine && !S.simOffline;
 function send(msg) {
-  msg = { ...msg, from: "tech-1", lang: S.lang, task: msg.task || msg.job, id: Date.now() + Math.random() };
+  msg = { ...msg, from: "tech-1", lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
+  fieldUpdate(msg);
   if (!online()) { S.outbox.push(msg); ls.set("outbox", S.outbox); renderTop(); return "queued"; }
   deliver(msg); return "sent";
 }
@@ -368,7 +398,7 @@ function renderTasks() {
   const mk = (role) => Object.values(S.pack.tasks).filter((x) => x.role === role).map((x) =>
     `<button class="task" data-id="${x.id}" aria-pressed="${x.id === S.task}">${icon(x.id)}<span>${esc((x.short || {})[S.lang] || x.id)}</span></button>`).join("");
   $("#tasksT").innerHTML = mk("technician"); $("#tasksM").innerHTML = mk("manager");
-  document.querySelectorAll(".task").forEach((b) => (b.onclick = () => { S.task = b.dataset.id; ls.set("task", S.task); S.hours = null; renderTasks(); renderCheck(); }));
+  document.querySelectorAll(".task").forEach((b) => (b.onclick = () => { S.task = b.dataset.id; S.openOrder = null; ls.set("task", S.task); S.hours = null; renderTasks(); renderCheck(); }));
   $("#days").innerHTML = [0, 1, 2].map((d) => `<button data-d="${d}" aria-pressed="${d === S.dayOff}">${d === 0 ? t("today") : d === 1 ? t("tomorrow") : wday(localMid(S.now, 2))}</button>`).join("");
   document.querySelectorAll("#days button").forEach((b) => (b.onclick = () => { S.dayOff = +b.dataset.d; if (S.dayOff && !S.time) S.time = "08:00"; renderTasks(); renderCheck(); }));
 }
@@ -430,7 +460,8 @@ function renderCheck() {
       <div class="human">${t("human")}</div></div>
     <div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
     <div class="legend"><span><i style="background:var(--go)"></i>OK</span><span><i style="background:var(--delay)"></i>&lt;${S.caution}% ${t("caution")}</span><span><i style="background:var(--nogo)"></i>✕</span><span><i style="border:2px solid var(--ink)"></i>plan</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div></div>`;
-  if ($("#startJob")) $("#startJob").onclick = () => { S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
+  if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
+  renderMyOrders();
   $("#askWhy").onclick = () => { go("ask"); addMsg("ai", d.text, { status, by: "rules" }); };
 }
 
@@ -544,6 +575,68 @@ function renderWeek() {
   }));
 }
 
+/* ============================================================ PLAN view (manager) */
+S.orders = ls.get("orders", []);
+const saveOrders = () => ls.set("orders", S.orders);
+const dhm = (ms) => wday(ms) + " " + hm(ms);
+function loadOrders(text) { S.orders = Orders.load(text, S.pack); saveOrders(); renderPlan(); }
+function fieldUpdate(m) {                         // technician events update the order they belong to (same device or via ground)
+  if (!m.order) return;
+  const o = S.orders.find((x) => x.id === m.order); if (!o) return;
+  const state = m.type === "job_start" ? "up" : m.type === "down" ? "down" : (m.type === "alert" && (m.level === "crit" || m.level === "warn")) || m.type === "escalate" || m.type === "report" ? "alert" : null;
+  if (state) { o.field = { state, at: m.at }; saveOrders(); if (S.view === "plan") renderPlan(); }
+  if (m.type === "down") S.curOrder = null;
+}
+function renderPlan() {
+  const tasks = S.pack.tasks, list = $("#woList");
+  const evals = S.orders.map((o) => Orders.evaluate(S.pack, o, S.now));
+  S.evals = evals;
+  const n = S.orders.length, go = evals.filter((e) => e.status === "GO").length, none = evals.filter((e) => e.status !== "GO" && !e.slot).length;
+  $("#woKpis").innerHTML = [[n, t("kOrders")], [go, t("kGo")], [n - go - none, t("kResched")], [none, t("kNone")]].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+  if (!n) { list.innerHTML = `<p class="small">${t("woSampleNote")}</p>`; return; }
+  const W = S.agent.words(), fl = { up: t("fUp"), down: t("fDown"), alert: t("fAlert") };
+  list.innerHTML = S.orders.map((o, i) => {
+    const e = evals[i], task = tasks[o.task];
+    const name = task ? (task.short[S.lang] || o.task) : o.task;
+    const why = e.reason ? esc(S.agent.why(e.reason)) : "";
+    const field = o.field ? `<span class="field ${o.field.state}">${fl[o.field.state]} · ${hm(o.field.at)}</span>` : `<span class="field">${o.assigned ? t("fAssigned") : t("fOpen")}</span>`;
+    const slot = e.status === "GO" ? "" : e.slot ? `<div><b>${t("woBest")}:</b> ${dhm(e.slot.start)}–${hm(e.slot.end)}</div>` : `<div><b>${t("woNoSlot")}</b></div>`;
+    return `<div class="wo ${e.status}"><div class="top"><span class="st">${esc(W[e.status] || e.status)}</span><b>${esc(o.id)}</b><span>${esc(o.location)} · ${esc(name)} · ${o.hours} h</span>${field}</div>
+      <div class="meta">${esc(o.description)} · ${dhm(o.planned)} · ${esc(o.technician)}${o.priority ? " · P" + esc(o.priority) : ""}</div>
+      ${why ? `<div class="meta">${why}</div>` : ""}${slot}
+      <div class="acts">${e.slot && e.status !== "GO" ? `<button data-a="move" data-i="${i}">${t("woAccept", { s: dhm(e.slot.start) })}</button>` : ""}
+        <button class="${o.assigned ? "" : "pri"}" data-a="assign" data-i="${i}">${o.assigned ? t("woAssigned", { t: esc(o.technician) }) : t("woAssign", { t: esc(o.technician || "tech") })}</button>
+        <button data-a="open" data-i="${i}">${t("woOpen")}</button></div></div>`;
+  }).join("");
+  list.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    const o = S.orders[+b.dataset.i], e = evals[+b.dataset.i];
+    if (b.dataset.a === "move" && e.slot) { o.planned = e.slot.start; o.moved = true; }
+    if (b.dataset.a === "assign") { o.assigned = true; send({ type: "order_assigned", at: S.now, task: o.task, text: `${o.id} ${o.location} → ${o.technician} · ${dhm(o.planned)}`, orderId: o.id }); }
+    if (b.dataset.a === "open") { openOrder(o); return; }
+    saveOrders(); renderPlan(); renderMyOrders();
+  }));
+}
+function openOrder(o) {                           // the technician (or the manager) checks the order in the normal Check view
+  S.openOrder = o.id; S.task = o.task; S.hours = o.hours;
+  const today = localMid(S.now), d = Math.round((localMid(o.planned) - today) / (24 * H));
+  S.dayOff = Math.max(0, Math.min(2, d));
+  S.time = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(o.planned));
+  renderTasks(); go("check");
+}
+function renderMyOrders() {
+  const mine = (S.orders || []).filter((o) => o.assigned && !(o.field && o.field.state === "down"));
+  const el = $("#myOrders"); if (!el) return;
+  el.innerHTML = mine.length ? `<div class="role">${t("myOrders")}</div><div class="myorders">${mine.map((o) => `<button data-id="${esc(o.id)}"><b>${esc(o.id)}</b> · ${esc(o.location)}<br>${esc((S.pack.tasks[o.task] || {}).short?.[S.lang] || o.task)} · ${dhm(o.planned)}</button>`).join("")}</div>` : "";
+  el.querySelectorAll("button").forEach((b) => (b.onclick = () => openOrder(S.orders.find((x) => x.id === b.dataset.id))));
+}
+$("#woFile").onchange = async (e) => { const f = e.target.files[0]; if (f) loadOrders(await f.text()); };
+$("#woSample").onclick = async () => { loadOrders(await (await fetch("work_orders_sample.csv")).text()); };
+$("#woExport").onclick = async () => {
+  const csv = Orders.toCSV(S.orders, S.evals || [], S.pack, (ms) => (isFinite(ms) ? new Intl.DateTimeFormat("sv-SE", { timeZone: tz(), dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : ""));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "work_orders_status.csv"; a.click();
+  try { await navigator.clipboard.writeText(csv); } catch (err) { /* download is enough */ }
+};
+
 /* ============================================================ SETTINGS view */
 function renderSettings() {
   const sw = (id, on) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
@@ -583,11 +676,11 @@ function go(v) {
   S.view = v;
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-  if (v === "check") renderCheck(); if (v === "week") renderWeek(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
+  if (v === "check") renderCheck(); if (v === "week") renderWeek(); if (v === "plan") renderPlan(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
   scrollTo(0, 0);
 }
 function renderNav() {
-  $("#nav").innerHTML = ["check", "ask", "week", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
+  $("#nav").innerHTML = ["check", "ask", "week", "plan", "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
   document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
   $("#speed").innerHTML = [[1, "1×"], [60, "60×"], [600, "600×"]].map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === S.speed}">${l}</button>`).join("");
   document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => { S.speed = +b.dataset.s; renderNav(); }));

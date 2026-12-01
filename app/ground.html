@@ -54,7 +54,7 @@ function handle(m) {
   if (m.type === "down") { tk.state = "DOWN"; tk.task = null; $("#banner").style.display = "none"; }
   tk.last = m.text || m.type;
   const el = document.createElement("div"); el.className = "ev " + m.type;
-  el.innerHTML = `<span>${hm(m.at)}</span><span class="k">${esc(m.type.replace("_", " "))}${m.level ? " · " + esc(m.level) : ""}</span><span>${esc(m.from)} ${m.task ? "· " + esc(m.task) : ""} ${m.hazard ? "· " + esc(m.hazard) : ""} ${m.text ? "— " + esc(m.text) : ""} ${m.delayed ? '<span class="tag">delayed (sent when signal came back)</span>' : ""}</span>`;
+  el.innerHTML = `<span>${hm(m.at)}</span><span class="k">${esc(m.type.replace("_", " "))}${m.level ? " · " + esc(m.level) : ""}</span><span>${esc(m.from)} ${m.order ? "· WO " + esc(m.order) : ""} ${m.task ? "· " + esc(m.task) : ""} ${m.hazard ? "· " + esc(m.hazard) : ""} ${m.text ? "— " + esc(m.text) : ""} ${m.delayed ? '<span class="tag">delayed (sent when signal came back)</span>' : ""}</span>`;
   $("#log").prepend(el);
   render();
 }

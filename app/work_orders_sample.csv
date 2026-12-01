@@ -1,0 +1,12 @@
+# SYNTHETIC sample, made up for the demo: same shape as a maintenance-order export (SAP PM / IBM Maximo). Times are local (Europe/Berlin).
+order_id,functional_location,task,description,duration_h,planned_start,technician,priority
+4000123,WTG-03,inspection,Annual visual inspection,2,2025-06-04 08:30,Tech A,3
+4000124,WTG-07,blade_delamination,Leading-edge repair blade B,3,2025-06-04 10:00,Tech B,1
+4000125,WTG-07,crane,Crane lift for gearbox,4,2025-06-05 08:00,Crane crew,2
+4000126,WTG-07,major_corrective,Gearbox exchange,5,2025-06-05 09:00,Tech A,1
+4000127,WTG-11,blade_replacement,Replace blade C (lightning damage),5,2025-06-05 14:00,Tech B,1
+4000128,WTG-02,inspection,Post-storm inspection,2,2025-06-06 07:00,Tech A,2
+4000129,SITE,site_access,Contractor access day,8,2025-06-06 07:00,Site manager,3
+4000130,WTG-05,blade_delamination,Delamination patch blade A,3,2025-06-07 09:00,Tech B,2
+4000131,WTG-09,inspection,Routine inspection,2,2025-06-08 10:00,Tech A,3
+4000132,WTG-12,crane,Crane lift main bearing,4,2025-06-09 08:00,Crane crew,2
