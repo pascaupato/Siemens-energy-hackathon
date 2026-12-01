@@ -49,6 +49,7 @@
       down: "Thanks — you are down. Job closed and ground informed{queued}.",
       downNoJob: "Noted: you are on the ground{queued}.",
       ack: "Got it — alert acknowledged.",
+      cancelled: "OK, forgotten. What do you need?",
       help: "Try: “Can I do the inspection at 10?”, “When can we repair the blade?”, “I'm down”, “I see lightning”.",
       whichTask: "Which task? Inspection, blade repair, blade swap, crane, major repair or site access.",
       hz: { lightning: "lightning", wind: "strong wind", rain: "rain", ice: "ice", fog: "low visibility", other: "a hazard" },
@@ -88,6 +89,7 @@
       down: "Perfecto, estás abajo. Trabajo cerrado y tierra avisada{queued}.",
       downNoJob: "Anotado: estás en el suelo{queued}.",
       ack: "Entendido — aviso confirmado.",
+      cancelled: "Vale, lo dejamos. ¿Qué necesitas?",
       help: "Prueba: «¿Puedo hacer la inspección a las 10?», «¿Cuándo podemos reparar la pala?», «Estoy abajo», «Veo rayos».",
       whichTask: "¿Qué tarea? Inspección, reparación de pala, cambio de pala, grúa, correctivo o acceso.",
       hz: { lightning: "rayos", wind: "viento fuerte", rain: "lluvia", ice: "hielo", fog: "poca visibilidad", other: "un peligro" },
@@ -127,6 +129,7 @@
       down: "Danke — du bist unten. Auftrag geschlossen, Boden informiert{queued}.",
       downNoJob: "Notiert: du bist am Boden{queued}.",
       ack: "Verstanden — Warnung bestätigt.",
+      cancelled: "Okay, vergessen. Was brauchst du?",
       help: "Versuch: „Kann ich die Inspektion um 10 machen?“, „Wann können wir das Blatt reparieren?“, „Ich bin unten“, „Ich sehe Blitze“.",
       whichTask: "Welche Aufgabe? Inspektion, Blattreparatur, Blatttausch, Kran, Instandsetzung oder Zugang.",
       hz: { lightning: "Blitze", wind: "starken Wind", rain: "Regen", ice: "Eis", fog: "schlechte Sicht", other: "eine Gefahr" },
@@ -283,7 +286,7 @@
 
   // ------------------------------------------------------------------ the agent
   function create(pack, opts = {}) {
-    const st = { lang: opts.lang || "en", lastTask: null, history: [], job: null, alerts: [], reports: [],
+    const st = { lang: opts.lang || "en", frame: null, lastTask: null, history: [], job: null, alerts: [], reports: [],
       settings: Object.assign({ descentMin: 30, infoMin: 90, escalateMin: 15, caution: pack.settings.caution }, opts.settings || {}) };
     const tz = pack.site.tz;
     const taskIds = Object.keys(pack.tasks);
@@ -444,10 +447,43 @@
       const now = ctx.now;
       let it = null, by = "rules";
       const kw = parseKeywords(text, st.lang);
+      // ---- dialogue management (frame-based): follow-ups, corrections, cancel. Safety intents always preempt.
+      const nt = " " + R.normalise(text).t.trim() + " ";
+      if (/\b(cancel\w*|olvida\w*|da igual|dejalo|forget it|never ?mind|vergiss\w*|egal|lass es)\b/.test(nt) && !kw.task) {
+        st.frame = null; st.pending = null; st.lastTask = null;
+        return { intent: { ...kw, tool: "help" }, by: "rules", byLabel: L().by.rules, text: L().cancelled };
+      }
+      const SAFE = ["confirm_down", "report_hazard", "acknowledge"];
+      const followUp = /^ (y|e|and|und|what about|how about|que tal|y si|and if|und wenn|entonces|then|dann|no,?|nein,?|mejor|better|lieber)\b/.test(nt);
+      const hasSlot = kw.task || kw.day || kw.time || kw.hours;
+      const fr = st.frame;
+      if (!SAFE.includes(kw.tool) && hasSlot) {
+        if (st.pending && kw.task && (kw.tool === "help" || kw.tool === st.pending.tool)) {
+          // we had asked "which task?": resume the waiting request with the answer
+          Object.assign(kw, { ...st.pending, task: kw.task, day: kw.day || st.pending.day, time: kw.time || st.pending.time, hours: kw.hours || st.pending.hours });
+          kw.carried = true;
+        } else if (fr && (kw.tool === "help" || (followUp && ["check_task", "find_window", "conditions_now"].includes(kw.tool)))) {
+          // "¿y mañana?", "and at 3?", "no, la grúa": keep what was said before, replace only what is new
+          const newDay = kw.day && kw.day !== fr.day;
+          Object.assign(kw, { tool: kw.tool === "help" ? fr.tool : kw.tool, task: kw.task || fr.task,
+            day: kw.day || fr.day, time: kw.time || fr.time, hours: kw.hours || fr.hours });
+          if (kw.tool === "find_window") kw.time = null;
+          kw.carried = true;
+        }
+      }
+      // "¿cuándo entonces?": a question without a task continues the current topic
+      if (!kw.carried && fr && fr.task && (kw.tool === "check_task" || kw.tool === "find_window") && !kw.task) {
+        Object.assign(kw, { task: fr.task, day: kw.day || fr.day, time: kw.tool === "find_window" ? null : (kw.time || fr.time), hours: kw.hours || fr.hours });
+        kw.carried = true;
+      }
+      // "¿puedo empezar a las 9?" with nothing before: it is a check, we just need the task
+      if (!kw.carried && !fr && kw.tool === "help" && (kw.time || kw.day || kw.hours) && !kw.clarify) kw.tool = "check_task";
+      st.pending = null;
+
       // Measured on the M3 Pro (eval.html): LLM-first lost accuracy and produced false "I'm down"; rules-first was best.
       // So: the rules answer whenever they are sure; the model is asked only when they are not.
       if (kw.ctxTask && !kw.task) kw.task = ctx.task || (st.job && st.job.task) || st.lastTask || null;   // "my job", "la tarea de hoy"
-      const unsure = (kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task);
+      const unsure = !kw.carried && ((kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task));
       if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history); if (it) by = "llm"; }
       if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl); if (it) by = "cloud"; }
       // A model can never close the safety watch on its own: its "I'm down" becomes a question with buttons.
@@ -462,6 +498,10 @@
       if (!it.day && kw.day) it.day = kw.day;
       if (it.lang && ctx.followLang !== false) st.lang = it.lang;
       if (it.task) st.lastTask = it.task;
+      if (["check_task", "find_window", "conditions_now"].includes(it.tool)) {
+        if (it.task || it.tool === "conditions_now") st.frame = { tool: it.tool, task: it.task, day: it.day, time: it.time, hours: it.hours };
+        else st.pending = { tool: it.tool, day: it.day, time: it.time, hours: it.hours };   // we will ask "which task?"
+      }
       st.history.push(text); st.history = st.history.slice(-4);
       const res = tools[it.tool](it, now);
       return Object.assign({ intent: it, by, byLabel: L().by[by] }, res);

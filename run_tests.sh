@@ -6,6 +6,7 @@ echo "== engine: Python reference vs JS port (408 plans + week matrix)"; python3
 echo "== engine: 20 hand-checked edge cases, both engines (Aarón)"; python3 tests/test_engine_cases.py | tail -1
 echo "== engine: the 3 reference examples (Adrián/Aarón)"; python3 tests/reproduce_examples.py | tail -1
 echo "== agent: understanding EN/ES/DE, tools, alerts"; node tests/test_agent.js | head -1
+echo "== dialogue: follow-ups, corrections, slot filling, cancel"; node tests/test_dialogue.js
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
 for f in blind1 blind2 team; do echo -n "== blind set $f: "; node tests/score_phrases.js tests/${f}_phrases.txt | tail -1; done
 if python3 -c "import playwright" 2>/dev/null; then
