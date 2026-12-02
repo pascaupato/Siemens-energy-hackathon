@@ -75,6 +75,7 @@
   function normalise(text) {
     let t = String(text).toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "");
     const question = /\?/.test(t);
+    t = t.replace(/(\d),(\d)(?=\s*(?:m\/s|km\/h|kmh|km h|kph|mph|nudos|knots?|kn|kts?)\b)/g, "$1.$2");   // "39,7 km/h" (decimal comma) must survive the comma strip below
     t = t.replace(/[’`´]/g, "'").replace(/[¿¡!,;"“”„«»()]/g, " ").replace(/\.(?!\d)/g, " ").replace(/-/g, " ");
     t = t.split(/\s+/).filter(Boolean).map((w) => { const c = w.replace(/\?/g, ""); return SOUND[c] || repair(c); }).join(" ");
     t = " " + t + " ";
@@ -119,6 +120,9 @@
   RX.stillUp = /\b(no estoy abajo|aun no estoy abajo|todavia no (estoy abajo|he bajado|bajo)|no he bajado|sigo arriba|aun estoy arriba|todavia estoy arriba|estoy arriba todavia|not down yet|i'?m not down|im not down|still up|still on (the )?(tower|turbine|nacelle)|noch nicht unten|bin noch oben|immer noch oben)\b/;
   // a wind value in the message ("14 m/s", "50 km/h", "25 nudos") → what-if against the task limit
   RX.val = /\b(viento|wind|rachas?|gusts?|boen|windboen|vent)\b\D{0,28}?(\d{1,3}(?:[.,]\d)?)\s*(m\/s|ms|m s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;
+  RX.valBare = /(?:^|[^\d.])(\d{1,3}(?:\.\d)?)\s*(m\/s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;   // unit alone is enough: km/h, knots, mph can only be speeds
+  RX.valAny = /(?:^|[^\d.])\d{1,3}(?:[.,]\d)?\s*(?:m\/s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;   // the whole "39.7 km/h", cut out before dates and hours are read
+  RX.valKw = /\b(rachas?|gusts?|boen|windboen)\b/;
   RX.relDays = /\b(?:en|dentro de|in|within|innerhalb(?: von)?)\s+(\d{1,2}|una|un|a|one|two|dos|tres|three|einer|einem|zwei|drei)\s*(dias?|semanas?|days?|weeks?|tagen?|wochen?|meses?|months?|monaten?)\b|\b(la semana que viene|la proxima semana|next week|nachste woche|el mes que viene|next month)\b/;
   RX.emNeg = /\b(no|nadie|ningun\w*|sin|not|no one|nobody|without|kein\w*|niemand|ohne)\b(\s+\w+){0,2}\s*$/;
   RX.hypo = /\b(que hago si|que hacer si|y si hay|si hay|si alguien|what if|what do i do if|what should i do if|in case of|en caso de|was tun wenn|was mache ich wenn|im fall)\b/;
@@ -218,9 +222,11 @@
   function bareHazard(t) { const rest = t.replace(FILL, " ").trim().split(/\s+/).filter(Boolean); return rest.length === 1 && NOUN.test(rest[0]); }
   function parse(text, uiLang = "en") {
     const n0 = normalise(text), question = n0.question;
-    const relMin = parseRel(n0.t), date = parseDate(n0.t);
+    // the wind value goes first and is cut out of the text: "39.7 km/h" must not be read as the date 39.7 or the time 7 h
+    const wv = n0.t.match(RX.valAny), nt = wv ? n0.t.replace(wv[0], " ") : n0.t;
+    const relMin = parseRel(nt), date = parseDate(nt);
     // what is left once relative times and dates are out of the way (so "in 2 hours" is not a 2-hour job, "5/6" not 05:06)
-    let t = relMin ? n0.t.replace(RX.rel, " ") : n0.t;
+    let t = relMin ? nt.replace(RX.rel, " ") : nt;
     if (date) t = t.replace(date.raw, " ");
     const lang = detectLang(t, uiLang);
     const task = (TASKS.find(([, re]) => re.test(t)) || [null])[0];
@@ -228,9 +234,12 @@
     const day = parseDay(t), hours = parseHours(t), time = parseTime(t);
     const isQuestion = question || RX.qword.test(t);
     const tasks = TASKS.filter(([, re]) => re.test(t)).map(([k]) => k);
-    let value = null; { const v = n0.t.match(RX.val); if (v) { const x = +v[2].replace(",", "."), u = v[3];
-      const ms = /km/.test(u) || u === "kph" ? x / 3.6 : /nud|kn|kt/.test(u) ? x * 0.5144 : u === "mph" ? x * 0.447 : x;
-      value = { variable: /rach|gust|boen/.test(v[1]) ? "wind_gust" : "wind_speed", ms: Math.round(ms * 10) / 10, raw: (v[2] + " " + v[3]).replace(/\s+/g, " ") }; } }
+    // a wind value: keyword before the number ("viento 14 m/s"), after it ("39.7 km/h de viento") or none at all ("puedo subir con 39.7 km/h")
+    let value = null; { const v = n0.t.match(RX.val), b = v ? null : n0.t.match(RX.valBare);
+      const num = v ? v[2] : b && b[1], u = v ? v[3] : b && b[2];
+      if (num) { const x = +num.replace(",", "."), kw_ = v ? v[1] : (n0.t.match(RX.valKw) || [""])[0];
+        const ms = /km/.test(u) || u === "kph" ? x / 3.6 : /nud|kn|kt/.test(u) ? x * 0.5144 : u === "mph" ? x * 0.447 : x;
+        value = { variable: /rach|gust|boen/.test(kw_) ? "wind_gust" : "wind_speed", ms: Math.round(ms * 10) / 10, raw: (num + " " + u).replace(/\s+/g, " ") }; } }
     let relDays = null; { const d = n0.t.match(RX.relDays); if (d) { if (d[3]) relDays = { days: /mes|month/.test(d[3]) ? 30 : 7, raw: d[3] };
       else { const NUM = { una: 1, un: 1, a: 1, one: 1, einer: 1, einem: 1, two: 2, dos: 2, zwei: 2, three: 3, tres: 3, drei: 3 }, n = /^\d/.test(d[1]) ? +d[1] : NUM[d[1]] || 1;
         relDays = { days: n * (/sem|week|woch/.test(d[2]) ? 7 : /mes|month|monat/.test(d[2]) ? 30 : 1), raw: d[0].trim() }; } } }

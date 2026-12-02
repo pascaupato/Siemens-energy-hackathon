@@ -17,13 +17,14 @@ Endpoints (all need a key; static files do not, so the app still opens offline)
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
   GET  /api/events?since=N                    ground view polls this
-  GET  /api/pack?lat=&lon=&now=               rebuild the forecast pack from the organisers' API (needs internet)
+  GET  /api/pack?lat=&lon=&now=&pack=name      rebuild the forecast pack from the organisers' API (needs internet)
 """
 from __future__ import annotations
 
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -42,6 +43,8 @@ LOCK = threading.Lock()
 KEYS_FILE = os.path.join(ROOT, "keys.local.json")
 PEOPLE = {"ana": ("Ana", "tech"), "ben": ("Ben", "tech"), "carla": ("Carla", "tech"), "david": ("David", "tech"),
           "manager": ("Site manager", "manager")}
+PACK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")   # a pack name, never a path
+RESERVED_PACKS = {"index"}                                   # app/packs/index.json is the scenario list
 MANAGER_ONLY = {"call"}     # event types only ground control may send
 
 
@@ -71,6 +74,23 @@ def who(key: str | None) -> dict | None:
             name, role = PEOPLE[pid]
             return {"id": pid, "name": name, "role": role}
     return None
+
+
+def official_packs() -> set[str]:
+    try:
+        with open(os.path.join(APP, "packs", "index.json"), encoding="utf-8") as f:
+            return {s["id"] for s in json.load(f)["scenarios"]}
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
+def pack_name(raw: str) -> str:
+    """A valid name for a rebuilt pack, or BadRequest(400): no paths, not the scenario list, not an official scenario."""
+    if not PACK_NAME.fullmatch(raw or ""):
+        raise BadRequest(400, "pack must match [A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+    if raw.lower() in {r.lower() for r in RESERVED_PACKS} or raw.lower() in {o.lower() for o in official_packs()}:
+        raise BadRequest(400, "that pack name is reserved")
+    return raw
 
 
 class BadRequest(Exception):
@@ -196,11 +216,16 @@ class H(SimpleHTTPRequestHandler):
             return self._json(200, {"events": evs, "next": nxt, "missed": start > since})
         if u.path.endswith("/api/pack"):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                name = pack_name(q.get("pack", "live"))
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
             sys.path.insert(0, ROOT)
             from build_pack import build
-            try:
+            try:   # never app/pack.json (the static demo pack): only app/packs/<name>.json
                 pack, out, _ = build(float(q.get("lat", 52.27)), float(q.get("lon", 8.444)), q.get("name", "Wind farm"),
-                                     q.get("now", "2025-06-04 06:00"), int(q.get("days", 10)))
+                                     q.get("now", "2025-06-04 06:00"), int(q.get("days", 10)),
+                                     out=os.path.join(APP, "packs", name + ".json"))
                 return self._json(200, pack)
             except Exception as e:  # noqa: BLE001
                 return self._json(502, {"error": str(e)})

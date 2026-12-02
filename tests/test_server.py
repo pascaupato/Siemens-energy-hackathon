@@ -143,7 +143,35 @@ def t3_event_cap():
     assert [e["n"] for e in j["events"]] == [12] and j["next"] == nxt + 1, j
 
 
+def t4_pack_names():
+    import hashlib
+    pj = os.path.join(ROOT, "app", "pack.json")
+    h = lambda: hashlib.sha256(open(pj, "rb").read()).hexdigest()
+    before = h()
+    official = json.load(open(os.path.join(ROOT, "app", "packs", "index.json"), encoding="utf-8"))["scenarios"][0]["id"]
+    for bad in ("index", "INDEX", official, "..%2Fpack", "..%2F..%2Fserver", "a%2Fb", "a%5Cb", "pack.json", "-x", "x" * 65):
+        s, j = req("GET", f"/api/pack?pack={bad}", key="k-boss")
+        assert s == 400 and "error" in j, (bad, s, j)
+        assert h() == before, f"app/pack.json changed by pack={bad!r}"
+    # a valid name is accepted (200 online, 502 offline): either way app/pack.json is untouched
+    mine = os.path.join(ROOT, "app", "packs", "zz-test-pack.json")
+    live = os.path.join(ROOT, "app", "packs", "live.json")
+    had_live = os.path.exists(live)
+    try:
+        s, j = req("GET", "/api/pack?pack=zz-test-pack", key="k-boss")
+        assert s in (200, 502), (s, j)
+        assert s != 200 or os.path.exists(mine)
+        s, j = req("GET", "/api/pack", key="k-boss")      # no name: default "live", still not pack.json
+        assert s in (200, 502), (s, j)
+        assert h() == before, "app/pack.json changed by a valid rebuild"
+    finally:
+        for f, keep in ((mine, False), (live, had_live)):
+            if os.path.exists(f) and not keep:
+                os.remove(f)
+
+
 try:
+    check("#4 /api/pack: bad or reserved names -> 400, app/pack.json never written", t4_pack_names)
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)
     check("#2 key decides who you are: technician Ana/Ben/Carla/David or manager", t2_roles)
     check("#3 413 for big bodies, 400 for bad JSON / non-object / bad since", t3_limits)

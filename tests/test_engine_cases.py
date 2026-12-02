@@ -138,21 +138,36 @@ CASES = [
          expect=dict(status="DELAY", earliest_start="11:00", window=("11:00", "14:00"))),
 
     # ---------- current behaviour on points the team has NOT decided yet
-    dict(id="P01", group="pending", title="Missing value inside the task is treated as unsafe",
-         why="Wind has no data at 06:20. Today the engine treats it as unsafe (DELAY to 06:30). "
-             "Team decision pending: a 'no verdict' result was proposed (see ejemplos/sintetico_SIN_VEREDICTO.json).",
+    dict(id="P01", group="pending", title="Missing value inside the task: NO_DATA, 'sin dato' + variable + time",
+         why="Wind has no data at 06:20. The engine gives NO_DATA (not DELAY, not GO) and says which variable and when: "
+             "'sin dato: wind_speed 06:20 UTC'. Same in both engines.",
          pack=pack({"wind_speed": {"06:20": None}}), start="06:00",
-         expect=dict(status="DELAY", earliest_start="06:30")),
-    dict(id="P06", group="pending", title="Missing value next to a real failure: the reason changes between engines",
-         why="Wind missing at 06:20 and 12 at 06:30. Status is the same (DELAY to 06:40), but the Python engine "
-             "reports the failure from 06:30 (10 min) and the JS engine from 06:20 (20 min). Same bug as P01.",
+         expect=dict(status="NO_DATA", reason="sin dato: wind_speed 06:20 UTC",
+                     missing=[{"variable": "wind_speed", "from": t("06:20"), "to": t("06:30"), "minutes": 10}])),
+    dict(id="P06", group="pending", title="Missing value next to a real failure: still NO_DATA, the same in both engines",
+         why="Wind missing at 06:20 and 12 at 06:30. A missing value in the plan means no verdict, so NO_DATA "
+             "(the old DELAY reported different reasons in each engine).",
          pack=pack({"wind_speed": {"06:20": None, "06:30": 12.0}}), start="06:00",
-         expect=dict(status="DELAY", earliest_start="06:40")),
-    dict(id="P02", group="pending", title="Start between two steps: the step that already started is skipped",
-         why="Plan at 06:05. The engine rounds UP to the next step (06:10), so wind 12 at 06:00 (valid until 06:10?) "
-             "is not checked and it says GO. Depends on whether a 10-min value is an instant or covers the whole step.",
-         pack=pack({"wind_speed": {"06:00": 12.0}}), start="06:05",
+         expect=dict(status="NO_DATA", reason="sin dato: wind_speed 06:20 UTC")),
+    dict(id="P07", group="pending", title="Missing value AFTER the plan does not block it",
+         why="Wind missing at 12:00, the 1 h plan is 06:00-07:00. Only the plan's own steps need data: GO.",
+         pack=pack({"wind_speed": {"12:00": None}}), start="06:00",
          expect=dict(status="GO", hazards=[])),
+    dict(id="P08", group="pending", title="Variable absent from the data: NO_DATA (not a crash)",
+         why="The task needs temperature but the forecast has no temperature series at all.",
+         pack={**pack(), "series": {k: v for k, v in pack()["series"].items() if k != "temperature"}}, start="06:00",
+         expect=dict(status="NO_DATA", reason="sin dato: temperature 06:00 UTC")),
+    dict(id="P02", group="pending", title="Start between two steps: the step that already started IS checked",
+         why="Plan at 06:05. The plan touches the 06:00 step (06:00-06:10), so wind 12 there counts: DELAY to 06:10. "
+             "Both engines cover every step the plan touches (a 10-min value is taken to cover its whole step).",
+         pack=pack({"wind_speed": {"06:00": 12.0}}), start="06:05",
+         expect=dict(status="DELAY", earliest_start="06:10",
+                     hazards=[H("wind_speed < 10", "06:00", "06:10", 10, 12.0)])),
+    dict(id="P09", group="pending", title="Duration 2.75 h = 16.5 steps: rounded UP to 17 in both engines",
+         why="Wind 12 at 08:40. A 2.75 h plan from 06:00 spans 06:00-08:45, i.e. 17 steps, so it reaches the 08:40 step: "
+             "DELAY. (Python's round() used to give 16 steps and say GO; JS gave 17.)",
+         pack=pack({"wind_speed": {"08:40": 12.0}}), start="06:00", plan_hours=2.75,
+         expect=dict(status="DELAY", hazards=[H("wind_speed < 10", "08:40", "08:50", 10, 12.0)])),
     dict(id="P03", group="pending", title="Value close to the limit on a GO: 'caution' (our extra, not agreed)",
          why="Wind 9.5 is safe but within 10 % of the limit 10 (margin 0.05). It stays GO and lists the rule as caution.",
          pack=pack({"wind_speed": {"06:30": 9.5}}), start="06:00",

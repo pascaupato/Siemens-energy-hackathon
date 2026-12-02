@@ -349,7 +349,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 /* ============================================================ time helpers */
 const tz = () => S.pack.site.tz;
-const hm = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const hmRaw = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const hm = (ms) => hmRaw(ms) + (tz() === "UTC" ? " UTC" : "");   // every shown time says UTC when the site is in UTC
 const wday = (ms, long) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), weekday: long ? "long" : "short" }).format(new Date(ms));
 function localMid(ms, add = 0) { const [y, m, d] = Engine.localParts(ms, tz()); return Engine.localMidnight(y, m, d + add, tz()); }
 function plannedStart() {
@@ -451,7 +452,7 @@ function svgTimeline(r, task, a0) {
   const T0 = Date.parse(pack.t0), step = pack.step_min * MIN, i0 = Math.ceil((a0 - T0) / step);
   const x = (i) => lab + (i / n) * (W - lab - 6);
   let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="24 hour timeline" font-family="Barlow, system-ui" font-size="12">`;
-  for (let h = 0; h <= 24; h += 3) { const xx = x(h * 6); s += `<line x1="${xx}" x2="${xx}" y1="22" y2="${Hh - 14}" stroke="var(--line)"/><text x="${xx}" y="14" text-anchor="middle" fill="var(--mut)">${hm(a0 + h * H)}</text>`; }
+  for (let h = 0; h <= 24; h += 3) { const xx = x(h * 6); s += `<line x1="${xx}" x2="${xx}" y1="22" y2="${Hh - 14}" stroke="var(--line)"/><text x="${xx}" y="14" text-anchor="middle" fill="var(--mut)">${hmRaw(a0 + h * H)}</text>`; }
   const all = new Array(n).fill(2);
   rules.forEach((ru, k) => {
     const y = 26 + (k + 1) * (rowH + 4), xs = pack.series[ru.variable] || [], sc = Math.max(Math.abs(ru.limit), 1);
@@ -616,7 +617,7 @@ function renderWeek() {
       const work = c.windows.map(([a, b]) => [Math.max(Date.parse(a), d0 + w0 * H), Math.min(Date.parse(b), d0 + w1 * H)]).filter(([a, b]) => b - a >= task.min_hours * H);
       c.work = work;
       const cls = work.length ? "OK" : c.status === "OK" ? "NIGHT" : "NONE";
-      const lab = work.length ? hm(work[0][0]) : c.status === "OK" ? t("night") : esc(W.v[c.main_hazard] || "");
+      const lab = work.length ? hmRaw(work[0][0]) : c.status === "OK" ? t("night") : esc(W.v[c.main_hazard] || "");
       h += `<td class="${cls}" data-t="${task.id}" data-i="${i}">${work.length ? "✓" : c.status === "OK" ? "◐" : "✕"}<small>${lab}</small></td>`;
     });
     h += "</tr>";
@@ -693,7 +694,7 @@ function renderPlan() {
   list.innerHTML = S.orders.map((o, i) => {
     const e = evals[i], task = tasks[o.task];
     const name = task ? (task.short[S.lang] || o.task) : o.task;
-    const why = e.reason ? esc(S.agent.why(e.reason)) : "";
+    const why = e.status === "NO_DATA" ? esc(S.agent.noDataText({ missing: e.missing })) : e.reason ? esc(S.agent.why(e.reason)) : "";
     const field = o.field ? `<span class="field ${o.field.state}">${fl[o.field.state]} · ${hm(o.field.at)}</span>` : `<span class="field">${o.assigned ? t("fAssigned") : t("fOpen")}</span>`;
     const slot = e.status === "GO" ? "" : e.slot ? `<div><b>${t("woBest")}:</b> ${dhm(e.slot.start)}–${hm(e.slot.end)}</div>` : `<div><b>${t("woNoSlot")}</b></div>`;
     return `<div class="wo ${e.status}"><div class="top"><span class="st">${esc(W[e.status] || e.status)}</span><b>${esc(o.id)}</b><span>${esc(o.location)} · ${esc(name)} · ${o.hours} h</span>${field}</div>
@@ -728,7 +729,7 @@ function renderMyOrders() {
 $("#woFile").onchange = async (e) => { const f = e.target.files[0]; if (f) loadOrders(await f.text()); };
 $("#woSample").onclick = async () => { loadOrders(await (await fetch("work_orders_sample.csv")).text()); };
 $("#woExport").onclick = async () => {
-  const csv = Orders.toCSV(S.orders, S.evals || [], S.pack, (ms) => (isFinite(ms) ? new Intl.DateTimeFormat("sv-SE", { timeZone: tz(), dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : ""));
+  const csv = Orders.toCSV(S.orders, S.evals || [], S.pack, (ms) => (isFinite(ms) ? new Intl.DateTimeFormat("sv-SE", { timeZone: tz(), dateStyle: "short", timeStyle: "short" }).format(new Date(ms)) : ""), S.lang);
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "work_orders_status.csv"; a.click();
   try { await navigator.clipboard.writeText(csv); } catch (err) { /* download is enough */ }
 };

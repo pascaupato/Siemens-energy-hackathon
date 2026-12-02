@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"
 echo "== engine: Python reference vs JS port (408 plans + week matrix)"; python3 tests/test_parity.py
 echo "== engine: 20 hand-checked edge cases, both engines (Aarón)"; python3 tests/test_engine_cases.py | tail -1
+echo "== engine: rounding (durations up, unaligned start) + missing data (NO_DATA), Python vs JS"; python3 tests/test_rounding_parity.py | tail -1
 echo "== engine: the 3 reference examples (Adrián/Aarón)"; python3 tests/reproduce_examples.py | tail -1
 echo "== agent: understanding EN/ES/DE, tools, alerts"; node tests/test_agent.js | head -1
 echo "== dialogue: follow-ups, corrections, slot filling, cancel"; node tests/test_dialogue.js
@@ -14,6 +15,8 @@ echo -n "== "; node tests/score_team.js | tail -1
 echo "== bug fixes: agent (#1 long input, #4 'a las 3', #5 hour after 'cuándo', #6 card expires)"; out=$(node tests/test_bugfixes.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== review 2 (emergencies, '¿abajo?', negations, bad hours/dates, 'ahora', bare hazards)"; out=$(node tests/test_review2.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo -n "== team's hard phrases (tests/review3): "; out=$(cd tests/review3 && node run.js) || { echo "$out"; exit 1; }; echo "$out" | head -1
+echo "== rules: km/h values read anywhere in the sentence + UTC on shown times"; out=$(node tests/test_rules_utc.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== NO_DATA texts: variable + time per language, never null"; out=$(node tests/test_nodata_text.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines agree)"; out=$(python3 tests/test_official.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1

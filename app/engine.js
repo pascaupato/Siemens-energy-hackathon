@@ -13,6 +13,11 @@
   const ruleKey = (r) => `${r.variable} ${r.op} ${fmtLimit(r.limit)}`;
   const OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
 
+  /* Steps a duration needs. ONE rounding rule, shared with core/engine.py (steps_for): round the duration to the
+     millisecond, then ALWAYS round UP to whole steps (2.75 h = 16.5 steps -> 17). */
+  const stepsFor = (hours, stepMin) => Math.ceil(Math.round(hours * 3600000) / (stepMin * MIN));
+  const isMissing = (x) => x === null || x === undefined || Number.isNaN(x);
+
   function timeline(pack) {
     const t0 = Date.parse(pack.t0), step = (pack.step_min || 10) * MIN;
     return { t0, step, n: pack.n, at: (i) => t0 + i * step, index: (ms) => Math.ceil((ms - t0) / step) };
@@ -26,7 +31,7 @@
       for (let i = a; i < b; i++) {
         const x = xs[i];
         let m;
-        if (x === null || x === undefined || Number.isNaN(x)) m = -1;          // no data = not safe
+        if (isMissing(x)) m = -1;          // no data = not safe
         else {
           const ok = OPS[r.op](x, r.limit);
           m = (r.op[0] === "<" ? r.limit - x : x - r.limit) / scale;
@@ -65,6 +70,19 @@
     }
     return out;
   }
+  /* Variables of the task with no value (null / absent) in the first planNeed steps from `a`, in rule order. */
+  function missingInPlan(pack, task, a, planNeed, at, step) {
+    const out = [], seen = new Set();
+    for (const r of task.rules) {
+      if (seen.has(r.variable)) continue;
+      seen.add(r.variable);
+      const xs = pack.series[r.variable] || [];
+      let first = -1, last = -1, cnt = 0;
+      for (let i = 0; i < planNeed; i++) if (isMissing(xs[a + i])) { if (first < 0) first = i; last = i; cnt++; }
+      if (cnt) out.push({ variable: r.variable, from: iso(at(first)), to: iso(at(last) + step), minutes: cnt * (step / MIN) });
+    }
+    return out;
+  }
   function hazards(pack, task, M, base, at, step, a, b) {
     const res = [];
     task.rules.forEach((r, k) => {
@@ -72,11 +90,11 @@
       let first = -1, last = -1, cnt = 0, worst = null;
       for (let i = 0; i < M[k].length; i++) {
         const t = at(i);
-        if (t < a || t >= b || M[k][i] > 0) continue;
+        if (t + step <= a || t >= b || M[k][i] > 0) continue;      // a step counts if it overlaps [a, b)
         if (first < 0) first = i;
         last = i; cnt++;
         const x = xs[base + i];
-        if (x !== null && x !== undefined) worst = worst === null ? x : (r.op[0] === "<" ? Math.max(worst, x) : Math.min(worst, x));
+        if (!isMissing(x)) worst = worst === null ? x : (r.op[0] === "<" ? Math.max(worst, x) : Math.min(worst, x));
       }
       if (cnt) res.push({ rule: ruleKey(r), variable: r.variable, op: r.op, limit: r.limit, from: iso(at(first)),
         to: iso(at(last) + step), minutes: cnt * (step / MIN), worst: worst === null ? null : Math.round(worst * 100) / 100 });
@@ -89,12 +107,18 @@
     const { horizonH = 24, caution = 0.10 } = opts;
     const T = timeline(pack), step = T.step;
     const hours = Math.max(opts.planHours || task.min_hours, task.min_hours);
-    const need = Math.round((task.min_hours * 60) / pack.step_min), planNeed = Math.round((hours * 60) / pack.step_min);
-    const a = Math.max(0, T.index(planStart)), b = Math.min(T.n, T.index(planStart + horizonH * 3600000));
-    const len = b - a;
+    const need = stepsFor(task.min_hours, pack.step_min);
+    // The plan covers EVERY step it touches: the step that contains planStart (06:05 -> the 06:00 step) up to the
+    // step that contains its last minute. Same criterion as core/engine.py.
+    const a = Math.max(0, Math.floor((planStart - T.t0) / step)), b = Math.min(T.n, T.index(planStart + horizonH * 3600000));
+    const len = b - a, offset = Math.max(0, planStart - T.at(a));
+    const planNeed = Math.ceil((offset + Math.round(hours * 3600000)) / step);
     const base = { task: task.id, plan_start: iso(planStart) };
     if (len < planNeed) return { ...base, status: "NO_DATA" };
     const at = (i) => T.at(a + i);
+    // A variable that is null / absent anywhere in the plan: no verdict, say which variable and when.
+    const missing = missingInPlan(pack, task, a, planNeed, at, step);
+    if (missing.length) return { ...base, status: "NO_DATA", reason: "sin dato: " + missing.map((x) => `${x.variable} ${x.from.slice(11, 16)} UTC`).join("; "), missing };
     const M = margins(pack, task, a, b), ok = stepOk(M, len), feas = feasibleStarts(ok, need), mins = minAcross(M, len);
     const wins = windows(ok, at, need, step);
     const planEnd = planStart + hours * 3600000;
@@ -150,7 +174,7 @@
       if (k < days) { const [yy, mm, dd] = localParts(s + 3600000, tz); out.days.push(`${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`); }
     }
     for (const [tid, task] of Object.entries(tasks)) {
-      const need = Math.round((task.min_hours * 60) / pack.step_min);
+      const need = stepsFor(task.min_hours, pack.step_min);
       const M = margins(pack, task, 0, T.n), ok = stepOk(M, T.n), wins = windows(ok, T.at, need, T.step);
       out.tasks[tid] = [];
       for (let k = 0; k < days; k++) {
