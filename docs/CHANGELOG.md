@@ -1,6 +1,6 @@
 # Changelog: master 4ec4110 → contract 2.0 (2 Dec 2026)
 
-Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone, up to de07983).
+Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone, up to 1fa97f0), plus `adrian-trabajo` (PR #1, Adri) in part, see below.
 
 ## Architecture now
 
@@ -35,7 +35,7 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
 
 ## Phone (app/)
 - `app/api.js` is the server client. It stores checker rows and reasons and computes the verdict locally from the stored row (`Api.verdict`, tested equal to `core/checker.verdict`).
-- `app/rowengine.js` works from the stored rows.
+- `app/rowengine.js` works from the stored rows. Its NO_DATA lists the variables without forecast (`missing: [{variable, from, to, minutes}]`), taken from the `?` cells of `/api/reasons` `vars`.
 - **Task selection by role:** the technician sees only their three tasks. The manager sees all six but can pick only one; choosing another deselects the previous one.
 - **Simplified technician screen.**
 - **"Why" grid:** time runs down the rows and the variables go across as columns, so it is clear which variable blocks a job. It scrolls, which suits a phone.
@@ -45,13 +45,27 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
 - The on-device model (WebLLM) stays as an optional offline fallback.
 - `app/engine.js` is no longer used by the phone. It is kept for the parity test, and can later be removed or replaced by an autoregressive model.
 
+## From PR #1 (`adrian-trabajo`, Adri)
+Taken:
+- `app/`: UTC labels on shown times, km/h values read anywhere in the sentence, NO_DATA texts per variable and language (never "null"), CSV export in the UI language, work-order fixes.
+- `app/engine.js`: NO_DATA when a variable has no value inside the plan (says which and when); a hazard step counts if it overlaps the plan.
+- `server.py`: `/api/pack` accepts only a safe `pack` name and never overwrites `app/pack.json`. `build_pack.py` writes to `app/packs/<name>.json`.
+- `demo_docs/` (pitch, demo scripts, audit, `PITCH_AARON.pdf`), `docs/DECISIONES.md`, `requirements.txt`, `.gitignore` (union).
+- Tests: `test_rules_utc.js`, `test_nodata_text.js`, and the additions to `test_bugfixes.js` and `test_challenge_needs.js`.
+
+Left out for now:
+- Need-steps rounding up (ceil instead of round) and the plan covering an unaligned start step, in both engines. tito decides. That leaves out `tests/test_rounding_parity.py` too.
+- His changes to `core/engine.py` (now the contract 2.0 LogicSolver), to the frozen `core/old_engine.py`, and to `tests/test_server.py` / `tests/test_engine_cases.py`.
+- As a result, the JS engine says NO_DATA for missing values while the frozen Python reference still says DELAY. The two "pending" cases P01 and P06 in `test_engine_cases.py` show it as FAILED (informative; the suite still exits 0).
+
 ## Tests (`./run_tests.sh`, exit 0, no API keys)
 | Suite | Result |
 |---|---|
 | Parity Python = JS | 408 plans OK |
 | Official setup / challenge needs | 5/5 · 5/5 |
 | solver→checker = old_engine, 12 packs | 32688 OK/S cells, 2952 verdicts, 3810 fail codes |
-| Phone client | 9373 checks (stored-row verdict = checker.verdict) · rowengine = engine.js on 13176 plans |
+| Rules km/h + UTC / NO_DATA texts | 6/6 · 23 checks |
+| Phone client | 9374 checks (stored-row verdict = checker.verdict) · rowengine = engine.js on 13176 plans |
 | Concurrency | 744 parallel reads = serial · 12 refreshes → 1 recompute |
 | Server / server agent | 9/9 (incl. 100-connection burst) · 60 checks (incl. Groq model fallback) |
 | Orders / roles / dialogue / keywords | 13/13 · 20/20 · 10/10 · 17/17 |
