@@ -6,6 +6,8 @@ scenarios (matplotlib). Read-only: it uses only engine.LogicSolver and checker.C
   python3 code_visualizer/visualizer.py logic   -from 22-02-2025 -to 26-02-2025 [-site suderdeich]
   python3 code_visualizer/visualizer.py checker -from 22-02-2025 -to 26-02-2025 [-job crane] [-horizon 24] [-site ...]
   python3 code_visualizer/visualizer.py checker -list                       # list the jobs
+  python3 code_visualizer/visualizer.py job -job crane -at "22-02-2025 08:00" [-horizon 24] [-site ...]
+                                         # one job: GO now? the DELAY options, and why each step fails
   python3 code_visualizer/visualizer.py scenario [-n crane_1]               # one scenario, or all of them
   python3 code_visualizer/visualizer.py scenario -list                      # list the scenarios
 
@@ -183,6 +185,71 @@ def cmd_checker(args):
     save(fig, f"checker_{args.job or 'all'}_{args.site}_{start:%Y%m%d}_{end:%Y%m%d}", args.show)
 
 
+# ---------------------------------------------------------------- one job: what the phone gets
+def cmd_job(args):
+    """The phone's view of one job: the OK row with the reason for every failing step, the S row ("can start"),
+    the verdict for the planned start, and the DELAY options = every later start inside the horizon."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+    names = task_names()
+    if args.job not in names:
+        die(f"Unknown job {args.job!r}. Jobs:\n  " + "\n  ".join(f"{j:20s} {n}" for j, n in names.items()))
+    try:
+        at = datetime.strptime(args.at, "%d-%m-%Y %H:%M").replace(tzinfo=timezone.utc)
+    except ValueError:
+        die('-at must be "DD-MM-YYYY HH:MM" (UTC), for example "22-02-2025 08:00"')
+    s = site_of(args.site)
+    c = make_checker(s, at, at + timedelta(hours=args.horizon), args.horizon)
+    sv = c.solver
+    j = sv.index(args.job)
+    job = sv.jobs[j]
+    hi = int(args.horizon * chk.STEPS_PER_H)
+    res = c.check(args.job, at, args.horizon)
+    srow, ok = c.S[j, :hi], sv.ok[j, :hi]
+    fail = sv.reasons([args.job], 0, hi)["fail"][args.job]
+    spec = le.job_specs(os.path.join(ROOT, "config", "jobs"))[args.job]
+    conds = spec["conditions"]
+    # reason row: 0 = holds, 1..k = condition i fails, k+1 = outside working hours, k+2 = no data
+    k = len(conds)
+    code = np.array([0 if f == "." else k + 1 if f == "w" else k + 2 if f == "?" else int(f, 36) + 1 for f in fail])
+    base = ["#d64541", "#8e44ad", "#e67e22", "#2980b9", "#c0392b", "#16a085", "#f1c40f", "#00cec9", "#34495e", "#e84393"]
+    palette = ["#2e9e5b"] + [base[i % len(base)] for i in range(k)]
+    cmap = ListedColormap(palette + ["#bdbdbd", "#ffffff"])
+    fig, axes = plt.subplots(3, 1, figsize=(14, 5.2), sharex=True, gridspec_kw={"height_ratios": [1, 1, 1]})
+    axes[0].imshow(code[None, :], aspect="auto", cmap=cmap, vmin=0, vmax=k + 2, interpolation="nearest",
+                   extent=(-0.5, hi - 0.5, 0.5, -0.5))
+    axes[0].set_yticks([0]); axes[0].set_yticklabels(["OK / why not"], fontsize=8); time_axis(axes[0], sv.k0, hi)
+    axes[0].legend(handles=[Patch(color=palette[0], label="all conditions hold")] +
+                   [Patch(color=palette[i + 1], label=f"{cd['variable']} {cd['op']} {cd['limit']:g} fails")
+                    for i, cd in enumerate(conds)] +
+                   [Patch(color="#bdbdbd", label="outside 08–17 UTC"), Patch(color="#ffffff", ec="#999", label="no data")],
+                   fontsize=7, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.35), frameon=False)
+    strip(axes[1], [srow], ["#1f6f8b"], [f"S: can start ({job.min_hours:g} h)"], sv.k0)
+    opts = [(a, b) for a, b in chk.runs(srow, 1, max(1, hi - job.need + 1))]
+    verdict_row = np.zeros(hi, dtype=bool)
+    if res["status"] == "GO":
+        verdict_row[0] = True
+    strip(axes[2], [verdict_row, np.isin(np.arange(hi), [t for a, b in opts for t in range(a, b)])],
+          [COL["GO"], COL["DELAY"]], ["GO now", "DELAY options"], sv.k0)
+    for ax in axes:                                        # the planned start (column 0)
+        ax.axvline(-0.5, color="black", lw=1)
+    if res["status"] == "GO":
+        axes[2].plot([0], [0], marker=">", ms=12, color=COL["GO"], mec="black")
+        axes[2].annotate("GO", (0, 0), xytext=(14, 0), textcoords="offset points", va="center", fontsize=9, weight="bold")
+    for a, b in opts:                                      # one-step windows are too thin to see: mark them
+        if b - a <= 3:
+            axes[2].plot([a], [1], marker="v", ms=9, color=COL["DELAY"], mec="black")
+    t = lambda col: le.step_time(sv.k0 + col).strftime("%d %b %H:%M")
+    opt_txt = ", ".join(f"{t(a)}–{t(b - 1)}" for a, b in opts[:4]) or "none"
+    extra = f" · earliest {res['earliest_start'][11:16]} UTC" if res["status"] == "DELAY" else ""
+    fig.suptitle(f"{names.get(args.job, args.job)} · {s['name']} · planned {at:%d-%m-%Y %H:%M} UTC → "
+                 f"{res['status'].replace('NO_GO', 'NO-GO')}{extra} · horizon {args.horizon:g} h\n"
+                 f"DELAY options (start any step inside): {opt_txt}", fontsize=10, x=0.01, ha="left")
+    fig.tight_layout()
+    save(fig, f"job_{args.job}_{args.site}_{at:%Y%m%d_%H%M}", args.show)
+
+
 # ---------------------------------------------------------------- scenario
 def scenarios() -> list[dict]:
     return json.load(open(os.path.join(ROOT, "app", "packs", "index.json")))["scenarios"]
@@ -303,6 +370,12 @@ def main(argv=None):
     q.add_argument("-job", help="one job; omit for all (see -list)")
     q.add_argument("-list", action="store_true", help="list the jobs and exit")
     q.add_argument("-horizon", type=float, default=24, help="hours to look ahead for DELAY (24 technician, 120 manager)")
+    q = sp.add_parser("job")
+    q.add_argument("-job", required=True, help="job id (see: checker -list)")
+    q.add_argument("-at", required=True, help='planned start, "DD-MM-YYYY HH:MM" UTC')
+    q.add_argument("-horizon", type=float, default=24, help="24 technician, 120 site manager")
+    q.add_argument("-site", default="suderdeich")
+    q.add_argument("-show", action="store_true")
     q = sp.add_parser("scenario")
     q.add_argument("-n", help="scenario id, e.g. crane_1; omit for all (see -list)")
     q.add_argument("-list", action="store_true")
@@ -311,7 +384,7 @@ def main(argv=None):
     if not args.__dict__.get("show"):
         import matplotlib
         matplotlib.use("Agg")
-    {"logic": cmd_logic, "checker": cmd_checker, "scenario": cmd_scenario}[args.cmd](args)
+    {"logic": cmd_logic, "checker": cmd_checker, "job": cmd_job, "scenario": cmd_scenario}[args.cmd](args)
 
 
 if __name__ == "__main__":

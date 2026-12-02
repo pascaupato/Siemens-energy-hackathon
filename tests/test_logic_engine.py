@@ -174,6 +174,36 @@ def test_consumer_cache():
     assert c.evict(T(719)) == [] and c.evict(T(721)) == [(1.0, 2.0)]
 
 
+def test_fail_codes():
+    """fail code "." exactly where OK; otherwise the named literal really fails there and every earlier one holds."""
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    checked = 0
+    for path in PACKS:
+        pack = json.load(open(path))
+        solver, chk, _ = setup(pack)
+        chk.refresh()
+        blk = solver._block()
+        r = solver.reasons(solver.ids, 0, solver.n, ["wind_speed"])
+        for job in solver.jobs:
+            f, ok = r["fail"][job.id], solver.row(job.id)
+            assert len(f) == solver.n and all((c == ".") == bool(o) for c, o in zip(f, ok)), job.id
+            for t in range(0, solver.n, 7):
+                c = f[t]
+                if c == ".":
+                    continue
+                i = next(k for k, lit in enumerate(job.literals) if not lit.eval(np.asarray(blk.series.get(lit.variable, np.full(blk.n, np.nan)), dtype=float)[t:t + 1])[0])
+                lit = job.literals[i]
+                x = blk.series.get(lit.variable)
+                want = "?" if x is None or np.isnan(x[t]) else ("w" if lit.variable == "work_hours" else digits[i])
+                assert c == want, (job.id, t, c, want)
+                checked += 1
+        w = r["weather"]["wind_speed"]
+        assert len(w) == solver.n and all(v is None or isinstance(v, float) for v in w)
+    sub = solver.reasons(["crane"], 10, 40)
+    assert len(sub["fail"]["crane"]) == 30 and sub["fail"]["crane"] == r["fail"]["crane"][10:40]
+    return checked
+
+
 def test_timing():
     pack = json.load(open(os.path.join(ROOT, "app", "packs", "major_corrective_1.json")))
     solver, chk, a = setup(pack)
@@ -197,7 +227,8 @@ if __name__ == "__main__":
     test_verdict_cases()
     test_job_configs()
     test_consumer_cache()
+    nf = test_fail_codes()
     row_ms, all_ms = test_timing()
     print(f"solver→checker = old_engine on {len(PACKS)} packs: {cells} OK/S cells, {n} verdicts (24 h + 120 h) · "
           f"check + can_start {k} = assess · row refresh touches 1 row · window moves by day · config/jobs = thresholds.csv · "
-          f"cache OK · refresh 1 row {row_ms:.2f} ms, all 6 rows {all_ms:.2f} ms")
+          f"cache OK · {nf} fail codes = first failing literal · refresh 1 row {row_ms:.2f} ms, all 6 rows {all_ms:.2f} ms")

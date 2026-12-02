@@ -19,6 +19,7 @@ Endpoints (all need a key except /api/health; static files do not, so the app st
   POST /api/chat     {messages, provider?, now?, site?} → one new assistant message from the server agent (INTERFACES §10)
   GET  /api/checker?job=a,b&site=&now=&from=&to=|hours=&refresh=1 → rows of the checker's can-start matrix S + go (now)
   GET  /api/solver?job=a,b&site=&now=&from=&to=&refresh=1  → rows of the solver's conditions-met matrix OK
+  GET  /api/reasons?job=a,b&site=&now=&from=&hours=24      → per job the first failing condition per step + raw forecast
   GET  /api/me                              → {id, name, role}
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
@@ -138,6 +139,50 @@ def agent_context(user: dict, now: str | None, site: str | None = None):
     except KeyError as e:
         raise BadRequest(400, str(e.args[0]))
     return Context(ss, key, now_param(now), "manager" if user["role"] == "manager" else "tech")
+
+
+def reasons(q: dict) -> dict:
+    """GET /api/reasons: why each job is / is not OK, from `from` (default now) for `hours` (default 24), plus the raw
+    forecast of every variable the jobs use. The phone stores it and answers "why" / "what's the weather" offline."""
+    from core.interfaces import CONTRACT_VERSION
+    from core.logic_engine import job_specs, step_index, step_time
+    ss = sites()
+    try:
+        key = ss.key(q.get("site"))
+    except KeyError as e:
+        raise BadRequest(400, str(e.args[0]))
+    now = now_param(q.get("now"))
+    c = ss.checker(key, now)
+    jobs = [j for j in (q.get("job") or "").split(",") if j] or list(c.jobs)
+    unknown = [j for j in jobs if j not in c.jobs]
+    if unknown:
+        raise BadRequest(400, f"unknown job(s) {unknown}; jobs: {', '.join(c.jobs)}")
+    try:
+        h = float(q.get("hours", 24))
+        assert 0 < h <= 240
+    except (ValueError, AssertionError):
+        raise BadRequest(400, "hours must be a number in (0, 240]")
+    try:
+        a = c.col(step_time(step_index(q.get("from") or now)))
+    except Exception:  # noqa: BLE001
+        raise BadRequest(400, "from must be an ISO 8601 date-time")
+    b = a + int(h * 6)
+    specs = job_specs(os.path.join(ROOT, "config", "jobs"))
+    with open(os.path.join(ROOT, "config", "variables.json"), encoding="utf-8") as f:
+        units = {k: v.get("unit", "") for k, v in json.load(f).items() if not k.startswith("_")}
+    variables = sorted({cd["variable"] for j in jobs for cd in specs[j]["conditions"]})
+    r = c.solver.reasons(jobs, a, b, variables)
+    a0 = max(0, a)
+    n = len(next(iter(r["fail"].values()))) if r["fail"] else 0
+    out = {"site": key, "now": now, "contract": CONTRACT_VERSION, "t0": step_time(c.k0 + a0).isoformat(),
+           "step_min": 10, "n": n, "data_until": step_time(c.k0 + c.solver.n_data).isoformat(),
+           "codes": {".": "every condition holds", "0-9,a-z": "index of the first failing condition",
+                     "w": "outside working hours (08-17 UTC)", "?": "no forecast for that step"},
+           "jobs": {j: {"fail": r["fail"][j], "min_hours": specs[j]["min_hours"],
+                        "conditions": [{"i": i, **cd, "unit": units.get(cd["variable"], "")}
+                                       for i, cd in enumerate(specs[j]["conditions"])]} for j in jobs},
+           "weather": {v: {"unit": units.get(v, ""), "values": r["weather"][v]} for v in variables}}
+    return out
 
 
 def matrix_rows(q: dict, kind: str) -> dict:
@@ -301,6 +346,12 @@ class H(SimpleHTTPRequestHandler):
             if user["role"] != "manager":        # a technician only gets what is addressed to them (calls)
                 evs = [e for e in evs if e.get("to") == user["id"]]
             return self._json(200, {"events": evs, "next": nxt, "missed": start > since})
+        if u.path.endswith("/api/reasons"):
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                return self._json(200, reasons(q))
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
         if u.path.endswith("/api/checker") or u.path.endswith("/api/solver"):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:

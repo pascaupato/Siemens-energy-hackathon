@@ -193,6 +193,21 @@ def t_matrix_endpoints():
         assert s == 400 and "error" in j, (bad, s, j)
 
 
+def t_reasons():
+    s, j = req("GET", "/api/reasons?job=crane,site_access&now=2025-02-22T06:00:00Z", key="k-ana")
+    assert s == 200 and j["n"] == 144 and j["t0"].startswith("2025-02-22T06:00"), (s, j.get("n"), j.get("t0"))
+    c = j["jobs"]["crane"]
+    assert len(c["fail"]) == 144 and c["conditions"][0]["unit"] and set(j["weather"]) >= {"wind_speed", "wind_gust"}
+    assert "." not in c["fail"][:12], c["fail"][:12]                         # 06:00-08:00 never OK (outside 08-17)
+    assert all(ch in "0123456789w?." for ch in c["fail"]), c["fail"]
+    ok = req("GET", "/api/solver?job=crane&from=2025-02-22T06:00:00Z&hours=24&now=2025-02-22T06:00:00Z", key="k-ana")[1]
+    assert all((f == ".") == (o == "1") for f, o in zip(c["fail"], ok["rows"][0]["ok"])), "fail '.' == OK bit"
+    assert len(j["weather"]["wind_speed"]["values"]) == 144 and j["weather"]["wind_speed"]["unit"]
+    for bad in ["/api/reasons?hours=0", "/api/reasons?job=grua", "/api/reasons?from=ayer"]:
+        s, _ = req("GET", bad, key="k-ana")
+        assert s == 400, (bad, s)
+
+
 def t_parallel_requests():
     """ThreadingHTTPServer: a thread per request; shared solver/checker stay consistent under parallel reads/refreshes."""
     from concurrent.futures import ThreadPoolExecutor
@@ -208,6 +223,7 @@ def t_parallel_requests():
 
 try:
     check("checker/solver rows: /api/checker (S + go), /api/solver (OK), refresh, ranges, 400s", t_matrix_endpoints)
+    check("reasons: first failing condition per step + raw forecast for 24 h (offline why / weather)", t_reasons)
     check("parallel: 130 concurrent requests on the threaded server, rows consistent", t_parallel_requests)
     check("server agent: /api/health without key, /api/chat safety bypass, 503 without a model, 400 on bad input", t_agent_endpoints)
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)

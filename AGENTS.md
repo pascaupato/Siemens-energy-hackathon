@@ -13,15 +13,15 @@ This repository is developed mainly by coding agents (Claude Code and others), s
 | You are adding… | Put it in | Contract |
 |---|---|---|
 | A new data source (API, file, cache backend) | `core/consumer.py` (a `DataSource` function) | INTERFACES §2–3 |
-| A change to the safety rule (literals, windows) | `core/logic_engine.py` **and** `app/engine.js` (the phone's copy) | §4, parity test |
-| New matrices or engine outputs | `core/engine.py` | §5 |
-| New decisions/verdicts, per-job checks | `core/checker.py` | §6 |
+| A change to the safety rule (literals, windows) | `core/logic_engine.py` (keep `app/engine.js` in sync while the parity test exists; the phone no longer uses it) | §4, parity test |
+| The conditions-met matrix OK (LogicSolver, row locks) | `core/engine.py` | §5 |
+| The can-start matrix S and verdicts (Checker) | `core/checker.py` | §6 |
 | A server endpoint | `server.py`, as a thin wrapper over §3–§6 | `docs/SERVER_API.md` |
 | A tool for the server agent | `ai/tools.py` (`TOOLS`), read-only, over §3–§6 | INTERFACES §10 |
 | A model provider (new API key / model) | `ai/providers.py` (`REGISTRY`), key from env only | §10 |
 | A safety phrase (emergency, "I'm down") | `app/rules.js` only; `ai/safety.py` reads it from there | §10 |
 | Plots or debugging views | `code_visualizer/` | §8 |
-| Thresholds, jobs, variables, sites | `config/*.csv|json` only (no code) | INTERFACES §1 |
+| Thresholds, jobs, variables, sites | `config/*.csv|json`, one file per job in `config/jobs/` (must match `thresholds.csv`) | INTERFACES §1 |
 | Docs | `docs/` | — |
 
 **Never:** read weather data outside `consumer.py`. Hard-code thresholds in code. Let a model (LLM) produce a safety verdict or a number shown to the user (the guards in `ai/agent.py` stay on). Call a real model API in tests (use the fake provider in `tests/test_server_agent.py`). Add features to `core/old_engine.py` (frozen).
@@ -30,7 +30,8 @@ This repository is developed mainly by coding agents (Claude Code and others), s
 
 - A change to a signature, shape, unit or invariant needs **in the same commit**: `docs/INTERFACES.md`, `core/interfaces.py` (`CONTRACT_VERSION`: major if it breaks callers, minor if it adds) and the test that enforces it.
 - A new public function gets: type hints, a docstring with inputs/outputs/units, and a test.
-- Pure functions stay pure (`logic_engine`, `engine.matrix`, `checker.decide`): no I/O, no global state.
+- Pure functions stay pure (`logic_engine`, `engine.matrix`, `checker.verdict`): no I/O, no global state.
+- Shared state (`LogicSolver`, `Checker`, `Sites`) is thread-safe. Lock order is always row locks, then `data_lock`.
 
 ## 4. Tests (required before every commit)
 
