@@ -107,3 +107,47 @@ class Consumer:
         if variables:
             out.series = {v: out.series[v] for v in variables if v in out.series}
         return out
+
+
+def local_packs_source(packs_dir: str, fallback: Callable | None = api_source) -> Callable:
+    """Offline first: fill [a, b) from the local packs of that site (app/packs). If they don't cover every step
+    and a fallback is given (the API), ask the fallback for the whole range instead; if that fails too,
+    return what the packs have (missing steps stay NaN = unsafe)."""
+    import glob
+    import json
+    import os
+    packs = []
+    for p in glob.glob(os.path.join(packs_dir, "*.json")):
+        try:
+            d = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        if "series" in d and "t0" in d:
+            packs.append(d)
+
+    def get(lat, lon, a, b):
+        out, have = {}, np.zeros(b - a, dtype=bool)
+        for pk in packs:
+            s = pk["site"]
+            if abs(s["lat"] - lat) > 1e-3 or abs(s["lon"] - lon) > 1e-3:
+                continue
+            k0 = step_index(pk["t0"])
+            lo, hi = max(a, k0), min(b, k0 + pk["n"])
+            if lo >= hi:
+                continue
+            for v, xs in pk["series"].items():
+                if v == "work_hours":
+                    continue
+                col = out.setdefault(v, np.full(b - a, np.nan))
+                col[lo - a:hi - a] = [np.nan if x is None else x for x in xs[lo - k0:hi - k0]]
+            have[lo - a:hi - a] = True
+        if have.all() or fallback is None:
+            return out
+        try:
+            return fallback(lat, lon, a, b)
+        except Exception as e:                      # no connection: keep what the packs have (rest = missing = unsafe)
+            import sys
+            print(f"[consumer] API unavailable ({str(e)[:80]}); using local packs only, "
+                  f"{int((~have).sum())} of {b - a} steps have no data", file=sys.stderr)
+            return out
+    return get

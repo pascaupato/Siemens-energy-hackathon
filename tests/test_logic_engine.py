@@ -83,6 +83,32 @@ def test_consumer_cache():
     assert c.evict(T(719)) == [] and c.evict(T(721)) == [(1.0, 2.0)]
 
 
+def test_checker_check():
+    """Checker.check(job) = old_engine.assess (status, earliest start) and reuses its matrices for later checks."""
+    n = 0
+    for path in PACKS[::3]:
+        pack = json.load(open(path))
+        df = frame(pack)
+        eng, a, b = setup(pack)
+        c = checker.Checker(eng)
+        for job in eng.jobs:
+            t = old_engine.Task(job.id, job.min_hours, [old_engine.Rule(l.variable, l.op, l.limit) for l in job.literals])
+            for col in range(0, pack["n"] - job.need, 37):
+                ref = old_engine.assess(df, t, le.step_time(a + col), horizon_h=24)
+                got = c.check(job.id, 0, 0, le.step_time(a + col), horizon_h=24)
+                assert got["status"] == ref["status"], (path, job.id, col, got["status"], ref["status"])
+                if ref["status"] == "DELAY":
+                    assert pd.Timestamp(got["earliest_start"]) == pd.Timestamp(ref["earliest_start"])
+                    assert any(pd.Timestamp(w["start"]) <= pd.Timestamp(ref["earliest_start"]) < pd.Timestamp(w["end"])
+                               for w in got["windows"])
+                n += 1
+        before, fetched = c.builds, eng.consumer.fetched_steps
+        for job in eng.jobs:                      # inside what is already built: no rebuild, no new data
+            c.check(job.id, 0, 0, le.step_time(a + 5), horizon_h=24)
+        assert c.builds == before and eng.consumer.fetched_steps == fetched
+    return n
+
+
 def test_timing():
     pack = json.load(open(os.path.join(ROOT, "app", "packs", "major_corrective_1.json")))
     eng, a, b = setup(pack)
@@ -97,6 +123,7 @@ if __name__ == "__main__":
     cells = test_matrices_and_work_hours()
     n = test_checker_vs_assess(int(sys.argv[1]) if len(sys.argv) > 1 else 23)   # 5 = dense check (~1 min)
     test_consumer_cache()
+    k = test_checker_check()
     ms = test_timing()
     print(f"consumer→engine→checker = old_engine on {len(PACKS)} packs: {cells} matrix cells, {n} verdicts (24 h + 120 h) · "
-          f"consumer cache OK (200 random ranges) · 5-day GO/DELAY/NO-GO matrices, 6 jobs: {ms:.1f} ms")
+          f"consumer cache OK (200 random ranges) · checker.check {k} = assess · 5-day GO/DELAY/NO-GO matrices, 6 jobs: {ms:.1f} ms")

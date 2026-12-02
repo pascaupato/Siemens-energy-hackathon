@@ -178,6 +178,9 @@ Last full run (2 Dec 2026): **all green**.
 - [docs/MOTOR_CALCULO.md](docs/MOTOR_CALCULO.md): how the engine decides (Spanish)
 - [docs/RESULTADOS_OFICIALES.md](docs/RESULTADOS_OFICIALES.md): engine answer for each official scenario
 - [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md): branches, PRs and the freeze for the final day
+- [docs/INTERFACES.md](docs/INTERFACES.md): module contracts (inputs, outputs, units, invariants)
+- [AGENTS.md](AGENTS.md): rules for coding agents (branches, contracts, required tests, PRs)
+- [code_visualizer/](code_visualizer/): debugging plots, `python3 code_visualizer/visualizer.py logic|checker|scenario`
 - [eval/EVAL.md](eval/EVAL.md): language-understanding evaluation rounds
 - business/README.md (pending: Armando's package): business impact and acceptance tests
 

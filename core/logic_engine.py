@@ -132,6 +132,7 @@ class Matrix:
     k0: int
     ok: np.ndarray            # bool  J x T
     runs: np.ndarray          # int32 J x T
+    n_data: int | None = None # columns [0, n_data) have weather data; after that = no data (None: all of them)
 
     @property
     def k1(self) -> int:      # one past the last column
@@ -145,7 +146,8 @@ class Matrix:
     def slice(self, a: int, b: int) -> "Matrix":
         a, b = max(a, self.k0), min(b, self.k1)
         ok = self.ok[:, a - self.k0:b - self.k0]
-        return Matrix(self.jobs, a, ok, run_lengths(ok))   # run lengths are relative to the requested range
+        nd = None if self.n_data is None else max(0, min(b, self.k0 + self.n_data) - a)
+        return Matrix(self.jobs, a, ok, run_lengths(ok), nd)   # run lengths are relative to the requested range
 
     def to_dict(self, kind="starts") -> dict:
         m = self.starts() if kind == "starts" else self.ok

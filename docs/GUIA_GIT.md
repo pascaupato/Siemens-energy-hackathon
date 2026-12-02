@@ -78,3 +78,6 @@ GitHub te devuelve un enlace. Ábrelo y pulsa **Create pull request** hacia `mas
 - **Nunca** `git push --force` a `master`.
 - **Congelación a las 22:00 del 2/12:** a partir de ahí solo se aceptan arreglos de la demo.
 - Jueves: arreglos de unidades tras la mentoría → tests → tag `submission` → entrega a las 15:15.
+
+## 7. Agentes de código
+Los agentes (Claude Code u otros) siguen [AGENTS.md](../AGENTS.md): rama agent/<área>-<qué>, contratos en docs/INTERFACES.md, tests obligatorios, PR a master y nunca push a master.
