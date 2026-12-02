@@ -2,8 +2,9 @@
 Model providers for the server agent. Which one runs depends on which API key the server has (env vars, never in git,
 never sent to the phone):
 
+  groq        GROQ_API_KEY        model GROQ_AGENT_MODEL (default llama-3.1-8b-instant)      OpenAI-compatible, stdlib
+                                  the demo / pitch default: ~2.3k input + ~0.1k output tokens per question (2 rounds)
   anthropic   ANTHROPIC_API_KEY   model ANTHROPIC_MODEL (default claude-opus-5-5)       needs `pip install anthropic`
-  groq        GROQ_API_KEY        model GROQ_AGENT_MODEL (default llama-3.3-70b-versatile)   OpenAI-compatible, stdlib
   openai      OPENAI_API_KEY      model OPENAI_MODEL (default gpt-4.1-mini), OPENAI_BASE_URL  OpenAI-compatible, stdlib
 
 FSA_AGENT_PROVIDER picks one when several keys are set; otherwise the first in the order above. A request may ask for
@@ -112,10 +113,10 @@ class OpenAICompatProvider:
 
 
 # ---------------------------------------------------------------- registry
-REGISTRY = {
-    "anthropic": ("ANTHROPIC_API_KEY", lambda k: AnthropicProvider(k)),
+REGISTRY = {   # preference order when several keys are set: Groq (Llama 3.1 8B) first, FSA_AGENT_PROVIDER overrides
     "groq": ("GROQ_API_KEY", lambda k: OpenAICompatProvider("groq", k, "https://api.groq.com/openai/v1",
-                                                            os.environ.get("GROQ_AGENT_MODEL", "llama-3.3-70b-versatile"))),
+                                                            os.environ.get("GROQ_AGENT_MODEL", "llama-3.1-8b-instant"))),
+    "anthropic": ("ANTHROPIC_API_KEY", lambda k: AnthropicProvider(k)),
     "openai": ("OPENAI_API_KEY", lambda k: OpenAICompatProvider("openai", k, os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                                                                 os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"))),
 }

@@ -28,12 +28,13 @@ MAX_MESSAGES = 40             # accepted from the client
 KEEP_MESSAGES = 20            # sent to the model (the newest ones)
 MAX_CHARS = 4000              # per message
 
-SYSTEM = """You are the field safety assistant of a wind farm ({site}, lat {lat}, lon {lon}). Now is {now} (UTC). \
+SYSTEM = """You are the field safety assistant of a wind farm (site {site}). Now is {now} (UTC). \
 The person you talk to is a {role}.
 You answer questions about whether maintenance jobs can be done safely given the weather forecast.
 Rules:
 - Every verdict and every number comes from a tool. For any "can we / is it safe / when" question call check_job; \
-for overviews call logic_matrix; to explain limits call job_limits. Never guess or compute weather values yourself.
+for one time call can_start; for overviews call checker_rows (when a job can start) \
+or logic_rows (when all its conditions hold); to explain limits call job_limits. Never guess or compute weather values yourself.
 - State the verdict exactly as check_job returns it, in capitals: GO, DELAY, NO-GO or NO_DATA. With DELAY give \
 earliest_start. With NO_DATA say there is no forecast for that time.
 - Only write numbers and times that appear in tool results or in the user's messages. Write times as HH:MM UTC.
@@ -123,7 +124,7 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> 
     convo = msgs[-KEEP_MESSAGES:]
     while convo[0]["role"] != "user":
         convo.pop(0)
-    system = SYSTEM.format(site=ctx.site.get("name", "site"), lat=ctx.site["lat"], lon=ctx.site["lon"], now=ctx.now,
+    system = SYSTEM.format(site=ctx.site, now=ctx.now,
                            role="site manager" if ctx.role == "manager" else "technician")
     st = p.start(system, convo, [t.spec() for t in TOOLS.values()])
     trace: list[dict] = []

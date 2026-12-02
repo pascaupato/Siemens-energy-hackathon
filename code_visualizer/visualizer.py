@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Visualizer for the logic engine, the checker and the official scenarios (matplotlib).
+Visualizer for the logic solver (OK matrix), the checker (S matrix and the verdicts it gives) and the official
+scenarios (matplotlib). Read-only: it uses only engine.LogicSolver and checker.Checker (docs/INTERFACES.md).
 
   python3 code_visualizer/visualizer.py logic   -from 22-02-2025 -to 26-02-2025 [-site suderdeich]
   python3 code_visualizer/visualizer.py checker -from 22-02-2025 -to 26-02-2025 [-job crane] [-horizon 24] [-site ...]
@@ -77,9 +78,19 @@ def task_names() -> dict:
     return {k: v["name"]["en"] for k, v in json.load(open(os.path.join(ROOT, "config", "tasks.json"))).items()}
 
 
-def make_checker() -> chk.Checker:
-    src = consumer.local_packs_source(os.path.join(ROOT, "app", "packs"))
-    return chk.Checker(engine.Engine(consumer.Consumer(src)))
+CONSUMER = None
+
+
+def make_checker(site: dict, start, end, horizon_h: float = 0) -> chk.Checker:
+    """A solver + checker over [start, end + horizon) for one site, every row refreshed. Data: packs, then the API."""
+    global CONSUMER
+    if CONSUMER is None:
+        CONSUMER = consumer.Consumer(consumer.local_packs_source(os.path.join(ROOT, "app", "packs")))
+    a, b = le.step_index(start), le.step_index(end) + int(round(horizon_h * chk.STEPS_PER_H))
+    solver = engine.LogicSolver(CONSUMER, site["lat"], site["lon"], start=start, steps=b - a, align_day=False)
+    c = chk.Checker(solver, horizon_h or 24)
+    c.refresh()
+    return c
 
 
 def save(fig, name: str, show: bool):
@@ -126,18 +137,17 @@ def cmd_logic(args):
     import matplotlib.pyplot as plt
     start, end = date_range(args)
     s = site_of(args.site)
-    m = make_checker().engine.run(s["lat"], s["lon"], start, end)
-    S = m.starts()
+    c = make_checker(s, start, end)
+    sv = c.solver
     names = task_names()
     fig, axes = plt.subplots(2, 1, figsize=(14, 6.5), sharex=True)
-    jobs = [j.id for j in m.jobs]
-    strip(axes[0], list(m.ok), [COL["OK"]] * len(jobs), [names.get(j, j) for j in jobs], m.k0)
-    axes[0].set_title("OK[job, t]: every condition holds at this 10-min step (working hours 08–17 UTC included)",
+    strip(axes[0], list(sv.ok), [COL["OK"]] * len(sv.ids), [names.get(j, j) for j in sv.ids], sv.k0)
+    axes[0].set_title("Logic solver · OK[job, t]: every condition holds at this 10-min step (working hours 08–17 UTC included)",
                       fontsize=10, loc="left")
-    strip(axes[1], list(S), ["#1f6f8b"] * len(jobs), [f"{names.get(j.id, j.id)} ({j.min_hours:g} h)" for j in m.jobs], m.k0)
-    axes[1].set_title("S[job, t]: the job can start here and run its minimum window without a break",
+    strip(axes[1], list(c.S), ["#1f6f8b"] * len(sv.ids), [f"{names.get(j.id, j.id)} ({j.min_hours:g} h)" for j in sv.jobs], sv.k0)
+    axes[1].set_title("Checker · S[job, t]: the job can start here and run its minimum window without a break",
                       fontsize=10, loc="left")
-    fig.suptitle(f"Logic engine · {s['name']} · {start:%d-%m-%Y} → {(end - timedelta(days=1)):%d-%m-%Y} (UTC)",
+    fig.suptitle(f"Solver + checker · {s['name']} · {start:%d-%m-%Y} → {(end - timedelta(days=1)):%d-%m-%Y} (UTC)",
                  fontsize=12, x=0.01, ha="left")
     fig.tight_layout()
     save(fig, f"logic_{args.site}_{start:%Y%m%d}_{end:%Y%m%d}", args.show)
@@ -155,18 +165,20 @@ def cmd_checker(args):
         die(f"Unknown job {args.job!r}. Jobs:\n  " + "\n  ".join(f"{j:20s} {n}" for j, n in names.items()))
     start, end = date_range(args)
     s = site_of(args.site)
-    c = make_checker()
-    m, d = c.decisions(s["lat"], s["lon"], start, end, args.horizon)
-    lo, hi = le.step_index(start) - m.k0, le.step_index(end) - m.k0
-    jobs = [args.job] if args.job else d.jobs
-    fig, axes = plt.subplots(len(jobs), 1, figsize=(14, 1.3 + 1.05 * len(jobs)), sharex=True, squeeze=False)
+    c = make_checker(s, start, end, args.horizon)
+    sv = c.solver
+    hi = le.step_index(end) - sv.k0
+    st = chk.statuses(c.S, [j.need for j in sv.jobs], int(args.horizon * chk.STEPS_PER_H), sv.n_data)[:, :hi]
+    jobs = [args.job] if args.job else sv.ids
+    fig, axes = plt.subplots(len(jobs), 1, figsize=(14, 1.3 + 1.35 * len(jobs)), sharex=True, squeeze=False)
     for ax, job in zip(axes[:, 0], jobs):
-        j = d.jobs.index(job)
-        strip(ax, [d.go[j, lo:hi], d.delay[j, lo:hi], d.no_go[j, lo:hi]], [COL["GO"], COL["DELAY"], COL["NO_GO"]],
-              ["GO", "DELAY", "NO-GO"], m.k0 + lo)
-        ax.set_title(f"{names.get(job, job)}  (min {m.jobs[j].min_hours:g} h)", fontsize=9, loc="left")
-    fig.suptitle(f"Checker · {s['name']} · planned start {start:%d-%m-%Y} → {(end - timedelta(days=1)):%d-%m-%Y} · "
-                 f"horizon {args.horizon:g} h  (grey in all three rows = no data)", fontsize=11, x=0.01, ha="left")
+        j = sv.index(job)
+        strip(ax, [c.S[j, :hi], st[j] == "GO", st[j] == "DELAY", st[j] == "NO_GO"],
+              ["#1f6f8b", COL["GO"], COL["DELAY"], COL["NO_GO"]], ["S (can start)", "→ GO", "→ DELAY", "→ NO-GO"], sv.k0)
+        ax.set_title(f"{names.get(job, job)}  (min {sv.jobs[j].min_hours:g} h)", fontsize=9, loc="left")
+    fig.suptitle(f"Checker · {s['name']} · S row and the verdict it gives for each planned start · {start:%d-%m-%Y} → "
+                 f"{(end - timedelta(days=1)):%d-%m-%Y} · horizon {args.horizon:g} h  (grey in the last three = no data)",
+                 fontsize=11, x=0.01, ha="left")
     fig.tight_layout()
     save(fig, f"checker_{args.job or 'all'}_{args.site}_{start:%Y%m%d}_{end:%Y%m%d}", args.show)
 
@@ -191,11 +203,11 @@ def scenario_text(sc: dict, pack: dict, res: dict) -> str:
     return "\n".join(lines)
 
 
-def check_scenario(c: chk.Checker, sc: dict) -> tuple[dict, dict]:
+def check_scenario(sc: dict) -> tuple[dict, dict]:
     pack = json.load(open(os.path.join(ROOT, "app", "packs", sc["id"] + ".json")))
-    s = pack["site"]
     horizon = (le.step_index(sc["date_end"]) - le.step_index(sc["now"])) / chk.STEPS_PER_H
-    return pack, c.check(sc["task"], s["lat"], s["lon"], sc["now"], horizon_h=horizon)
+    c = make_checker(pack["site"], sc["now"], sc["now"], horizon)
+    return pack, c.check(sc["task"], sc["now"], horizon_h=horizon)
 
 
 def draw_scenario(fig, gs, sc, pack, res):
@@ -247,8 +259,7 @@ def cmd_scenario(args):
         scs = [sc for sc in scs if sc["id"] == args.n]
         if not scs:
             die(f"Unknown scenario {args.n!r}. Use 'scenario -list' to see them.")
-    c = make_checker()
-    checked = [(sc, *check_scenario(c, sc)) for sc in scs]
+    checked = [(sc, *check_scenario(sc)) for sc in scs]
     for sc, pack, res in checked:
         print(scenario_text(sc, pack, res) + "\n")
     if len(checked) == 1:

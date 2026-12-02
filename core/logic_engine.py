@@ -11,8 +11,8 @@ Both formulas are pure conjunctions over known values, so evaluating them IS dec
   - S matrix:  one backward run-length pass, O(T * J), memory O(T * J) small ints.
 Same semantics as core/old_engine.py step_ok() / feasible_starts() (checked by tests/test_logic_engine.py).
 
-Pure functions, no state and no I/O: data comes from core/consumer.py (which owns the cache),
-core/engine.py builds the matrices, core/checker.py turns them into GO / DELAY / NO-GO.
+Pure functions, no state and no I/O (except reading config/jobs/): data comes from core/consumer.py (which owns
+the cache), core/engine.py's LogicSolver keeps the OK matrix, core/checker.py derives S and the verdicts.
 """
 from __future__ import annotations
 
@@ -80,6 +80,47 @@ def jobs_from_config(csv_path: str, workday: bool = True) -> list[Job]:
         for j in jobs.values():
             j.literals.append(WORK_LITERAL)
     return list(jobs.values())
+
+
+def job_specs(jobs_dir: str) -> dict[str, dict]:
+    """config/jobs/<id>.json -> {id: spec}. One file per job type: name, role, min_hours, conditions, source."""
+    import glob
+    import json
+    import os
+    out = {}
+    for p in sorted(glob.glob(os.path.join(jobs_dir, "*.json"))):
+        if os.path.basename(p).startswith("_"):
+            continue
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        if d.get("id") != os.path.splitext(os.path.basename(p))[0]:
+            raise ValueError(f"{p}: 'id' must equal the file name")
+        out[d["id"]] = d
+    return out
+
+
+def jobs_from_dir(jobs_dir: str, workday: bool = True) -> list[Job]:
+    """config/jobs/ -> jobs, one per file, plus the working-hours literal. Row order: specs_order()."""
+    specs = job_specs(jobs_dir)
+    order = specs_order(jobs_dir, specs)
+    jobs = []
+    for jid in order:
+        d = specs[jid]
+        lits = [Literal(c["variable"], c["op"], float(c["limit"])) for c in d["conditions"]]
+        jobs.append(Job(jid, float(d["min_hours"]), lits + ([WORK_LITERAL] if workday else [])))
+    return jobs
+
+
+def specs_order(jobs_dir: str, specs: dict) -> list[str]:
+    """Row order: config/jobs/_order.json if present (a list of ids), else alphabetical."""
+    import json
+    import os
+    p = os.path.join(jobs_dir, "_order.json")
+    if os.path.exists(p):
+        with open(p) as f:
+            order = json.load(f)
+        return [j for j in order if j in specs] + sorted(set(specs) - set(order))
+    return sorted(specs)
 
 
 def jobs_from_pack(pack: dict) -> list[Job]:
