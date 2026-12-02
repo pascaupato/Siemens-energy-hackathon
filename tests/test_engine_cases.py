@@ -22,7 +22,7 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from core import engine  # noqa: E402
+from core import old_engine as engine  # noqa: E402
 
 DAY = "2025-06-04"
 T0 = f"{DAY}T06:00:00+00:00"

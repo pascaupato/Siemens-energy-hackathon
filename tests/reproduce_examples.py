@@ -13,7 +13,7 @@ import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 import test_engine_cases as T  # noqa: E402  (reuses frame/task/js runner helpers)
-from core import engine  # noqa: E402
+from core import old_engine as engine  # noqa: E402
 import pandas as pd  # noqa: E402
 
 PACK = os.path.join(ROOT, "tests", "fixtures", "demo_pack.json")   # frozen demo data; official scenarios: tests/test_official.py

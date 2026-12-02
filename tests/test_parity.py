@@ -2,7 +2,7 @@
 import json, os, subprocess, sys
 import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import engine
+from core import old_engine as engine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK = os.path.join(ROOT, "tests", "fixtures", "demo_pack.json")   # frozen demo data; official scenarios: tests/test_official.py

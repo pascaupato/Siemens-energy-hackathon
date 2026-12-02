@@ -1,6 +1,22 @@
 # Logic engine: formal definition of each job
 
-Code: `core/logic.py` · tests: `tests/test_logic.py` (identical to `core/engine.py` on the 12 official packs, 32,688 job × step cells).
+## 0. Pipeline (server side)
+
+```
+consumer.py ──► engine.py ──► checker.py
+ API / pack      OK, S          GO · DELAY · NO-GO
+ + cache         jobs × time    jobs × planned start
+```
+
+| File | Role |
+|---|---|
+| `core/consumer.py` | The only door to the weather data (API via `weather.py`, or a pack offline). Adds `work_hours`. **Owns the cache** |
+| `core/logic_engine.py` | The rule: literals, `OK` matrix, run lengths. Pure functions, no state |
+| `core/engine.py` | Consumer data → `Matrix` (`ok`, `starts()`) |
+| `core/checker.py` | `Matrix` → three independent boolean matrices GO / DELAY / NO-GO + `next_start` |
+| `core/old_engine.py` | The previous engine (`assess`, `week`, hazards, margins). Same rule, imported from `logic_engine.py`. Used by `build_pack.py` and the parity tests with `app/engine.js` |
+
+Tests: `tests/test_logic_engine.py`. The matrices and the verdict of every sampled cell (24 h and 120 h horizons) are identical to `old_engine` on the 12 official packs.
 
 ## 1. Variables
 
@@ -48,9 +64,15 @@ S_j(t) = ⋀_{k=0}^{n_j−1} OK_j(t+k)
 
 The engine outputs two boolean matrices, jobs × time: `OK` (holds at this step) and `S` (can start here). The verdicts follow from `S`:
 
-- **GO**: the plan `[p, p+h)` is all `OK`.
-- **DELAY**: the plan fails, but some `S_j(t) = 1` with `p < t` inside the horizon.
-- **NO-GO**: no `S_j(t) = 1` in the horizon.
+`core/checker.py` builds three independent matrices, jobs × planned start `t`, for a horizon of H steps (24 h for technicians, 120 h for managers):
+
+```
+GO[j,t]    = S_j(t)
+DELAY[j,t] = ¬S_j(t) ∧ ∃ t' ∈ (t, t + H − n_j] : S_j(t')
+NO_GO[j,t] = ¬S_j(t) ∧ ¬∃ such t'
+```
+
+Exactly one of the three is true in every covered cell (`t + n_j ≤ T`). All three false = NO_DATA. `next_start[j,t]` is the first `t' ≥ t` with `S_j(t')`, which is where a DELAY moves the job. It uses one backward pass, O(T·J).
 
 ## 4. Why direct evaluation and not DPLL
 
@@ -65,7 +87,8 @@ DPLL decides whether a CNF formula **has** a satisfying assignment by searching 
 |---|---|---|
 | `OK` matrix | O(T·L) comparisons, vectorised | O(T·J) bits |
 | `S` matrix (run lengths) | O(T·J) | O(T·J) small ints |
-| Cache, request of Δ new steps | O(Δ·L) literal evaluations + O(T·J) for the run lengths | one matrix per site |
+| Checker (GO / DELAY / NO-GO) | O(T·J), one backward pass | 3 × O(T·J) bits |
+| Cache, request of Δ new steps | Δ steps fetched from the API, matrices recomputed in O(T·L) | one data block per site |
 
 This cost is optimal: every literal has to be read at least once, so no method can go below Ω(T·L). For the 5-day manager horizon (T = 721, J = 6, L = 54) that is about 39,000 comparisons, measured at **≈ 3 ms** for the full matrix. DPLL would give the same matrix with more overhead. In the worst case it is exponential in the number of free variables, which here is zero.
 
@@ -75,9 +98,9 @@ This cost is optimal: every literal has to be read at least once, so no method c
 - constraints: `S_o(t)` from the matrix (weather), certification `cert(w, o)`, no overlap per technician, one crane per site, every order assigned exactly once;
 - that is a real CSP/SAT problem (NP-hard in general). Today `app/orders.js` solves it greedily. A DPLL/CP-SAT solver could optimise it, using the weather matrix as an input.
 
-## 5. Cache
+## 5. Cache (in `core/consumer.py`)
 
-- One matrix per site, with absolute columns (10-min step number since 1970).
-- A request `[a, b)` that overlaps the cached range evaluates literals only for the missing columns, to the left or the right. Columns already evaluated are reused.
-- Run lengths are recomputed over the requested range, so `S` gives the same result as a fresh calculation (tested with 200 random ranges).
-- A matrix is dropped when its last column is no longer ahead of `now` (`evict(now)`).
+- One entry per grid point, with absolute columns (10-min step number since 1970).
+- A request `[a, b)` that overlaps the cached range only **fetches** the missing steps, to the left or the right. The API call (~1–2 s) is the expensive part. The matrices take ~3 ms and are recomputed from the cached data.
+- Tested: 200 random overlapping ranges give exactly what a fresh fetch gives.
+- An entry is dropped when its last step is no longer ahead of `now` (`evict(now)`).

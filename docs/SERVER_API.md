@@ -9,7 +9,7 @@ Every request carries `X-FSA-Key`. The server resolves the person and their **ro
 | `GET /api/catalog` | any | | sites, jobs visible to the role (names EN/ES/DE, `min_hours`), variables and units |
 | `POST /api/forecast` | any | same body as the organisers' API: `{from, to, coordinates[], variables[]}` | same shape as the organisers' API. Served from the cache when it covers the range, otherwise fetched **once for every coordinate** (the API accepts several points per call) and cached |
 | `POST /api/check` | any | `{site \| lat,lon, task, start, hours?, horizon_h?}` | `assess()`: `status` GO / DELAY / NO_GO / NO_DATA, `window`, `latest_start` / `earliest_start`, `hazards_in_plan`, `safest`, plus the `S` row of the matrix for the horizon |
-| `POST /api/matrix` | manager | `{site, from, to, tasks?}` | the boolean jobs × time matrix (`OK` or `S`) from `core/logic.py`, cached per site |
+| `POST /api/matrix` | manager | `{site, from, to, tasks?}` | the GO / DELAY / NO-GO matrices from `core/checker.py` (data cached per site by `core/consumer.py`) |
 | `GET /api/week?site=&tasks=` | manager | | `week()`: per day and job, OK/NONE, windows, main hazard |
 | `POST /api/chat` | any | `{messages: [{role, content}], lang?}` | `{messages: [...new assistant/tool turns], answer}` |
 | `POST /api/event` · `GET /api/events?since=` | any / filtered by role | | exist: job watch, "I'm down", escalation to ground |

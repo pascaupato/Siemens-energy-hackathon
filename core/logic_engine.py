@@ -9,11 +9,10 @@ Both formulas are pure conjunctions over known values, so evaluating them IS dec
 (the first step of DPLL) assigns every literal and no branching is ever needed. Cost:
   - OK matrix: O(T * L) comparisons (L = literals over all jobs), memory O(T * J) bits.
   - S matrix:  one backward run-length pass, O(T * J), memory O(T * J) small ints.
-Same semantics as core/engine.py step_ok() / feasible_starts() (checked by tests/test_logic.py).
+Same semantics as core/old_engine.py step_ok() / feasible_starts() (checked by tests/test_logic_engine.py).
 
-The cache keeps one matrix per site. A request whose time range overlaps the cached one only evaluates the
-literals of the new columns; run lengths are refreshed only on the tail that the new columns can change.
-A matrix is dropped once its last column is no longer ahead of "now".
+Pure functions, no state and no I/O: data comes from core/consumer.py (which owns the cache),
+core/engine.py builds the matrices, core/checker.py turns them into GO / DELAY / NO-GO.
 """
 from __future__ import annotations
 
@@ -65,13 +64,31 @@ class Job:
         return int(round(self.min_hours * 60 / STEP_MIN))
 
 
+WORK_LITERAL = Literal("work_hours", ">", 0.5)     # 08-17 UTC, added by the consumer as a 0/1 series
+
+
+def jobs_from_config(csv_path: str, workday: bool = True) -> list[Job]:
+    """config/thresholds.csv -> jobs (one row per literal), plus the working-hours literal."""
+    import csv
+    jobs: dict[str, Job] = {}
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            r = {k.strip().lower(): (v or "").strip() for k, v in r.items()}
+            j = jobs.setdefault(r["task"], Job(r["task"], float(r["min_window_h"])))
+            j.literals.append(Literal(r["variable"], r["operator"], float(r["limit"])))
+    if workday:
+        for j in jobs.values():
+            j.literals.append(WORK_LITERAL)
+    return list(jobs.values())
+
+
 def jobs_from_pack(pack: dict) -> list[Job]:
     return [Job(tid, float(t["min_hours"]), [Literal(r["variable"], r["op"], float(r["limit"])) for r in t["rules"]])
             for tid, t in pack["tasks"].items()]
 
 
 def series_from_pack(pack: dict) -> Callable[[int, int], dict]:
-    """Source for the cache: returns {variable: float array} for absolute steps [a, b). Outside the pack -> NaN."""
+    """Offline source: returns {variable: float array} for absolute steps [a, b). Outside the pack -> NaN."""
     k0 = step_index(pack["t0"])
     data = {v: np.array([np.nan if x is None else x for x in xs], dtype=float) for v, xs in pack["series"].items()}
 
@@ -135,44 +152,3 @@ class Matrix:
         return {"t0": step_time(self.k0).isoformat(), "step_min": STEP_MIN, "n": int(m.shape[1]),
                 "jobs": [j.id for j in self.jobs], "kind": kind,
                 "matrix": {j.id: "".join("1" if x else "0" for x in m[i]) for i, j in enumerate(self.jobs)}}
-
-
-class MatrixCache:
-    """One matrix per site. get(site, a, b) evaluates literals only for columns not cached yet."""
-
-    def __init__(self, jobs: list[Job], source: Callable[[str], Callable[[int, int], dict]]):
-        self.jobs, self.source = jobs, source
-        self.store: dict[str, Matrix] = {}
-        self.evaluated_cols = 0                         # columns whose literals were evaluated (for tests/metrics)
-
-    def _eval(self, site: str, a: int, b: int) -> np.ndarray:
-        self.evaluated_cols += b - a
-        return ok_matrix(self.jobs, self.source(site)(a, b), b - a)
-
-    def evict(self, now) -> list[str]:
-        k = step_index(now)
-        gone = [s for s, m in self.store.items() if m.k1 - 1 < k]   # last column no longer ahead of now
-        for s in gone:
-            del self.store[s]
-        return gone
-
-    def get(self, site: str, start, end, now=None) -> Matrix:
-        """Matrix for [start, end). Reuses the cached columns and extends left/right as needed."""
-        if now is not None:
-            self.evict(now)
-        a, b = step_index(start), step_index(end)
-        m = self.store.get(site)
-        if m is None or b < m.k0 or a > m.k1:            # nothing to reuse (disjoint): start fresh
-            ok = self._eval(site, a, b)
-            m = Matrix(self.jobs, a, ok, run_lengths(ok))
-        else:
-            parts, k0 = [m.ok], m.k0
-            if a < m.k0:
-                parts.insert(0, self._eval(site, a, m.k0)); k0 = a
-            if b > m.k1:
-                parts.append(self._eval(site, m.k1, b))
-            if len(parts) > 1:
-                ok = np.concatenate(parts, axis=1)
-                m = Matrix(self.jobs, k0, ok, run_lengths(ok))
-        self.store[site] = m
-        return m.slice(a, b)

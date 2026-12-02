@@ -4,7 +4,7 @@
 import csv, json, os, subprocess, sys
 import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import engine
+from core import old_engine as engine
 from tests.test_parity import frame, tasks, norm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
