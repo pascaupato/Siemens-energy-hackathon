@@ -163,6 +163,27 @@ def fail_codes(job: Job, series: dict, n: int) -> str:
     return "".join(out)
 
 
+def var_bits(job: Job, series: dict, n: int) -> dict[str, str]:
+    """One boolean row per variable the job uses, one char per step (the per-variable matrices behind OK):
+       "1"  every condition of the job on that variable holds (several literals on one variable are ANDed)
+       "0"  at least one of them fails
+       "?"  no data for that variable at that step (missing = unsafe, so it never counts as "1")
+    Keys keep the order of job.literals (working hours, `work_hours`, last). AND of all rows == OK row."""
+    nan = np.full(n, np.nan)
+    rows: dict[str, np.ndarray] = {}
+    miss: dict[str, np.ndarray] = {}
+    for lit in job.literals:
+        x = np.asarray(series.get(lit.variable, nan), dtype=float)[:n]
+        rows[lit.variable] = rows.get(lit.variable, np.ones(n, dtype=bool)) & lit.eval(x)
+        miss[lit.variable] = np.isnan(x)
+    out = {}
+    for v, ok in rows.items():
+        r = np.where(ok, "1", "0").astype("<U1")
+        r[miss[v]] = "?"
+        out[v] = "".join(r)
+    return out
+
+
 def ok_matrix(jobs: list[Job], series: dict, n: int) -> np.ndarray:
     """OK[j, t] = all literals of job j hold at step t.  O(n * L)."""
     ok = np.ones((len(jobs), n), dtype=bool)

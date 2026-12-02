@@ -197,10 +197,24 @@ def test_fail_codes():
                 want = "?" if x is None or np.isnan(x[t]) else ("w" if lit.variable == "work_hours" else digits[i])
                 assert c == want, (job.id, t, c, want)
                 checked += 1
+            vb = r["vars"][job.id]
+            assert list(vb) == list(dict.fromkeys(l.variable for l in job.literals)), (job.id, list(vb))
+            assert all(len(b) == solver.n and set(b) <= set("01?") for b in vb.values()), job.id
+            # AND over the per-variable rows == OK row; "." <=> every variable "1"
+            assert all((f[t] == ".") == all(b[t] == "1" for b in vb.values()) for t in range(solver.n)), job.id
+            for t in range(0, solver.n, 7):            # the variable named by the fail code is "0" or "?" there
+                c = f[t]
+                if c not in ".w":
+                    v = job.literals[digits.index(c)].variable if c != "?" else None
+                    if v:
+                        assert vb[v][t] == "0", (job.id, t, v, vb[v][t])
+                if c == "w":
+                    assert vb["work_hours"][t] == "0"
         w = r["weather"]["wind_speed"]
         assert len(w) == solver.n and all(v is None or isinstance(v, float) for v in w)
     sub = solver.reasons(["crane"], 10, 40)
     assert len(sub["fail"]["crane"]) == 30 and sub["fail"]["crane"] == r["fail"]["crane"][10:40]
+    assert all(sub["vars"]["crane"][v] == r["vars"]["crane"][v][10:40] for v in r["vars"]["crane"])
     return checked
 
 
@@ -231,4 +245,4 @@ if __name__ == "__main__":
     row_ms, all_ms = test_timing()
     print(f"solver→checker = old_engine on {len(PACKS)} packs: {cells} OK/S cells, {n} verdicts (24 h + 120 h) · "
           f"check + can_start {k} = assess · row refresh touches 1 row · window moves by day · config/jobs = thresholds.csv · "
-          f"cache OK · {nf} fail codes = first failing literal · refresh 1 row {row_ms:.2f} ms, all 6 rows {all_ms:.2f} ms")
+          f"cache OK · {nf} fail codes = first failing literal, per-variable rows AND = OK · refresh 1 row {row_ms:.2f} ms, all 6 rows {all_ms:.2f} ms")
