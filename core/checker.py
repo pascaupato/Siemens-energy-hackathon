@@ -4,7 +4,7 @@ Checker: the solver's OK matrix -> ONE matrix S, "the job can start here", jobs 
     S[j, t] = OK[j, t] and OK[j, t+1] and ... and OK[j, t + n_j - 1]        n_j = min_hours * 6 steps
 
 Every verdict comes from one row of S and a column t (verdict(), a pure function; the phone runs the same one in
-app/checker.js):
+app/api.js, Api.verdict):
     GO       S[j, t]                                                 it can start now and finish its window
     DELAY    not S[j, t], but S[j, t'] for some t < t' <= t + H - n_j   later starts inside the horizon H = the options
     NO_GO    not S[j, t] and no such t'
@@ -34,7 +34,7 @@ from core.logic_engine import STEP_MIN, run_lengths, step_index, step_time
 STEPS_PER_H = 60 // STEP_MIN
 
 
-# ---------------------------------------------------------------- pure functions (mirrored in app/checker.js)
+# ---------------------------------------------------------------- pure functions (mirrored in app/api.js, Api.verdict)
 def starts_row(ok_row: np.ndarray, need: int) -> np.ndarray:
     """S row from an OK row: a run of at least `need` OK steps starts here."""
     return run_lengths(np.asarray(ok_row, dtype=bool)[None, :])[0] >= need

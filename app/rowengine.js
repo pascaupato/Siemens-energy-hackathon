@@ -61,7 +61,7 @@
       const t0 = ms(R.t0), step = (R.step_min || 10) * MIN, conds = R.conditions || task.rules, by = {};
       for (let i = Math.max(0, Math.floor((a - t0) / step)); i < R.fail.length && t0 + i * step < b; i++) {
         const c = R.fail[i]; if (c === "." || c === "?") continue;
-        const r = c === "w" ? { variable: "work_hours", op: ">=", limit: 1 } : conds[+c]; if (!r) continue;
+        const r = c === "w" ? { variable: "work_hours", op: ">=", limit: 1 } : conds[parseInt(c, 36)]; if (!r) continue;   // "0"-"9", "a"-"z"
         const k = ruleKey(r), w = weather(t0 + i * step)[r.variable];
         const h = by[k] || (by[k] = { rule: k, variable: r.variable, op: r.op, limit: r.limit, from: iso(t0 + i * step), to: null, minutes: 0, worst: null });
         h.to = iso(t0 + (i + 1) * step); h.minutes += step / MIN;

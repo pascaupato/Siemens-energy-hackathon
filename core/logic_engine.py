@@ -145,6 +145,24 @@ def series_from_pack(pack: dict) -> Callable[[int, int], dict]:
     return get
 
 
+def fail_codes(job: Job, series: dict, n: int) -> str:
+    """Why OK[job, t] is false, one char per step (same order as job.literals):
+       "."  every literal holds
+       "0".."9", "a".. index of the FIRST failing condition in config/jobs/<job>.json (literal order)
+       "w"  only the working-hours literal fails (outside 08-17 UTC)
+       "?"  the first failing literal has no data at that step (missing = unsafe)"""
+    out = np.full(n, ".", dtype="<U1")
+    nan = np.full(n, np.nan)
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    for i, lit in enumerate(job.literals):
+        x = np.asarray(series.get(lit.variable, nan), dtype=float)[:n]
+        bad = ~lit.eval(x) & (out == ".")
+        code = "w" if lit is WORK_LITERAL or lit.variable == "work_hours" else digits[i]
+        out[bad & np.isnan(x)] = "?"
+        out[bad & ~np.isnan(x)] = code
+    return "".join(out)
+
+
 def ok_matrix(jobs: list[Job], series: dict, n: int) -> np.ndarray:
     """OK[j, t] = all literals of job j hold at step t.  O(n * L)."""
     ok = np.ones((len(jobs), n), dtype=bool)
