@@ -305,19 +305,43 @@
       noOrders: "No work orders loaded yet.", planNone: "{n}: nothing planned {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nothing {day}; next: ",
       whoHead: "{task} {day} — certified: ", nobody: "Nobody in the crew is certified for {task}.", free: "free", busyAt: "busy {a}–{b}",
       weather: "Weather: ", teamHead: "Crew now: ", onTower: "on tower ({task}, until {b})", alert: "ALERT ({task})", down: "down", idle: "on the ground", nextJob: "next {when}", noJob: "no job this week",
-      techOnly: "That is for the site manager. I can tell you your own jobs: “What do I have today?”", unknown: "There is nobody called {x} in the crew. The crew: {list}." },
+      techOnly: "That is for the site manager. I can tell you your own jobs: “What do I have today?”",
+      emergency: "🚨 EMERGENCY sent to ground control. Call 112 now and tell your site manager. If you can: say where you are (turbine, height) and what happened. If you are hurt, do not move.",
+      emQueued: "No signal: the alert goes out as soon as there is one — 112 works on any network, call now.",
+      emInfo: "If it happens: call 112 and your site manager, then write “emergency” here so ground control is alerted. Follow the site rescue plan.",
+      badTime: "I did not understand the time “{x}”. Say it like “at 14:30” or “at 3 pm”.", badDate: "I did not understand the date “{x}”.",
+      farDate: "I have no forecast for {x}: only the next 7 days. Say today, tomorrow or a weekday.",
+      askDown: "Are you down? Confirm with the button — then ground control stops watching you.",
+      askHaz: "Is that a warning ({h}) or a question? If you are seeing it up there, tap “It's a warning”.",
+      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", unknown: "There is nobody called {x} in the crew. The crew: {list}." },
     es: { hi: "Hola {n}. ", hiMgr: "Hola. ", helpMgr: "Pregúntame por el equipo: «¿Quién puede hacer la grúa mañana?», «¿Qué hace Ben hoy?», «¿Cómo está el equipo?» — o por cualquier tarea y hora, como un técnico.",
       helpTech: "También: «¿Qué tengo hoy?»", notCert: "Ojo, {n}: no tienes la certificación de {task}. Esto es solo la previsión — habla con el jefe de parque.",
       noOrders: "Todavía no hay órdenes de trabajo cargadas.", planNone: "{n}: nada previsto {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nada {day}; lo siguiente: ",
       whoHead: "{task} {day} — certificados: ", nobody: "Nadie del equipo tiene la certificación de {task}.", free: "libre", busyAt: "ocupado {a}–{b}",
       weather: "Tiempo: ", teamHead: "Equipo ahora: ", onTower: "en torre ({task}, hasta las {b})", alert: "AVISO ({task})", down: "abajo", idle: "en tierra", nextJob: "siguiente {when}", noJob: "sin trabajos esta semana",
-      techOnly: "Eso es para el jefe de parque. Te puedo decir tus trabajos: «¿Qué tengo hoy?»", unknown: "No hay nadie llamado {x} en el equipo. El equipo: {list}." },
+      techOnly: "Eso es para el jefe de parque. Te puedo decir tus trabajos: «¿Qué tengo hoy?»",
+      emergency: "🚨 EMERGENCIA enviada a tierra. Llama al 112 ahora y avisa a tu jefe de parque. Si puedes: di dónde estás (aerogenerador, altura) y qué ha pasado. Si estás herido, no te muevas.",
+      emQueued: "Sin cobertura: el aviso saldrá en cuanto haya señal — el 112 funciona con cualquier red, llama ya.",
+      emInfo: "Si pasa: llama al 112 y a tu jefe de parque, y escribe «emergencia» aquí para avisar a tierra. Sigue el plan de rescate del parque.",
+      badTime: "No he entendido la hora «{x}». Dímela así: «a las 14:30» o «a las 3 de la tarde».", badDate: "No he entendido la fecha «{x}».",
+      farDate: "Para {x} no tengo previsión: solo los próximos 7 días. Dime hoy, mañana o un día de la semana.",
+      askDown: "¿Estás abajo? Confírmalo con el botón — así tierra deja de vigilarte.",
+      askHaz: "¿Es un aviso ({h}) o una pregunta? Si lo estás viendo ahí arriba, pulsa «Es un aviso».",
+      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", unknown: "No hay nadie llamado {x} en el equipo. El equipo: {list}." },
     de: { hi: "Hallo {n}. ", hiMgr: "Hallo. ", helpMgr: "Frag mich zum Team: „Wer kann morgen den Kranhub machen?“, „Was macht Ben heute?“, „Wie steht das Team?“ — oder wie ein Techniker nach Aufgabe und Uhrzeit.",
       helpTech: "Auch: „Was habe ich heute?“", notCert: "Achtung, {n}: Du bist für {task} nicht zertifiziert. Das ist nur die Prognose — sprich mit der Parkleitung.",
       noOrders: "Noch keine Arbeitsaufträge geladen.", planNone: "{n}: {day} nichts geplant.", planHead: "{n} · {day}: ", planNext: "{n}: {day} nichts; als Nächstes: ",
       whoHead: "{task} {day} — zertifiziert: ", nobody: "Niemand im Team ist für {task} zertifiziert.", free: "frei", busyAt: "belegt {a}–{b}",
       weather: "Wetter: ", teamHead: "Team jetzt: ", onTower: "auf der Anlage ({task}, bis {b})", alert: "WARNUNG ({task})", down: "unten", idle: "am Boden", nextJob: "nächster {when}", noJob: "diese Woche keine Arbeit",
-      techOnly: "Das ist für die Parkleitung. Ich kann dir deine Arbeiten sagen: „Was habe ich heute?“", unknown: "Im Team gibt es niemanden namens {x}. Das Team: {list}." },
+      techOnly: "Das ist für die Parkleitung. Ich kann dir deine Arbeiten sagen: „Was habe ich heute?“",
+      emergency: "🚨 NOTFALL an die Leitstelle gesendet. Ruf jetzt 112 an und informiere die Parkleitung. Wenn möglich: sag, wo du bist (Anlage, Höhe) und was passiert ist. Bist du verletzt, beweg dich nicht.",
+      emQueued: "Kein Netz: Die Meldung geht raus, sobald Netz da ist — 112 geht in jedem Netz, ruf jetzt an.",
+      emInfo: "Wenn es passiert: 112 und die Parkleitung anrufen, dann hier „Notfall“ schreiben, damit die Leitstelle alarmiert wird. Folge dem Rettungsplan des Parks.",
+      badTime: "Die Uhrzeit „{x}“ habe ich nicht verstanden. Sag es so: „um 14:30“ oder „um 3 Uhr nachmittags“.", badDate: "Das Datum „{x}“ habe ich nicht verstanden.",
+      farDate: "Für {x} habe ich keine Prognose: nur die nächsten 7 Tage. Sag heute, morgen oder einen Wochentag.",
+      askDown: "Bist du unten? Bestätige mit dem Knopf — dann überwacht dich die Leitstelle nicht mehr.",
+      askHaz: "Ist das eine Warnung ({h}) oder eine Frage? Wenn du es oben siehst, tipp auf „Ist eine Warnung“.",
+      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", unknown: "Im Team gibt es niemanden namens {x}. Das Team: {list}." },
   };
 
   // ------------------------------------------------------------------ guardrail for LLM-worded answers
@@ -444,6 +468,13 @@
         return { text: L().ack };
       },
       help() { return { text: L().help }; },
+      // #1 not weather, but someone hurt / a fire / a plea for help: critical alert to ground + "call 112"
+      emergency(it, now) {
+        if (it.emergency === "info") return { text: TL().emInfo };
+        const q = opts.send ? opts.send({ type: "emergency", at: now, text: it.norm, job: st.job && st.job.task }) : false;
+        raise("crit", TL().emergency, now, "emergency");
+        return { text: TL().emergency + (q === "queued" ? " " + TL().emQueued : ""), status: "NO_GO", emergency: true };
+      },
     };
     const dayShort = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "short" }).format(new Date(ms));
 
@@ -604,7 +635,24 @@
         st.frame = null; st.pending = null; st.lastTask = null;
         return { intent: { ...kw, tool: "help" }, by: "rules", byLabel: L().by.rules, text: L().cancelled };
       }
-      const SAFE = ["confirm_down", "report_hazard", "acknowledge"];
+      const SAFE = ["confirm_down", "report_hazard", "acknowledge", "emergency"];
+      const done = (intent, res) => { st.history.push(text); st.history = st.history.slice(-4); return Object.assign({ intent, by: "rules", byLabel: L().by.rules }, res); };
+      if (kw.lang && ctx.followLang !== false && kw.tool === "emergency") st.lang = kw.lang;
+      if (kw.tool === "emergency") return done(kw, tools.emergency(kw, now));
+      // #3 an hour or a date we cannot read is said out loud, never turned into "GO now"
+      if (!SAFE.includes(kw.tool) && kw.badTime) return done({ ...kw, tool: "help" }, { text: fill(TL().badTime, { x: kw.badTime }) });
+      if (!SAFE.includes(kw.tool) && kw.date) {
+        if (!kw.date.ok) return done({ ...kw, tool: "help" }, { text: fill(TL().badDate, { x: kw.date.raw }) });
+        const [y, mo, d] = E.localParts(now, tz), today = E.localMidnight(y, mo, d, tz);
+        let target = E.localMidnight(y, kw.date.m, kw.date.d, tz); if (target < today - 31 * 24 * H) target = E.localMidnight(y + 1, kw.date.m, kw.date.d, tz);
+        const off = Math.round((target - today) / (24 * H));
+        if (off < 0 || off > 6) return done({ ...kw, tool: "help" }, { text: fill(TL().farDate, { x: kw.date.raw }) });
+        kw.day = off === 0 ? "today" : off === 1 ? "tomorrow" : off === 2 ? "day_after" : ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(target + 12 * H).getUTCDay()];
+      }
+      if (kw.relMin) {   // "en 30 min", "in 2 hours" → a clock time, rounded up to 10 min
+        const at = Math.ceil((now + kw.relMin * MIN) / (10 * MIN)) * 10 * MIN, [y, mo, d] = E.localParts(now, tz), [y2, mo2, d2] = E.localParts(at, tz);
+        kw.time = hm(at); kw.day = y === y2 && mo === mo2 && d === d2 ? "today" : "tomorrow";
+      }
       // team questions ("¿qué hace Ben hoy?", "¿quién puede hacer la grúa?", "¿qué tengo hoy?"); safety always wins
       if (opts.team && !SAFE.includes(kw.tool)) {
         let ti = teamIntent(kw, nt, text);
@@ -625,13 +673,13 @@
       if (!SAFE.includes(kw.tool) && hasSlot) {
         if (st.pending && kw.task && (kw.tool === "help" || kw.tool === st.pending.tool)) {
           // we had asked "which task?": resume the waiting request with the answer
-          Object.assign(kw, { ...st.pending, task: kw.task, day: kw.day || st.pending.day, time: kw.time || st.pending.time, hours: kw.hours || st.pending.hours });
+          Object.assign(kw, { ...st.pending, task: kw.task, day: kw.now ? "today" : kw.day || st.pending.day, time: kw.now ? null : kw.time || st.pending.time, hours: kw.hours || st.pending.hours });
           kw.carried = true;
         } else if (fr && (kw.tool === "help" || (followUp && ["check_task", "find_window", "conditions_now"].includes(kw.tool)))) {
           // "¿y mañana?", "and at 3?", "no, la grúa": keep what was said before, replace only what is new
           const newDay = kw.day && kw.day !== fr.day;
           Object.assign(kw, { tool: kw.tool === "help" ? fr.tool : kw.tool, task: kw.task || fr.task,
-            day: kw.day || fr.day, time: kw.time || fr.time, hours: kw.hours || fr.hours });
+            day: kw.now ? "today" : kw.day || fr.day, time: kw.now ? null : kw.time || fr.time, hours: kw.hours || fr.hours });
           // After "¿cuándo puedo…?", "¿y a las 14?" is a new question about that hour: check it instead of dropping it.
           if (kw.tool === "find_window") { if (said.time && said.tool !== "find_window") kw.tool = "check_task"; else kw.time = null; }
           kw.carried = true;
@@ -639,7 +687,7 @@
       }
       // "¿cuándo entonces?": a question without a task continues the current topic
       if (!kw.carried && fr && fr.task && (kw.tool === "check_task" || kw.tool === "find_window") && !kw.task) {
-        Object.assign(kw, { task: fr.task, day: kw.day || fr.day, time: kw.tool === "find_window" ? null : (kw.time || fr.time), hours: kw.hours || fr.hours });
+        Object.assign(kw, { task: fr.task, day: kw.now ? "today" : kw.day || fr.day, time: kw.tool === "find_window" || kw.now ? null : (kw.time || fr.time), hours: kw.hours || fr.hours });
         kw.carried = true;
       }
       // "¿puedo empezar a las 9?" with nothing before: it is a check, we just need the task
@@ -682,10 +730,14 @@
       }
       st.history.push(text); st.history = st.history.slice(-4);
       const res = tools[it.tool](it, now);
+      if (it.tool === "help" && it.clarify === "down") res.text = TL().askDown;
+      else if (it.tool === "help" && it.clarify === "hazard") res.text = fill(TL().askHaz, { h: L().hz[it.hazard] || it.hazard });
+      else if (it.tool === "help" && !it.greeting && !it.clarify && res.text === L().help) res.text += " " + TL().help112;
+      if (kw.denied && it.tool === "conditions_now") res.text = fill(TL().noReport, { h: L().hz[kw.denied] || kw.denied }) + res.text;
       if (user) {
         if (it.tool === "help" && (it.greeting || !it.clarify)) {
           const base = isMgr() ? TL().helpMgr : L().help + " " + TL().helpTech;
-          res.text = (it.greeting ? (isMgr() ? TL().hiMgr : fill(TL().hi, { n: user.name })) : "") + (it.greeting || res.text === L().help ? base : res.text);
+          res.text = (it.greeting ? (isMgr() ? TL().hiMgr : fill(TL().hi, { n: user.name })) : "") + (it.greeting ? base : res.text.startsWith(L().help) ? base + " " + TL().help112 : res.text);
         }
         if (!isMgr() && it.task && user.skills && !user.skills.includes(it.task) && ["check_task", "find_window"].includes(it.tool))
           res.text = fill(TL().notCert, { n: user.name, task: shortName(it.task) }) + " " + res.text;

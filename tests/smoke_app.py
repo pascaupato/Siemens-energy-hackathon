@@ -50,6 +50,14 @@ with sync_playwright() as p:
     if not (gate_first and tech_tabs == 0 and mgr_tabs == 1 and "signed in" in ground_boss and "technician" in ground_ana and bad and "Ana" in hello
             and "Carla" in mgr_ans and "Ana" in tech_ans):
         errs.append("access keys / persona: not applied in the UI")
+    # review 2: emergency → 112 button on the phone + red banner in ground control; bare "rachas" → asks with a button
+    em = ask("me he caído")
+    em_btn = pg.locator(".msg.ai").last.locator("button", has_text="112").count()
+    gr.wait_for_timeout(2500); banner = gr.inner_text("#banner") if gr.is_visible("#banner") else ""
+    ra = ask("rachas"); ra_btn = pg.locator(".msg.ai").last.locator("button").count()
+    print(f"emergency: {em[:60]!r} 112-button {em_btn} | ground banner {banner[:50]!r} | 'rachas' → {ra[:50]!r} buttons {ra_btn}")
+    if not (em_btn and "112" in em and "EMERGENCY" in banner and ra_btn >= 1):
+        errs.append("review 2: emergency / clarify not shown in the UI")
     pg.click("nav button[data-v=set]"); pg.click("#sLogout")
     ev = ctx.new_page(); ev.on("pageerror", lambda e: errs.append("eval: " + str(e))); ev.goto(BASE + "/eval.html"); ev.wait_for_timeout(800)
     print("eval page:", ev.inner_text("#gpu"))

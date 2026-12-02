@@ -16,7 +16,7 @@ h1 { font: 700 26px "Barlow Condensed", sans-serif; margin: 0; } .m { color: var
 .card { background: var(--card); border-radius: 14px; padding: 14px; }
 .tech { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mut); flex: none; }
-.UP .dot { background: var(--acc); } .ALERT .dot { background: var(--warn); } .CRIT .dot, .ESC .dot { background: var(--bad); animation: p 1s infinite; } .DOWN .dot { background: var(--go); }
+.UP .dot { background: var(--acc); } .ALERT .dot { background: var(--warn); } .CRIT .dot, .ESC .dot, .SOS .dot { background: var(--bad); animation: p 1s infinite; } .DOWN .dot { background: var(--go); }
 @keyframes p { 50% { opacity: .3; } }
 .st { font: 700 22px "Barlow Condensed", sans-serif; } .grow { flex: 1; min-width: 0; }
 button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; background: var(--acc); color: #04121B; cursor: pointer; }
@@ -59,6 +59,7 @@ function handle(m) {
   if (m.type === "ack") tk.last = "acknowledged";
   if (m.type === "report") tk.state = tk.state === "IDLE" ? "IDLE" : "CRIT";
   if (m.type === "escalate") { tk.state = "ESC"; $("#banner").style.display = "block"; $("#banner").textContent = `ESCALATION · ${m.from}: no “I’m down” after a critical alert. Call the technician / start rescue procedure.`; beep(); }
+  if (m.type === "emergency") { tk.state = "SOS"; $("#banner").style.display = "block"; $("#banner").textContent = `EMERGENCY · ${tk.name || m.from}: “${m.text || ""}” — call the technician, call 112 and start the rescue procedure.`; beep(); }
   if (m.type === "down") { tk.state = "DOWN"; tk.task = null; $("#banner").style.display = "none"; }
   tk.last = m.text || m.type;
   const el = document.createElement("div"); el.className = "ev " + m.type;

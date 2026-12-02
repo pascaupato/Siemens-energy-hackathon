@@ -109,6 +109,18 @@
     when: /\bwhen\w*|\bwen\b|earliest|best (time|slot|window|moment)|\bwindow|\bslot\b|what time|which day|what day|calm down|cuando|mejor (momento|hora)|ventana|hueco|a que hora|a partir de que|que dia|\bwann\b|ab wann|fruhestens|fenster|beste zeit|welche\w* tag/,
     now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|(?<!da )\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|calor|frio|heat|cold|hitze|kalt|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
   };
+  // #1 emergencies that are not weather: a fall, an injury, a fire, a plea for help. Highest priority of all.
+  RX.emergency = /\b(me he caido|me cai|me caigo|(se|ha) (ha )?caido (un|una|mi|el|la) (companer\w*|compi|tecnico)|(companer\w*|compi|tecnico) se ha caido|se (ha )?cayo|una caida|caida (de altura|desde)|necesit\w* ayuda|pido ayuda|ayuda urgente|ayudame|ayudadme|socorro|auxilio|emergencia|herid[oa]s?|accidentad[oa]|accidente|fuego|incendio|humo|sangr\w*|inconsciente|desmay\w*|no (puedo|puede) mover\w*|atrapad[oa]s?|me (he )?(roto|lesionado|cortado|golpeado|quemado)|infarto|electrocut\w*|i fell|i'?ve fallen|has fallen|fell (down|off)|help me|need help|send help|emergency|mayday|sos|injur\w*|hurt|accident|fire|smoke|burning|bleeding|unconscious|passed out|trapped|stuck (up|in|on)|can'?t move|man down|heart attack|brauch\w* hilfe|hilfe bitte|zu hilfe|notfall|gesturzt|sturz|verletzt\w*|unfall|feuer|brand|rauch|brennt|blutet|bewusstlos|ohnmacht\w*|eingeklemmt|kann mich nicht bewegen|notarzt)\b/;
+  RX.emNeg = /\b(no|nadie|ningun\w*|sin|not|no one|nobody|without|kein\w*|niemand|ohne)\b(\s+\w+){0,2}\s*$/;
+  RX.hypo = /\b(que hago si|que hacer si|y si hay|si hay|si alguien|what if|what do i do if|what should i do if|in case of|en caso de|was tun wenn|was mache ich wenn|im fall)\b/;
+  // #2 a hazard that is denied or over ("ya no veo rayos", "no lightning", "kein Regen mehr") is not a report
+  RX.hazNeg = /\b(no|ya no|not|no more|any more|anymore|kein\w*|nicht( mehr)?|sin|without|never|ni|nada de)\b(\s+\w+){0,2}\s*$/;
+  RX.over = /\b(stopped|has stopped|ha parado|paro de|ya paro|se ha ido|se fue|ya paso|ha pasado|ya no|no more|any ?more|aufgehort|vorbei|ist weg|cleared|nicht mehr)\b/;
+  // #3 "now" overrides an hour remembered from earlier in the conversation
+  RX.goUp = /\b(puedo|podemos|se puede|can i|can we|ok to|kann ich|konnen wir|darf ich|durfen wir)\b.{0,12}\b(subir|subo|subimos|go up|climb|head up|hoch|hinauf|rauf|aufsteigen|hochgehen)\b/;
+  RX.nowWord = /\b(now|right now|ahora|ahora mismo|ya mismo|jetzt|sofort|gleich jetzt)\b/;
+  RX.rel = /\b(?:en|in|dentro de|within|innerhalb(?: von)?)\s+(?:unos?\s+|unas\s+|about\s+|etwa\s+)?(\d{1,3}|media|una|an|a|half an|einer(?: halben)?|1)\s*(min\w*|h|horas?|hours?|hrs?|stunden?|hora)\b/;
+  const MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre|january february march april may june july august september october november december|januar februar marz april mai juni juli august september oktober november dezember".split("|").map((x) => x.split(" "));
   RX.future = /\b(va a (haber|llover|hacer)|habra|going to (storm|rain|be)|will (it|there)|is there going|gibt'?s gleich|wird es)\b/;
   RX.easing = /\b(ha bajado el viento|baja el viento|se ha calmado|calmado|dropped|died down|eased|nachgelassen|abgeflaut)\b/;
   RX.topic = [["temperature", /\b(calor|caliente|frio|helad[oa]|temperatur\w*|heat|hot|cold|freezing|warm\w*|hitze|heiss|kalt)\b/],
@@ -143,6 +155,21 @@
     }
     return null;
   }
+  function parseRel(t) {
+    const m = t.match(RX.rel); if (!m) return null;
+    const n = /^\d/.test(m[1]) ? +m[1] : /media|half|halben/.test(m[1]) ? 0.5 : 1, unit = m[2];
+    const min = /^(min)/.test(unit) ? n : (n === 0.5 ? 30 : n * 60);
+    return min > 0 && min <= 24 * 60 ? Math.round(min) : null;
+  }
+  function parseDate(t) {   // "el 5 de junio", "June 5", "5. Juni", "5/6"
+    let m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\.?\s+(?:de\s+|of\s+)?([a-z]+)\b/), d, mo;
+    const month = (w) => { for (const L of MONTHS) { const i = L.indexOf(w); if (i >= 0) return i + 1; } return 0; };
+    if (m && month(m[2])) { d = +m[1]; mo = month(m[2]); }
+    else if ((m = t.match(/\b([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\b/)) && month(m[1])) { d = +m[2]; mo = month(m[1]); }
+    else if ((m = t.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.]\d{2,4})?\b/)) && !/\b\d{1,2}[:.h]\d{2}\b/.test(m[0].replace("/", "x"))) { d = +m[1]; mo = +m[2]; }
+    else return null;
+    return { d, m: mo, raw: m[0].trim(), ok: d >= 1 && d <= 31 && mo >= 1 && mo <= 12 };
+  }
   function parseTime(t) {
     const tt = t.replace(/(\d+(?:[.,]\d)?)\s*(hours?|hrs|horas?|stunden?)\b/g, " ").replace(/(for|durante|unas|fur)\s+\d+\s*h\b/g, " ");
     let m = tt.match(/\b(\d{1,2})[:.h](\d{2})\b/);
@@ -176,37 +203,60 @@
     return null;
   }
 
+  // only the hazard noun, maybe with filler ("rachas", "hay lluvia", "mucho viento", "heavy rain"): could be a report or a question
+  const FILL = /\b(hay|mucho|mucha|muchos|muchas|fuerte|fuertes|algo de|un poco de|there|some|strong|heavy|lots of|a lot of|bit of|viel|starker|starke|starken|etwas)\b/g;
+  const NOUN = /^(rachas?|viento|lluvia|granizo|hielo|niebla|gusts?|wind|rain|hail|ice|fog|mist|boen|regen|hagel|eis|nebel)$/;
+  function bareHazard(t) { const rest = t.replace(FILL, " ").trim().split(/\s+/).filter(Boolean); return rest.length === 1 && NOUN.test(rest[0]); }
   function parse(text, uiLang = "en") {
-    const { t, question } = normalise(text);
+    const n0 = normalise(text), question = n0.question;
+    const relMin = parseRel(n0.t), date = parseDate(n0.t);
+    // what is left once relative times and dates are out of the way (so "in 2 hours" is not a 2-hour job, "5/6" not 05:06)
+    let t = relMin ? n0.t.replace(RX.rel, " ") : n0.t;
+    if (date) t = t.replace(date.raw, " ");
     const lang = detectLang(t, uiLang);
     const task = (TASKS.find(([, re]) => re.test(t)) || [null])[0];
     const hazard = (HAZ.find(([, re]) => re.test(t)) || [null])[0];
     const day = parseDay(t), hours = parseHours(t), time = parseTime(t);
     const isQuestion = question || RX.qword.test(t);
-    let tool;
-    if (RX.notDown.test(t)) tool = "acknowledge";
-    else if (RX.down.test(t)) tool = "confirm_down";
+    // #3 an hour or date we could not read must never silently become "now"
+    let badTime = null;
+    if (!time) { const bt = t.match(/\b(?:a las|a la|at|um|sobre las|hacia las|around|gegen|desde las)\s+\d{1,3}(?:[:.h]\d{1,2})?\b|\b\d{1,2}[:.]\d{2}\b/); if (bt) badTime = bt[0].trim(); }
+    // #1 emergency: before anything else (unless it is denied: "no hay heridos", "nobody hurt")
+    const em = t.match(RX.emergency);
+    const emergency = em && !RX.emNeg.test(t.slice(0, em.index)) ? (RX.hypo.test(t) ? "info" : "alert") : null;
+    // #2 a hazard that is denied or already over is not a report
+    const hm_ = hazard ? t.match((HAZ.find(([k]) => k === hazard) || [])[1]) : null;
+    const hazNeg = !!hm_ && ((!/^ ?(no |can|cannot|keine)/.test(hm_[0]) && RX.hazNeg.test(t.slice(0, hm_.index))) || RX.over.test(t));
+    let tool, clarify = null;
+    if (emergency) tool = "emergency";
+    else if (RX.notDown.test(t)) tool = "acknowledge";
+    // #2 "ya estoy abajo?" is a question, not a confirmation: ask with the button
+    else if (RX.down.test(t)) { if (question) { tool = "help"; clarify = "down"; } else tool = "confirm_down"; }
+    else if (hazard && hazNeg && !task) tool = "conditions_now";
+    // #4 a bare hazard word ("rachas", "hay lluvia") could be a report or a question: ask (lightning is always logged)
+    else if (hazard && !task && !isQuestion && hazard !== "lightning" && bareHazard(t)) { tool = "help"; clarify = "hazard"; }
     // a hazard said as a statement is a REPORT. When unsure we log it: a false report costs a 2-h NO-GO, a missed one could cost a life.
     else if (hazard && !task && !isQuestion && !RX.future.test(t) && !RX.easing.test(t) && (RX.statement.test(t) || !RX.nowq.test(t))) tool = "report_hazard";
     else if ((RX.ack.test(t) && t.length <= 30 || /\b(understood|roger|copy that|verstanden|entendido|recibido)\b/.test(t) && t.split(" ").length <= 6) && !task) tool = "acknowledge";
     else if (task && RX.week.test(t) && !RX.when.test(t) && /(what can|que trabajos|was konnen)/.test(t)) tool = "week_overview";
     else if (task && (RX.when.test(t) || RX.week.test(t)) && !time) tool = "find_window";
     else if (task) tool = "check_task";
-    else if (RX.haveTime.test(t) || RX.ctxTask.test(t) && /\b(puedo|podemos|can i|can we|kann ich|konnen wir|da tiempo|go|ok)\b/.test(t)) tool = "check_task";
+    else if (RX.goUp.test(t) || RX.haveTime.test(t) || RX.ctxTask.test(t) && /\b(puedo|podemos|can i|can we|kann ich|konnen wir|da tiempo|go|ok)\b/.test(t)) tool = "check_task";
     else if (RX.week.test(t)) tool = "week_overview";
     else if (RX.now.test(t) || hazard) tool = "conditions_now";
     else if (RX.when.test(t) && !/calm down/.test(t)) tool = "find_window";
     else tool = "help";
-    if (tool === "help" && /^ (hi|hello|hey|hola|buenas|buenos dias|hallo|servus|moin|gruezi|good (morning|afternoon|evening)|guten (morgen|tag)|que tal|thanks|thank you|gracias|danke|what can you do|que puedes hacer|was kannst du|who are you|quien eres|wer bist du)\b/.test(t)) return { tool, task: null, day, time, hours, hazard: null, lang, clarify: null, greeting: true, norm: t.trim() };
+    const extra = { emergency, badTime, relMin, date, now: !time && !relMin && RX.nowWord.test(t), denied: hazNeg && !task ? hazard : null };
+    if (tool === "emergency") return { tool, task: null, day, time, hours, topic: null, ctxTask: false, hazard: null, lang, clarify: null, norm: t.trim(), ...extra };
+    if (tool === "help" && /^ (hi|hello|hey|hola|buenas|buenos dias|hallo|servus|moin|gruezi|good (morning|afternoon|evening)|guten (morgen|tag)|que tal|thanks|thank you|gracias|danke|what can you do|que puedes hacer|was kannst du|who are you|quien eres|wer bist du)\b/.test(t)) return { tool, task: null, day, time, hours, hazard: null, lang, clarify: null, greeting: true, norm: t.trim(), ...extra };
     // safety net: not understood, but it smells like "I'm down" or a hazard → the app asks with one-tap buttons
-    let clarify = null;
-    if (tool === "help" && !RX.notDown.test(t) && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";
+    if (tool === "help" && !clarify && !RX.notDown.test(t) && /\b(down|unten|abajo|bajad?o|baje|bajamos|boden|ground|suelo|tierra|bottom)\b/.test(t)) clarify = "down";
     else if (tool === "help" && hazard) clarify = "hazard";
     // signs of a coming storm are not a limit, but worth asking about
     else if (tool === "help" && /\b(nube\w*|nublad\w*|cloud\w*|wolke\w*|bewolk\w*|cumulonimbus|cielo (negro|oscuro|feo)|se (esta )?(poniendo|pone) (feo|negro|oscuro)|dark (sky|clouds)|getting (ugly|nasty|dark)|dunkel\w*|zieht zu|schwarz)\b/.test(t)) clarify = "signs";
     const topic = (RX.topic.find(([, re]) => re.test(t)) || [null])[0];
-    const ctx = !task && (RX.ctxTask.test(t) || RX.haveTime.test(t));
-    return { tool, task, day, time, hours, topic, ctxTask: ctx, hazard: tool === "report_hazard" || tool === "conditions_now" || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim() };
+    const ctx = !task && (RX.ctxTask.test(t) || RX.haveTime.test(t) || RX.goUp.test(t));
+    return { tool, task, day, time, hours, topic, ctxTask: ctx, hazard: tool === "report_hazard" || (tool === "conditions_now" && !hazNeg) || clarify === "hazard" ? hazard : null, lang, clarify, norm: t.trim(), ...extra };
   }
 
   return { parse, normalise, detectLang, WD };
