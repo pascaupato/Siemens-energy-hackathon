@@ -830,7 +830,8 @@
       if (kw.ctxTask && !kw.task) kw.task = ctx.task || (st.job && st.job.task) || st.lastTask || null;   // "my job", "la tarea de hoy"
       const unsure = !kw.carried && ((kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task));
       const tctx = opts.team && user && team() ? { role: user.role, me: user.name, crew: team().crew.map((w) => w.name) } : null;
-      if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history, tctx); if (it) by = "llm"; }
+      // on-device model (optional, WebLLM): only when the server agent cannot be reached (no signal or no server)
+      if (unsure && llm.engine && !(ctx.online && ctx.chat)) { it = await llmIntent(text, taskIds, st.history, tctx); if (it) by = "llm"; }
       // Rules first, always. Only what rules cannot classify goes to the server agent (/api/chat, whole conversation),
       // and only with signal. Safety phrases never get here (emergency/down/hazard are handled above or by rules).
       if (unsure && !it && ctx.online && ctx.chat) {

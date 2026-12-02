@@ -29,7 +29,7 @@ Without signal every answer comes from the stored rows and says how old they are
 1. Every message goes through `rules.js`, with or without signal.
 2. Safety phrases are handled on the phone (alerts, ground, 112). No model is ever asked. `/api/chat` repeats the same check as a second guard.
 3. When the rules are sure (task and intent are clear), the phone answers from the job's row, refreshed first when there is signal.
-4. When they are not sure: with signal, `/api/chat`. Without signal, "I didn't get that" with buttons.
+4. When they are not sure: with signal, `/api/chat`. Without signal, the on-device model if someone downloaded it (WebLLM, optional, off by default, Assistant tab), otherwise "I didn't get that" with buttons. A model never confirms "I'm down" and never gives a verdict: it only picks the tool.
 
 ## engine.js: not used by the app
 
