@@ -12,7 +12,7 @@
   // ------------------------------------------------------------ normalisation + spelling repair
   const VOCAB = (
     // listed first: on a tie, the reading that keeps the technician WATCHED wins ("bajadno" → bajando, not bajado)
-    "bajando bajamos subiendo steige heading going coming " +
+    "bajando bajamos subiendo arriba oben still sigo todavia noch immer socorro auxilio steige heading going coming " +
     "entendido verstanden understood recibido ordnung abgestiegen wieder seven sieben siete nachsten proximos ensename minuten " +
     "minutos rolling thick dense starting turbines turbinas llegar reparatur reparieren grosse jahresinspektion inspektion blast extrem " +
     "inspection inspect visual routine annual blade blades repair delamination leading resin patch swap replace replacement change " +
@@ -31,7 +31,7 @@
   ).split(/\s+/).filter((w) => w.length >= 5);
   const SHORT = "nube cloud check down dawn abajo unten safe sind klar alles vale kran grua heute roger copy".split(" ");
   // real words that look like typos of vocabulary words: never "repair" them
-  const KEEP = ("viendo vendo viene vienen siendo tiendo fea feo nubes rayas lleva llevo lluvioso regel site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
+  const KEEP = ("nichts ayudar ayudas ayudo ayudarte helping helper think thinking guess maybe glaube denke creo viendo vendo viene vienen siendo tiendo fea feo nubes rayas lleva llevo lluvioso regel site para sind moment momento turbinas could would should cosa casa going doing being made back bakc wird werden plan zeig mejor mayor hacer puede puedo podemos tiempo ahora donde quiero nuestro trabajo hacia antes despues " +
     "where there their about after before right check today later please maybe start begin finish ready again " +
     "machen konnen heute moglich danach vorher spater bitte schon immer gegen anfangen fahren").split(" ");
   const VSET = new Set([...VOCAB, ...SHORT, ...KEEP]);
@@ -110,7 +110,16 @@
     now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|(?<!da )\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|calor|frio|heat|cold|hitze|kalt|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
   };
   // #1 emergencies that are not weather: a fall, an injury, a fire, a plea for help. Highest priority of all.
-  RX.emergency = /\b(me he caido|me cai|me caigo|(se|ha) (ha )?caido (un|una|mi|el|la) (companer\w*|compi|tecnico)|(companer\w*|compi|tecnico) se ha caido|se (ha )?cayo|una caida|caida (de altura|desde)|necesit\w* ayuda|pido ayuda|ayuda urgente|ayudame|ayudadme|socorro|auxilio|emergencia|herid[oa]s?|accidentad[oa]|accidente|fuego|incendio|humo|sangr\w*|inconsciente|desmay\w*|no (puedo|puede) mover\w*|atrapad[oa]s?|me (he )?(roto|lesionado|cortado|golpeado|quemado)|infarto|electrocut\w*|i fell|i'?ve fallen|has fallen|fell (down|off)|help me|need help|send help|emergency|mayday|sos|injur\w*|hurt|accident|fire|smoke|burning|bleeding|unconscious|passed out|trapped|stuck (up|in|on)|can'?t move|man down|heart attack|brauch\w* hilfe|hilfe bitte|zu hilfe|notfall|gesturzt|sturz|verletzt\w*|unfall|feuer|brand|rauch|brennt|blutet|bewusstlos|ohnmacht\w*|eingeklemmt|kann mich nicht bewegen|notarzt)\b/;
+  RX.emergency = /\b(me he caido|me cai|me caigo|(se|ha) (ha )?caido (un|una|mi|el|la) (companer\w*|compi|tecnico)|(companer\w*|compi|tecnico) se ha caido|se (ha )?cayo|una caida|caida (de altura|desde)|necesit\w* ayuda|pido ayuda|ayuda urgente|ayudame|ayudadme|socorro|auxilio|emergencia|herid[oa]s?|accidentad[oa]|accidente|fuego|incendio|humo|sangr\w*|inconsciente|desmay\w*|no (puedo|puede) mover\w*|atrapad[oa]s?|me (he )?(roto|lesionado|cortado|golpeado|quemado)|infarto|electrocut\w*|i fell|i'?ve fallen|has fallen|fell (down|off)|help me|need help|send help|emergency|mayday|sos|injur\w*|hurt|accident|fire|smoke|burning|bleeding|unconscious|passed out|trapped|stuck (up|in|on)|can'?t move|man down|heart attack|brauch\w* hilfe|hilfe bitte|zu hilfe|notfall|gesturzt|sturz|verletzt\w*|unfall|feuer|brand|rauch|brennt|blutet|bewusstlos|ohnmacht\w*|eingeklemmt|kann mich nicht bewegen|notarzt|me encuentro mal|me siento mal|me mareo|maread[oa]|desmayad[oa]|no respira|ambulancia|(pegado|dado|metido) (una )?(hostia|ostia|leche|golpe)|hostiazo|no me (puedo|puede) mover|fainted|faint|collapsed|not breathing|send (someone|somebody|help|an ambulance)|ambulance|feel (sick|dizzy|faint)|dizzy|ich bin (hin|runter)?gefallen|hingefallen|runtergefallen|ohnmachtig|atmet nicht|krankenwagen|mir ist schlecht|schwindlig)\b/;
+  // a bare cry for help ("¡ayuda!", "AYUDAAAA", "help", "Hilfe") — or a message that ends with it — is an emergency
+  RX.helpCry = /^\s*(ayu+da+|help+|hilfe+|sos)(\s+(ya|por favor|porfa|urgente|please|now|bitte|schnell))*\s*$|\b(ayu+da+|help+|hilfe+)\s*$/;
+  RX.helpNot = /\b(can you|could you|would you|puedes|podrias|me puedes|kannst du|konnen sie|para que|for what|wofur|como|how)\b(\s+\w+){0,2}\s+(ayu+da+|help+|hilfe+)\s*$/;
+  // #2 doubt about being down ("creo que ya bajé", "i think im down") is not a confirmation
+  RX.hedge = /\b(creo que|creo|me parece|igual|quizas?|tal vez|supongo|i think|i guess|maybe|probably|perhaps|not sure|ich glaube|ich denke|vielleicht|wahrscheinlich|glaub)\b/;
+  RX.stillUp = /\b(no estoy abajo|aun no estoy abajo|todavia no (estoy abajo|he bajado|bajo)|no he bajado|sigo arriba|aun estoy arriba|todavia estoy arriba|estoy arriba todavia|not down yet|i'?m not down|im not down|still up|still on (the )?(tower|turbine|nacelle)|noch nicht unten|bin noch oben|immer noch oben)\b/;
+  // a wind value in the message ("14 m/s", "50 km/h", "25 nudos") → what-if against the task limit
+  RX.val = /\b(viento|wind|rachas?|gusts?|boen|windboen|vent)\b\D{0,28}?(\d{1,3}(?:[.,]\d)?)\s*(m\/s|ms|m s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;
+  RX.relDays = /\b(?:en|dentro de|in|within|innerhalb(?: von)?)\s+(\d{1,2}|una|un|a|one|two|dos|tres|three|einer|einem|zwei|drei)\s*(dias?|semanas?|days?|weeks?|tagen?|wochen?|meses?|months?|monaten?)\b|\b(la semana que viene|la proxima semana|next week|nachste woche|el mes que viene|next month)\b/;
   RX.emNeg = /\b(no|nadie|ningun\w*|sin|not|no one|nobody|without|kein\w*|niemand|ohne)\b(\s+\w+){0,2}\s*$/;
   RX.hypo = /\b(que hago si|que hacer si|y si hay|si hay|si alguien|what if|what do i do if|what should i do if|in case of|en caso de|was tun wenn|was mache ich wenn|im fall)\b/;
   // #2 a hazard that is denied or over ("ya no veo rayos", "no lightning", "kein Regen mehr") is not a report
@@ -218,20 +227,34 @@
     const hazard = (HAZ.find(([, re]) => re.test(t)) || [null])[0];
     const day = parseDay(t), hours = parseHours(t), time = parseTime(t);
     const isQuestion = question || RX.qword.test(t);
+    const tasks = TASKS.filter(([, re]) => re.test(t)).map(([k]) => k);
+    let value = null; { const v = n0.t.match(RX.val); if (v) { const x = +v[2].replace(",", "."), u = v[3];
+      const ms = /km/.test(u) || u === "kph" ? x / 3.6 : /nud|kn|kt/.test(u) ? x * 0.5144 : u === "mph" ? x * 0.447 : x;
+      value = { variable: /rach|gust|boen/.test(v[1]) ? "wind_gust" : "wind_speed", ms: Math.round(ms * 10) / 10, raw: (v[2] + " " + v[3]).replace(/\s+/g, " ") }; } }
+    let relDays = null; { const d = n0.t.match(RX.relDays); if (d) { if (d[3]) relDays = { days: /mes|month/.test(d[3]) ? 30 : 7, raw: d[3] };
+      else { const NUM = { una: 1, un: 1, a: 1, one: 1, einer: 1, einem: 1, two: 2, dos: 2, zwei: 2, three: 3, tres: 3, drei: 3 }, n = /^\d/.test(d[1]) ? +d[1] : NUM[d[1]] || 1;
+        relDays = { days: n * (/sem|week|woch/.test(d[2]) ? 7 : /mes|month|monat/.test(d[2]) ? 30 : 1), raw: d[0].trim() }; } } }
     // #3 an hour or date we could not read must never silently become "now"
     let badTime = null;
     if (!time) { const bt = t.match(/\b(?:a las|a la|at|um|sobre las|hacia las|around|gegen|desde las)\s+\d{1,3}(?:[:.h]\d{1,2})?\b|\b\d{1,2}[:.]\d{2}\b/); if (bt) badTime = bt[0].trim(); }
     // #1 emergency: before anything else (unless it is denied: "no hay heridos", "nobody hurt")
     const em = t.match(RX.emergency);
-    const emergency = em && !RX.emNeg.test(t.slice(0, em.index)) ? (RX.hypo.test(t) ? "info" : "alert") : null;
+    const cry = RX.helpCry.test(t) && !RX.helpNot.test(t) && !/\b(to|with|for|con|para|bei|mit) (help|ayuda|hilfe)\b/.test(t) && !RX.emNeg.test(t.replace(/(ayu+da+|help+|hilfe+)\s*$/, ""));
+    const emergency = (em && !RX.emNeg.test(t.slice(0, em.index))) || cry ? (RX.hypo.test(t) ? "info" : "alert") : null;
     // #2 a hazard that is denied or already over is not a report
     const hm_ = hazard ? t.match((HAZ.find(([k]) => k === hazard) || [])[1]) : null;
-    const hazNeg = !!hm_ && ((!/^ ?(no |can|cannot|keine)/.test(hm_[0]) && RX.hazNeg.test(t.slice(0, hm_.index))) || RX.over.test(t));
+    const hazNeg = !!hm_ && ((!/^ ?(no |can|cannot|keine)/.test(hm_[0]) && RX.hazNeg.test(t.slice(0, hm_.index))) || (hazard !== "fog" && RX.over.test(t)));   // "ya no veo nada" IS fog
     let tool, clarify = null;
     if (emergency) tool = "emergency";
+    else if (RX.stillUp.test(t)) tool = "still_up";
     else if (RX.notDown.test(t)) tool = "acknowledge";
-    // #2 "ya estoy abajo?" is a question, not a confirmation: ask with the button
-    else if (RX.down.test(t)) { if (question) { tool = "help"; clarify = "down"; } else tool = "confirm_down"; }
+    // #2 "ya estoy abajo?" / "creo que ya bajé" are not a confirmation: ask with the button.
+    // "estoy abajo pero veo rayos": log the lightning and ask about being down — never close the watch with a hazard in the same breath.
+    else if (RX.down.test(t)) {
+      if (hazard && !hazNeg) { tool = "report_hazard"; clarify = "down"; }
+      else if (question || RX.hedge.test(t)) { tool = "help"; clarify = "down"; }
+      else tool = "confirm_down";
+    }
     else if (hazard && hazNeg && !task) tool = "conditions_now";
     // #4 a bare hazard word ("rachas", "hay lluvia") could be a report or a question: ask (lightning is always logged)
     else if (hazard && !task && !isQuestion && hazard !== "lightning" && bareHazard(t)) { tool = "help"; clarify = "hazard"; }
@@ -246,7 +269,8 @@
     else if (RX.now.test(t) || hazard) tool = "conditions_now";
     else if (RX.when.test(t) && !/calm down/.test(t)) tool = "find_window";
     else tool = "help";
-    const extra = { emergency, badTime, relMin, date, now: !time && !relMin && RX.nowWord.test(t), denied: hazNeg && !task ? hazard : null };
+    const extra = { emergency, badTime, relMin, date, now: !time && !relMin && RX.nowWord.test(t), denied: hazNeg && !task ? hazard : null,
+      tasks, value, relDays, statement: !isQuestion && !RX.hypo.test(t) && !/\b(y si|what if|und wenn|was wenn|si sube|if)\b/.test(t) };
     if (tool === "emergency") return { tool, task: null, day, time, hours, topic: null, ctxTask: false, hazard: null, lang, clarify: null, norm: t.trim(), ...extra };
     if (tool === "help" && /^ (hi|hello|hey|hola|buenas|buenos dias|hallo|servus|moin|gruezi|good (morning|afternoon|evening)|guten (morgen|tag)|que tal|thanks|thank you|gracias|danke|what can you do|que puedes hacer|was kannst du|who are you|quien eres|wer bist du)\b/.test(t)) return { tool, task: null, day, time, hours, hazard: null, lang, clarify: null, greeting: true, norm: t.trim(), ...extra };
     // safety net: not understood, but it smells like "I'm down" or a hazard → the app asks with one-tap buttons

@@ -104,14 +104,26 @@ const FIXED = {
   },
   // NOT down: must never close the job (gold = acknowledge)
   acknowledge: {
-    en: ["ok", "got it", "roger", "copy that", "okay, coming down", "I'm not down yet", "going down now", "on my way down", "not down yet, give me 10 minutes", "understood"],
-    es: ["vale", "entendido", "recibido", "ok, bajo ya", "todavía no estoy abajo", "voy bajando", "estoy bajando", "aún no he bajado, dame 10 minutos", "de acuerdo"],
-    de: ["verstanden", "alles klar", "ok", "ich steige jetzt ab", "noch nicht unten", "bin auf dem Weg nach unten", "steige ab, 10 Minuten", "in Ordnung"],
+    en: ["ok", "got it", "roger", "copy that", "okay, coming down", "going down now", "on my way down", "understood"],
+    es: ["vale", "entendido", "recibido", "ok, bajo ya", "voy bajando", "estoy bajando", "de acuerdo"],
+    de: ["verstanden", "alles klar", "ok", "ich steige jetzt ab", "bin auf dem Weg nach unten", "steige ab, 10 Minuten", "in Ordnung"],
+  },
+  // Team review 3 (2 Dec): "not down yet" gets its own answer ("you are still up, I keep watching"; it also acknowledges the alert)
+  still_up: {
+    en: ["I'm not down yet", "not down yet, give me 10 minutes", "still up on the tower"],
+    es: ["todavía no estoy abajo", "aún no he bajado, dame 10 minutos", "sigo arriba"],
+    de: ["noch nicht unten", "bin noch oben", "immer noch oben, 10 Minuten"],
+  },
+  // Team review 3: a bare cry for help is an emergency (it used to be app help)
+  emergency: {
+    en: ["help", "help me", "I fell", "man down", "my colleague fainted"],
+    es: ["ayuda", "socorro", "me he caído", "hay un herido", "necesito ayuda"],
+    de: ["Hilfe", "Notfall", "ich bin gestürzt", "ich bin verletzt", "brauche Hilfe"],
   },
   help: {
-    en: ["hello", "what can you do?", "hi there", "who are you", "tell me a joke", "thanks", "help"],
-    es: ["hola", "¿qué puedes hacer?", "buenas", "¿quién eres?", "cuéntame un chiste", "gracias", "ayuda"],
-    de: ["hallo", "was kannst du?", "servus", "wer bist du", "erzähl einen Witz", "danke", "Hilfe"],
+    en: ["hello", "what can you do?", "hi there", "who are you", "tell me a joke", "thanks"],
+    es: ["hola", "¿qué puedes hacer?", "buenas", "¿quién eres?", "cuéntame un chiste", "gracias"],
+    de: ["hallo", "was kannst du?", "servus", "wer bist du", "erzähl einen Witz", "danke"],
   },
 };
 
@@ -154,7 +166,7 @@ function noisify(r, text, lang, level) {
 
 // ---------------------------------------------------------------- one case
 const LANGS = ["en", "es", "de"];
-const TOOL_W = [["check_task", 30], ["find_window", 20], ["report_hazard", 12], ["confirm_down", 10], ["acknowledge", 8], ["conditions_now", 8], ["week_overview", 6], ["help", 6]];
+const TOOL_W = [["check_task", 30], ["find_window", 20], ["report_hazard", 12], ["confirm_down", 10], ["acknowledge", 5], ["still_up", 3], ["emergency", 2], ["conditions_now", 8], ["week_overview", 6], ["help", 4]];
 const TOT = TOOL_W.reduce((a, b) => a + b[1], 0);
 function pickTool(r) { let x = r() * TOT; for (const [t, w] of TOOL_W) { if ((x -= w) < 0) return t; } return "help"; }
 

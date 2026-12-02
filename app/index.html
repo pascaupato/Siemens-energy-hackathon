@@ -535,6 +535,8 @@ async function doAsk(text, fromButton) {
   if (r.intent.tool === "emergency") {
     if (r.emergency) beep("crit");
     addMsg("ai", r.text, { status: r.emergency ? "NO_GO" : null, by: r.by, byLabel: r.byLabel, ms, buttons: [[tA("call112"), () => { location.href = "tel:112"; }]] });
+  } else if (r.intent.tool === "report_hazard" && r.intent.clarify === "down") {   // "estoy abajo pero veo rayos": warning logged, being down needs the button
+    beep("warn"); addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, buttons: [[tA("yesDown"), () => doAsk(tA("down"), true)], [tA("no"), () => {}]] }); renderJob();
   } else if (r.intent.tool === "help" && r.intent.clarify === "down") {
     addMsg("ai", tA("askDown"), { by: r.by, byLabel: r.byLabel, buttons: [[tA("yesDown"), () => doAsk(tA("down"), true)], [tA("no"), () => {}]] });
   } else if (r.intent.tool === "help" && r.intent.clarify === "signs") {

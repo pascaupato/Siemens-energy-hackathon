@@ -313,7 +313,11 @@
       farDate: "I have no forecast for {x}: only the next 7 days. Say today, tomorrow or a weekday.",
       askDown: "Are you down? Confirm with the button — then ground control stops watching you.",
       askHaz: "Is that a warning ({h}) or a question? If you are seeing it up there, tap “It's a warning”.",
-      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", unknown: "There is nobody called {x} in the crew. The crew: {list}." },
+      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", stillUp: "OK, you are still up: I keep watching. When you are down, say “I'm down”.",
+      dateIs: "{x} is {d}. ", outHours: "{t} is outside the working day ({a}:00–{b}:00). Work outside it needs a special permit — ask me for a time within the working day.",
+      valOk: "With {what} of {raw}{conv}: within the {task} limit ({op} {lim} m/s). The real forecast decides the rest.", valBad: "With {what} of {raw}{conv}: NO-GO for {task} (limit {op} {lim} m/s).",
+      valNoLimit: "{task} has no {what} limit.", valLogged: "{raw}{conv} is above the {task} limit ({op} {lim} m/s): logged as a warning. ", valWithin: "{raw}{conv}: within the {task} limit ({op} {lim} m/s), no warning logged. Tell me if it goes above {lim} m/s.",
+      wind: "wind", gust: "gusts", dayWx: "{d} (working day): wind up to {w} m/s, gusts up to {g} m/s, rain {r} mm, lightning risk up to {l} %.", unknown: "There is nobody called {x} in the crew. The crew: {list}." },
     es: { hi: "Hola {n}. ", hiMgr: "Hola. ", helpMgr: "Pregúntame por el equipo: «¿Quién puede hacer la grúa mañana?», «¿Qué hace Ben hoy?», «¿Cómo está el equipo?» — o por cualquier tarea y hora, como un técnico.",
       helpTech: "También: «¿Qué tengo hoy?»", notCert: "Ojo, {n}: no tienes la certificación de {task}. Esto es solo la previsión — habla con el jefe de parque.",
       noOrders: "Todavía no hay órdenes de trabajo cargadas.", planNone: "{n}: nada previsto {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nada {day}; lo siguiente: ",
@@ -327,7 +331,11 @@
       farDate: "Para {x} no tengo previsión: solo los próximos 7 días. Dime hoy, mañana o un día de la semana.",
       askDown: "¿Estás abajo? Confírmalo con el botón — así tierra deja de vigilarte.",
       askHaz: "¿Es un aviso ({h}) o una pregunta? Si lo estás viendo ahí arriba, pulsa «Es un aviso».",
-      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", unknown: "No hay nadie llamado {x} en el equipo. El equipo: {list}." },
+      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", stillUp: "Vale, sigues arriba: te sigo vigilando. Cuando bajes, di «estoy abajo».",
+      dateIs: "El {x} es {d}. ", outHours: "Las {t} están fuera de la jornada ({a}:00–{b}:00). Trabajar fuera de jornada necesita autorización especial — pregúntame por una hora dentro de la jornada.",
+      valOk: "Con {what} de {raw}{conv}: dentro del límite de {task} ({op} {lim} m/s). El resto lo decide la previsión real.", valBad: "Con {what} de {raw}{conv}: NO-GO para {task} (límite {op} {lim} m/s).",
+      valNoLimit: "{task} no tiene límite de {what}.", valLogged: "{raw}{conv} supera el límite de {task} ({op} {lim} m/s): registrado como aviso. ", valWithin: "{raw}{conv}: dentro del límite de {task} ({op} {lim} m/s), no registro aviso. Avísame si pasa de {lim} m/s.",
+      wind: "viento", gust: "rachas", dayWx: "{d} (jornada): viento hasta {w} m/s, rachas hasta {g} m/s, lluvia {r} mm, riesgo de rayos hasta {l} %.", unknown: "No hay nadie llamado {x} en el equipo. El equipo: {list}." },
     de: { hi: "Hallo {n}. ", hiMgr: "Hallo. ", helpMgr: "Frag mich zum Team: „Wer kann morgen den Kranhub machen?“, „Was macht Ben heute?“, „Wie steht das Team?“ — oder wie ein Techniker nach Aufgabe und Uhrzeit.",
       helpTech: "Auch: „Was habe ich heute?“", notCert: "Achtung, {n}: Du bist für {task} nicht zertifiziert. Das ist nur die Prognose — sprich mit der Parkleitung.",
       noOrders: "Noch keine Arbeitsaufträge geladen.", planNone: "{n}: {day} nichts geplant.", planHead: "{n} · {day}: ", planNext: "{n}: {day} nichts; als Nächstes: ",
@@ -341,7 +349,11 @@
       farDate: "Für {x} habe ich keine Prognose: nur die nächsten 7 Tage. Sag heute, morgen oder einen Wochentag.",
       askDown: "Bist du unten? Bestätige mit dem Knopf — dann überwacht dich die Leitstelle nicht mehr.",
       askHaz: "Ist das eine Warnung ({h}) oder eine Frage? Wenn du es oben siehst, tipp auf „Ist eine Warnung“.",
-      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", unknown: "Im Team gibt es niemanden namens {x}. Das Team: {list}." },
+      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", stillUp: "OK, du bist noch oben: ich überwache weiter. Wenn du unten bist, sag „Ich bin unten“.",
+      dateIs: "Der {x} ist {d}. ", outHours: "{t} liegt außerhalb der Arbeitszeit ({a}:00–{b}:00). Dafür braucht es eine Sondergenehmigung — frag mich nach einer Uhrzeit innerhalb der Arbeitszeit.",
+      valOk: "Bei {what} von {raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s). Den Rest entscheidet die echte Prognose.", valBad: "Bei {what} von {raw}{conv}: NO-GO für {task} (Limit {op} {lim} m/s).",
+      valNoLimit: "{task} hat kein Limit für {what}.", valLogged: "{raw}{conv} liegt über dem Limit für {task} ({op} {lim} m/s): als Warnung eingetragen. ", valWithin: "{raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s), keine Warnung. Sag Bescheid, wenn es über {lim} m/s geht.",
+      wind: "Wind", gust: "Böen", dayWx: "{d} (Arbeitszeit): Wind bis {w} m/s, Böen bis {g} m/s, Regen {r} mm, Blitzrisiko bis {l} %.", unknown: "Im Team gibt es niemanden namens {x}. Das Team: {list}." },
   };
 
   // ------------------------------------------------------------------ guardrail for LLM-worded answers
@@ -468,6 +480,7 @@
         return { text: L().ack };
       },
       help() { return { text: L().help }; },
+      still_up(it, now) { tools.acknowledge(it, now); return { text: TL().stillUp }; },   // also stops the alert escalating, as before
       // #1 not weather, but someone hurt / a fire / a plea for help: critical alert to ground + "call 112"
       emergency(it, now) {
         if (it.emergency === "info") return { text: TL().emInfo };
@@ -552,6 +565,13 @@
       if (crewQ) return { tool: "team_status" };
       if (mine) return isMgr() ? { tool: "team_status" } : { tool: "worker_plan", worker: user ? user.id : null, day: kw.day };
       return null;
+    }
+    function dayWeather(it, now) {   // "¿qué tiempo hará mañana?": the working day of that day, not now
+      const [a0] = dayRange(it, now), [a, b] = pack.settings.workday || [6, 20], mx = { w: -1, g: -1, r: 0, l: -1 };
+      for (let t = a0 + a * H; t < a0 + b * H; t += 10 * MIN) { const v = E.valuesAt(pack, t);
+        mx.w = Math.max(mx.w, v.wind_speed ?? -1); mx.g = Math.max(mx.g, v.wind_gust ?? -1); mx.r += (v.precipitation || 0) / 6; mx.l = Math.max(mx.l, v.lightning ?? -1); }
+      const d = dayWord(a0, now);
+      return { text: fill(TL().dayWx, { d: d.charAt(0).toUpperCase() + d.slice(1), w: fmtNum(mx.w), g: fmtNum(mx.g), r: fmtNum(mx.r), l: fmtNum(mx.l) }) };
     }
     function modelTeamIntent(it, text) {
       const crew = (team() || {}).crew || [];
@@ -648,6 +668,43 @@
         const off = Math.round((target - today) / (24 * H));
         if (off < 0 || off > 6) return done({ ...kw, tool: "help" }, { text: fill(TL().farDate, { x: kw.date.raw }) });
         kw.day = off === 0 ? "today" : off === 1 ? "tomorrow" : off === 2 ? "day_after" : ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(target + 12 * H).getUTCDay()];
+        kw.dateEcho = fill(TL().dateIs, { x: kw.date.raw, d: dayWord(target, now) });   // say which day we understood
+      }
+      if (!SAFE.includes(kw.tool) && kw.relDays) {   // "dentro de 3 semanas", "in 2 days", "next week"
+        if (kw.relDays.days > 6) return done({ ...kw, tool: "help" }, { text: fill(TL().farDate, { x: kw.relDays.raw }) });
+        const at = now + kw.relDays.days * 24 * H, off = kw.relDays.days;
+        kw.day = off === 0 ? "today" : off === 1 ? "tomorrow" : off === 2 ? "day_after" : ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(at).getUTCDay()];
+        if (kw.tool === "week_overview" || kw.tool === "help") kw.tool = "check_task";
+      }
+      // a wind value in the message: compare it with the task limit (what-if), or judge a reported value before logging it
+      if (kw.value && kw.tool !== "emergency" && kw.tool !== "confirm_down") {
+        const tid = kw.task || ctx.task || (st.job && st.job.task) || st.lastTask, task = tid && pack.tasks[tid];
+        if (task) {
+          const rule = task.rules.find((r) => r.variable === kw.value.variable) || (kw.value.variable === "wind_speed" && task.rules.find((r) => r.variable === "wind_gust"));
+          const what = (rule || {}).variable === "wind_gust" ? TL().gust : TL().wind;
+          const conv = /m ?\/? ?s|ms/.test(kw.value.raw) ? "" : ` (${fmtNum(kw.value.ms)} m/s)`;
+          const P = { what, raw: kw.value.raw, conv, task: shortName(tid) };
+          if (!rule) return done({ ...kw, tool: "help" }, { text: fill(TL().valNoLimit, P) });
+          const ok = rule.op === "<" ? kw.value.ms < rule.limit : rule.op === "<=" ? kw.value.ms <= rule.limit : rule.op === ">" ? kw.value.ms > rule.limit : kw.value.ms >= rule.limit;
+          Object.assign(P, { op: rule.op, lim: fmtNum(rule.limit) });
+          if (kw.tool === "report_hazard" && kw.statement) {
+            if (ok) return done({ ...kw, tool: "help" }, { text: fill(TL().valWithin, P) });
+            const rr = tools.report_hazard({ ...kw, hazard: "wind" }, now);
+            return done({ ...kw, hazard: "wind" }, { ...rr, text: fill(TL().valLogged, P) + rr.text });
+          }
+          if (kw.tool !== "report_hazard") return done({ ...kw, tool: "what_if", task: tid }, { text: fill(ok ? TL().valOk : TL().valBad, P), status: ok ? null : "NO_GO" });
+        }
+      }
+      // two tasks in one message ("la inspección y la grúa a las 10"): answer each one
+      if (!SAFE.includes(kw.tool) && kw.tasks && kw.tasks.length > 1 && ["check_task", "find_window", "help"].includes(kw.tool)) {
+        const parts = String(text).split(/\s+(?:y|e|and|und|plus)\s+|[,;]\s*/i).map((x) => parseKeywords(x, st.lang)).filter((x) => x.task);
+        const seen = new Set(), jobs = parts.filter((x) => !seen.has(x.task) && seen.add(x.task));
+        if (jobs.length > 1) {
+          const tool = kw.tool === "find_window" ? "find_window" : "check_task", rs = jobs.map((x) => tools[tool]({ ...x, tool, time: x.time || kw.time, day: x.day || kw.day, hours: x.hours || null }, now));
+          const rank = { NO_GO: 3, NO_DATA: 2, DELAY: 1, GO: 0 }, worst = rs.map((x) => x.status).sort((a, b) => (rank[b] || 0) - (rank[a] || 0))[0];
+          st.frame = null; st.lastTask = jobs[jobs.length - 1].task;
+          return done({ ...kw, tool, task: jobs[0].task }, { text: rs.map((x, i) => shortName(jobs[i].task) + ": " + x.text).join("\n"), status: worst });
+        }
       }
       if (kw.relMin) {   // "en 30 min", "in 2 hours" → a clock time, rounded up to 10 min
         const at = Math.ceil((now + kw.relMin * MIN) / (10 * MIN)) * 10 * MIN, [y, mo, d] = E.localParts(now, tz), [y2, mo2, d2] = E.localParts(at, tz);
@@ -729,7 +786,14 @@
         else st.pending = { tool: it.tool, day: it.day, time: it.time, hours: it.hours };   // we will ask "which task?"
       }
       st.history.push(text); st.history = st.history.slice(-4);
-      const res = tools[it.tool](it, now);
+      // a start time outside the working day is not checked as if it were normal
+      if (it.tool === "check_task" && it.time) {
+        const [a, b] = pack.settings.workday || [6, 20], h = +it.time.split(":")[0] + (+it.time.split(":")[1]) / 60;
+        if (h < a || h >= b) return Object.assign({ intent: { ...it, tool: "help" }, by, byLabel: L().by[by] }, { text: fill(TL().outHours, { t: it.time, a: String(a).padStart(2, "0"), b: b }) });
+      }
+      const res = it.tool === "conditions_now" && it.day && it.day !== "today" ? dayWeather(it, now) : tools[it.tool](it, now);
+      if (kw.dateEcho) res.text = kw.dateEcho + res.text;
+      if (it.tool === "report_hazard" && it.clarify === "down") res.text += " " + TL().askDown;
       if (it.tool === "help" && it.clarify === "down") res.text = TL().askDown;
       else if (it.tool === "help" && it.clarify === "hazard") res.text = fill(TL().askHaz, { h: L().hz[it.hazard] || it.hazard });
       else if (it.tool === "help" && !it.greeting && !it.clarify && res.text === L().help) res.text += " " + TL().help112;
