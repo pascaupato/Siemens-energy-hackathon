@@ -1,0 +1,63 @@
+{
+ "id": "major_corrective",
+ "name": {
+  "en": "Major corrective maintenance",
+  "es": "Mantenimiento correctivo mayor",
+  "de": "Große Instandsetzung"
+ },
+ "short": {
+  "en": "Major repair",
+  "es": "Correctivo",
+  "de": "Instandsetzung"
+ },
+ "role": "manager",
+ "priority": "high",
+ "min_hours": 5.0,
+ "working_hours_utc": [
+  8,
+  17
+ ],
+ "conditions": [
+  {
+   "variable": "wind_speed",
+   "op": "<=",
+   "limit": 12.0
+  },
+  {
+   "variable": "wind_gust",
+   "op": "<=",
+   "limit": 15.0
+  },
+  {
+   "variable": "lightning",
+   "op": "<",
+   "limit": 25.0
+  },
+  {
+   "variable": "precipitation",
+   "op": "<",
+   "limit": 1.0
+  },
+  {
+   "variable": "blade_ice",
+   "op": "<=",
+   "limit": 0.0
+  },
+  {
+   "variable": "temperature",
+   "op": "<",
+   "limit": 32.0
+  },
+  {
+   "variable": "temperature",
+   "op": ">",
+   "limit": -5.0
+  },
+  {
+   "variable": "humidity",
+   "op": "<",
+   "limit": 95.0
+  }
+ ],
+ "source": "HackSTEM challenge details (organisers, 2 Dec 2026); same values as config/thresholds.csv"
+}

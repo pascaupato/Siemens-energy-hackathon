@@ -1,0 +1,63 @@
+{
+ "id": "site_access",
+ "name": {
+  "en": "Site access & work authorisation",
+  "es": "Acceso al parque y autorización",
+  "de": "Zugang & Arbeitsfreigabe"
+ },
+ "short": {
+  "en": "Site access",
+  "es": "Acceso",
+  "de": "Zugang"
+ },
+ "role": "manager",
+ "priority": "critical",
+ "min_hours": 9.0,
+ "working_hours_utc": [
+  8,
+  17
+ ],
+ "conditions": [
+  {
+   "variable": "wind_speed",
+   "op": "<=",
+   "limit": 15.0
+  },
+  {
+   "variable": "wind_gust",
+   "op": "<=",
+   "limit": 20.0
+  },
+  {
+   "variable": "lightning",
+   "op": "<",
+   "limit": 75.0
+  },
+  {
+   "variable": "precipitation",
+   "op": "<",
+   "limit": 2.0
+  },
+  {
+   "variable": "blade_ice",
+   "op": "<=",
+   "limit": 0.0
+  },
+  {
+   "variable": "temperature",
+   "op": "<",
+   "limit": 32.0
+  },
+  {
+   "variable": "temperature",
+   "op": ">",
+   "limit": -10.0
+  },
+  {
+   "variable": "humidity",
+   "op": "<",
+   "limit": 99.0
+  }
+ ],
+ "source": "HackSTEM challenge details (organisers, 2 Dec 2026); same values as config/thresholds.csv"
+}

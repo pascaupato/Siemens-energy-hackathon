@@ -1,0 +1,63 @@
+{
+ "id": "blade_replacement",
+ "name": {
+  "en": "Blade replacement",
+  "es": "Cambio de pala",
+  "de": "Blatttausch"
+ },
+ "short": {
+  "en": "Blade swap",
+  "es": "Cambio pala",
+  "de": "Blatttausch"
+ },
+ "role": "technician",
+ "priority": "critical",
+ "min_hours": 5.0,
+ "working_hours_utc": [
+  8,
+  17
+ ],
+ "conditions": [
+  {
+   "variable": "wind_speed",
+   "op": "<=",
+   "limit": 11.0
+  },
+  {
+   "variable": "wind_gust",
+   "op": "<=",
+   "limit": 12.0
+  },
+  {
+   "variable": "lightning",
+   "op": "<",
+   "limit": 25.0
+  },
+  {
+   "variable": "precipitation",
+   "op": "<",
+   "limit": 0.5
+  },
+  {
+   "variable": "blade_ice",
+   "op": "<=",
+   "limit": 0.0
+  },
+  {
+   "variable": "temperature",
+   "op": "<",
+   "limit": 30.0
+  },
+  {
+   "variable": "temperature",
+   "op": ">",
+   "limit": -5.0
+  },
+  {
+   "variable": "humidity",
+   "op": "<",
+   "limit": 92.0
+  }
+ ],
+ "source": "HackSTEM challenge details (organisers, 2 Dec 2026); same values as config/thresholds.csv"
+}

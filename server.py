@@ -16,7 +16,9 @@ Access keys (header X-FSA-Key) — one key per person, so the server knows who i
 
 Endpoints (all need a key except /api/health; static files do not, so the app still opens offline)
   GET  /api/health                          → {ok, contract, agent_providers}   (no key)
-  POST /api/chat     {messages, provider?, now?} → one new assistant message from the server agent (docs/INTERFACES.md §10)
+  POST /api/chat     {messages, provider?, now?, site?} → one new assistant message from the server agent (INTERFACES §10)
+  GET  /api/checker?job=a,b&site=&now=&from=&to=|hours=&refresh=1 → rows of the checker's can-start matrix S + go (now)
+  GET  /api/solver?job=a,b&site=&now=&from=&to=&refresh=1  → rows of the solver's conditions-met matrix OK
   GET  /api/me                              → {id, name, role}
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
@@ -104,35 +106,80 @@ def groq_intent(body: dict) -> dict | None:
     return json.loads(out["choices"][0]["message"]["content"])
 
 
-_AGENT: dict = {}
-_AGENT_LOCK = threading.Lock()
+_SITES: dict = {}
+_SITES_LOCK = threading.Lock()
 
 
-def agent_context(user: dict, now: str | None):
-    """One checker for the whole server (its matrices and the consumer's cache are shared); a context per request."""
+def sites():
+    """The server's Sites (core/sites.py): per site one LogicSolver (OK) + one Checker (S), kept while the server runs.
+    Thread-safe: every request thread shares it; the solver and the checker lock per row."""
     sys.path.insert(0, ROOT)
-    from ai.tools import Context
-    from core import checker, consumer, engine
-    from core.logic_engine import step_index, step_time
-    with _AGENT_LOCK:
-        if "checker" not in _AGENT:
-            src = consumer.local_packs_source(os.path.join(APP, "packs"))
-            _AGENT["checker"] = checker.Checker(engine.Engine(consumer.Consumer(src)))
-            site = os.environ.get("FSA_SITE")                  # "name,lat,lon"; default: the app's pack site
-            if site:
-                n, la, lo = site.split(",")
-                _AGENT["site"] = {"name": n, "lat": float(la), "lon": float(lo)}
-            else:
-                with open(os.path.join(APP, "pack.json")) as f:
-                    s = json.load(f)["site"]
-                _AGENT["site"] = {"name": s["name"], "lat": s["lat"], "lon": s["lon"]}
-    when = now or os.environ.get("FSA_NOW") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with _SITES_LOCK:
+        if "s" not in _SITES:
+            from core.sites import Sites
+            _SITES["s"] = Sites()
+        return _SITES["s"]
+
+
+def now_param(value: str | None) -> str:
+    from core.sites import Sites
     try:
-        when = step_time(step_index(when)).isoformat()
-    except Exception:  # noqa: BLE001
+        return Sites.now(value)
+    except ValueError:
         raise BadRequest(400, "now must be an ISO 8601 date-time")
-    return Context(_AGENT["checker"], _AGENT["site"], when, "manager" if user["role"] == "manager" else "tech",
-                   lock=_AGENT_LOCK)
+
+
+def agent_context(user: dict, now: str | None, site: str | None = None):
+    """A context per /api/chat request over the shared Sites."""
+    from ai.tools import Context
+    ss = sites()
+    try:
+        key = ss.key(site)
+    except KeyError as e:
+        raise BadRequest(400, str(e.args[0]))
+    return Context(ss, key, now_param(now), "manager" if user["role"] == "manager" else "tech")
+
+
+def matrix_rows(q: dict, kind: str) -> dict:
+    """GET /api/checker and /api/solver. q: job (comma list, default all), site, now, from, to, refresh=1."""
+    from core.interfaces import CONTRACT_VERSION
+    ss = sites()
+    try:
+        key = ss.key(q.get("site"))
+    except KeyError as e:
+        raise BadRequest(400, str(e.args[0]))
+    now = now_param(q.get("now"))
+    c = ss.checker(key, now)
+    jobs = [j for j in (q.get("job") or "").split(",") if j] or list(c.jobs)
+    unknown = [j for j in jobs if j not in c.jobs]
+    if unknown:
+        raise BadRequest(400, f"unknown job(s) {unknown}; jobs: {', '.join(c.jobs)}")
+    for j in jobs:
+        if q.get("refresh") == "1":
+            c.refresh(j, now)            # the phone has coverage and asks for a fresh row before it decides
+        else:
+            c.ensure(j, now)
+    a, b = q.get("from"), q.get("to")
+    if q.get("hours"):                   # hours=24 (technician) / 120 (manager): from now (or `from`) for that long
+        from core.logic_engine import step_index, step_time
+        try:
+            h = float(q["hours"])
+            assert 0 < h <= 240
+        except (ValueError, AssertionError):
+            raise BadRequest(400, "hours must be a number in (0, 240]")
+        a = a or now
+        try:
+            b = step_time(step_index(a) + int(h * 6)).isoformat()
+        except Exception:  # noqa: BLE001
+            raise BadRequest(400, "from must be an ISO 8601 date-time")
+    try:
+        rows = (c.rows if kind == "checker" else c.ok_rows)(jobs, a, b)
+    except Exception as e:  # noqa: BLE001 — pandas raises several types for a bad from/to
+        raise BadRequest(400, f"from/to must be ISO 8601 date-times ({type(e).__name__})")
+    if kind == "checker":
+        for r in rows:
+            r["go"] = c.can_start(r["job"], now)        # GO now? true / false / null (no data)
+    return {"site": key, "now": now, "contract": CONTRACT_VERSION, "rows": rows}
 
 
 class H(SimpleHTTPRequestHandler):
@@ -206,7 +253,7 @@ class H(SimpleHTTPRequestHandler):
             from ai import agent, providers
             from core.interfaces import CONTRACT_VERSION
             try:
-                ctx = agent_context(user, body.get("now"))
+                ctx = agent_context(user, body.get("now"), body.get("site"))
                 p = providers.get(body["provider"]) if body.get("provider") else None
                 out = agent.reply(body.get("messages"), ctx, p)
             except BadRequest as e:
@@ -254,6 +301,12 @@ class H(SimpleHTTPRequestHandler):
             if user["role"] != "manager":        # a technician only gets what is addressed to them (calls)
                 evs = [e for e in evs if e.get("to") == user["id"]]
             return self._json(200, {"events": evs, "next": nxt, "missed": start > since})
+        if u.path.endswith("/api/checker") or u.path.endswith("/api/solver"):
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                return self._json(200, matrix_rows(q, "checker" if u.path.endswith("/api/checker") else "solver"))
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
         if u.path.endswith("/api/pack"):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             sys.path.insert(0, ROOT)

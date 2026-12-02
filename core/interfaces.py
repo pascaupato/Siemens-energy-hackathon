@@ -1,8 +1,9 @@
 """
-Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "1.1"
+Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "2.0"
 
-    DataSource ──► DataProvider (consumer.py) ──► MatrixEngine (engine.py) ──► DecisionChecker (checker.py)
-                                                                              └──► CheckResult (check of one job)
+    DataSource ──► DataProvider (consumer.py) ──► Solver (engine.LogicSolver: OK matrix) ──► StartChecker (checker.py:
+                                                   update_row / update_all                   S matrix, refresh(job),
+                                                                                              can_start, row, check)
     server agent (ai/): ChatProvider (providers.py) ──► agent.reply ──► AgentTool (tools.py, over the classes above) ──► ChatReply
 
 Any implementation that satisfies these signatures AND the invariants in docs/INTERFACES.md can replace the
@@ -16,7 +17,7 @@ from typing import Literal as Lit, Protocol, TypedDict, runtime_checkable
 
 import numpy as np
 
-CONTRACT_VERSION = "1.1"      # 1.1: server agent (ChatProvider, AgentTool, ChatReply), docs/INTERFACES.md §10
+CONTRACT_VERSION = "2.0"      # 2.0: one OK matrix in the solver, one S matrix in the checker (was 3 matrices); 1.1: agent
 
 Status = Lit["GO", "DELAY", "NO_GO", "NO_DATA"]
 
@@ -37,18 +38,45 @@ class DataProvider(Protocol):
 
 
 @runtime_checkable
-class MatrixEngine(Protocol):
-    """engine.Engine. run() -> logic_engine.Matrix: ok (bool J x T), runs (int J x T), k0, n_data, jobs."""
-    consumer: DataProvider
-    jobs: list
-    def run(self, lat, lon, start, end, jobs: list[str] | None = None): ...
+class Solver(Protocol):
+    """engine.LogicSolver: the server's OK matrix of one site (bool J x n, columns k0 .. k1-1, rows = ids).
+    update_row(job) recomputes one row, update_all() every row, advance(now) moves the window to now's day."""
+    ids: list
+    k0: int
+    n_data: int
+    ok: np.ndarray
+    updated: dict
+    def update_row(self, job: str) -> np.ndarray: ...
+    def update_all(self) -> np.ndarray: ...
+    def advance(self, now) -> bool: ...
+    def row(self, job: str) -> np.ndarray: ...
 
 
 @runtime_checkable
-class DecisionChecker(Protocol):
-    """checker.Checker. decisions() -> (Matrix, Decisions); check() -> CheckResult."""
-    def decisions(self, lat, lon, start, end, horizon_h: float = 24): ...
-    def check(self, job: str, lat, lon, start, horizon_h: float = 24) -> "CheckResult": ...
+class StartChecker(Protocol):
+    """checker.Checker over a Solver: S matrix (bool J x n). refresh(job) updates one solver row and its S row."""
+    S: np.ndarray
+    def refresh(self, job: str | None = None, now=None) -> None: ...
+    def can_start(self, job: str, t) -> bool | None: ...
+    def row(self, job: str, start=None, end=None) -> "StartRow": ...
+    def rows(self, jobs=None, start=None, end=None) -> list: ...
+    def ok_rows(self, jobs=None, start=None, end=None) -> list: ...
+    def check(self, job: str, start, horizon_h: float | None = None) -> "CheckResult": ...
+
+
+class StartRow(TypedDict):
+    """What the phone stores per job (checker.row)."""
+    job: str
+    kind: str               # "can_start"
+    t0: str                 # ISO UTC of the first column
+    step_min: int           # 10
+    n: int
+    starts: str             # "0011…": S[job, t0 + i·10 min]
+    need_steps: int         # min_hours · 6
+    min_hours: float
+    data_until: str         # first column without data (ISO UTC)
+    updated: str | None     # when the server last recomputed this row (ISO UTC)
+    data_age_s: int | None
 
 
 class Window(TypedDict):

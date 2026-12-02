@@ -18,6 +18,7 @@ echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines 
 echo "== logic engine: consumer → engine → checker (GO/DELAY/NO-GO matrices) = old_engine"; python3 tests/test_logic_engine.py
 echo "== phone client: stored checker row = core/checker.decide, online/offline refresh"; python3 tests/test_api_client.py
 echo "== interfaces: module contracts (docs/INTERFACES.md)"; python3 tests/test_interfaces.py
+echo "== concurrency: shared solver/checker under threads, coalescing, window moves"; out=$(python3 tests/test_concurrency.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== server agent: loop, 3 tools, guards, safety bypass, providers (fake model)"; out=$(python3 tests/test_server_agent.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1

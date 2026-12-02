@@ -1,29 +1,29 @@
 """
-Tools the server agent may call. Each one is a thin, read-only wrapper over the public API of core/ (INTERFACES §3–§6):
-the model chooses WHICH tool and WITH WHAT arguments; every verdict and number comes from the engine.
+Tools the server agent may call. The agent talks ONLY to the checker of the site (core/checker.py), which is the
+single source of truth for GO / DELAY / NO-GO; the model chooses which tool and with what arguments, never a verdict.
 
-  logic_matrix(from, to, jobs?)          engine matrix as intervals: when every condition holds (ok) and when a job can start
-  check_job(job, start, horizon_h?)      checker.check: GO / DELAY / NO_GO / NO_DATA + every window in the horizon
-  job_limits(job?)                       the limits of each job (config/thresholds.csv), min window, working hours
+  checker_rows(jobs?, from?, to?)    1..n rows of the checker's S matrix ("can start here"), as intervals
+  logic_rows(jobs?, from?, to?)      1..n rows of the solver's OK matrix ("all conditions hold"), as intervals
+  can_start(job, time)               one cell of S: true / false / null (no data)
+  check_job(job, start, horizon_h?)  checker.check: GO / DELAY / NO_GO / NO_DATA, earliest start, windows
+  job_limits(job?)                   the job's conditions and minimum window (config/jobs/)
 
+Every read refreshes the rows it needs once per request (checker.refresh(job): one solver row + one S row).
 Contract (docs/INTERFACES.md §10): TOOLS maps name -> Tool(name, description, schema, fn). fn(args, ctx) -> JSON-able
-dict; bad input raises ToolError (the agent sends the message back to the model as an error result). Tools never
-write anything, never call a model, and never read weather outside the consumer. Adding a tool = add it to TOOLS,
-document it in INTERFACES §10 and test it in tests/test_agent.py.
+dict; bad input raises ToolError (sent back to the model as an error). Tools never write anything but the shared
+matrices' rows, never call a model, never read weather outside the consumer.
 """
 from __future__ import annotations
 
-import csv
-import json
 import os
 from dataclasses import dataclass, field
 from typing import Callable
 
-from core.logic_engine import step_index, step_time
+from core.logic_engine import job_specs, step_index, step_time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONFIG = os.path.join(ROOT, "config")
-MAX_RANGE_H = 5 * 24          # logic_matrix: at most 5 days per call
+JOBS_DIR = os.path.join(ROOT, "config", "jobs")
+MAX_RANGE_H = 5 * 24          # rows: at most 5 days per call
 HORIZONS = (24, 120)          # technician 24 h, site manager 5 days
 
 
@@ -33,69 +33,91 @@ class ToolError(ValueError):
 
 @dataclass
 class Context:
-    """What the tools need for one /api/chat request. Built by the server; tests build it from a pack."""
-    checker: object                         # core.checker.Checker (DecisionChecker)
-    site: dict                              # {"name", "lat", "lon"}
-    now: str                                # ISO 8601 UTC: "today" for the model
+    """What the tools need for one /api/chat request."""
+    sites: object                           # core.sites.Sites (shared server state)
+    site: str                               # site id, e.g. "suderdeich"
+    now: str                                # ISO 8601 UTC: "now" for the model and the default start
     role: str = "tech"                      # "tech" | "manager": default horizon 24 h | 120 h
-    config_dir: str = CONFIG
-    lock: object = None                     # optional threading.Lock: the server shares one checker between requests
+    jobs_dir: str = JOBS_DIR
+    refreshed: set = field(default_factory=set)   # rows already refreshed in this request
 
     @property
     def horizon_h(self) -> int:
         return 120 if self.role == "manager" else 24
+
+    def checker(self):
+        return self.sites.checker(self.site, self.now)
+
+    def fresh(self, jobs: list[str]):
+        """Refresh each row once per request (the phone's rule: ask the server for the row, then decide)."""
+        c = self.checker()
+        for j in jobs:
+            if j not in self.refreshed:
+                c.refresh(j)
+                self.refreshed.add(j)
+        return c
 
 
 @dataclass
 class Tool:
     name: str
     description: str
-    schema: dict                            # JSON Schema of the arguments (object)
+    schema: dict
     fn: Callable[[dict, Context], dict] = field(repr=False)
 
     def spec(self) -> dict:
-        """Provider-neutral spec; providers.py converts it to each API's format."""
         return {"name": self.name, "description": self.description, "input_schema": self.schema}
 
 
 # ---------------------------------------------------------------- helpers
-def _jobs(ctx: Context) -> dict:
-    with open(os.path.join(ctx.config_dir, "tasks.json"), encoding="utf-8") as f:
-        return json.load(f)
+def _specs(ctx: Context) -> dict:
+    return job_specs(ctx.jobs_dir)
 
 
-def _job(args: dict, ctx: Context, required=True) -> str | None:
-    j = args.get("job")
-    if j in (None, "") and not required:
-        return None
-    known = _jobs(ctx)
+def _job(j, ctx: Context) -> str:
+    known = _specs(ctx)
     if j not in known:
         raise ToolError(f"unknown job {j!r}; jobs: {', '.join(known)}")
     return j
 
 
-def _time(args: dict, key: str):
-    v = args.get(key)
+def _jobs(args: dict, ctx: Context) -> list[str]:
+    want = args.get("jobs")
+    if want is None:
+        return list(ctx.checker().jobs)
+    if not isinstance(want, list) or not want:
+        raise ToolError("jobs must be a non-empty list of job ids")
+    return [_job(j, ctx) for j in want]
+
+
+def _time(v, key: str):
     if not isinstance(v, str) or not v:
         raise ToolError(f"{key} is required, ISO 8601 UTC like 2025-02-22T08:00:00Z")
     try:
         return step_time(step_index(v))
-    except Exception:  # noqa: BLE001 — pandas raises several types
+    except Exception:  # noqa: BLE001
         raise ToolError(f"{key}={v!r} is not a date-time; use ISO 8601 UTC like 2025-02-22T08:00:00Z")
 
 
-def _iso(k: int) -> str:
-    return step_time(k).isoformat()
+def _range(args: dict, ctx: Context):
+    a = _time(args["from"], "from") if args.get("from") else _time(ctx.now, "now")
+    b = _time(args["to"], "to") if args.get("to") else step_time(step_index(a) + 24 * 6)
+    if b <= a:
+        raise ToolError("'to' must be after 'from'")
+    if (step_index(b) - step_index(a)) > MAX_RANGE_H * 6:
+        raise ToolError(f"at most {MAX_RANGE_H} h per call")
+    return a, b
 
 
-def _runs(row) -> list[tuple[int, int]]:
-    out, i, n = [], 0, len(row)
+def _intervals(bitstr: str, t0: str) -> list[dict]:
+    k0, out, i, n = step_index(t0), [], 0, len(bitstr)
     while i < n:
-        if row[i]:
+        if bitstr[i] == "1":
             j = i
-            while j < n and row[j]:
+            while j < n and bitstr[j] == "1":
                 j += 1
-            out.append((i, j))
+            out.append({"from": step_time(k0 + i).isoformat(), "until": step_time(k0 + j - 1).isoformat(),
+                        "steps": j - i})
             i = j
         else:
             i += 1
@@ -103,85 +125,96 @@ def _runs(row) -> list[tuple[int, int]]:
 
 
 # ---------------------------------------------------------------- tools
-def logic_matrix(args: dict, ctx: Context) -> dict:
-    a, b = _time(args, "from"), _time(args, "to")
-    ka, kb = step_index(a), step_index(b)
-    if kb <= ka:
-        raise ToolError("'to' must be after 'from'")
-    if kb - ka > MAX_RANGE_H * 6:
-        raise ToolError(f"at most {MAX_RANGE_H} h per call")
-    want = args.get("jobs") or None
-    if want is not None:
-        if not isinstance(want, list):
-            raise ToolError("jobs must be a list of job ids")
-        for j in want:
-            _job({"job": j}, ctx)
-    m = ctx.checker.engine.run(ctx.site["lat"], ctx.site["lon"], a, b, want)
-    S, nd = m.starts(), m.n_data if m.n_data is not None else m.ok.shape[1]
-    jobs = {}
-    for i, jb in enumerate(m.jobs):
-        ok = [{"from": _iso(m.k0 + x), "to": _iso(m.k0 + y), "hours": round((y - x) / 6, 2)} for x, y in _runs(m.ok[i, :nd])]
-        st = [{"from": _iso(m.k0 + x), "until": _iso(m.k0 + y - 1)} for x, y in _runs(S[i, :nd])]
-        jobs[jb.id] = {"min_hours": jb.min_hours, "all_conditions_ok": ok, "can_start": st,
-                       "ok_count": len(ok), "can_start_count": len(st)}
-    return {"site": ctx.site.get("name"), "from": _iso(ka), "to": _iso(kb), "step_min": 10,
-            "data_until": _iso(m.k0 + nd), "jobs": jobs,
-            "note": "times UTC; can_start = start at any step in [from, until] and the job's whole window fits"}
+def checker_rows(args: dict, ctx: Context) -> dict:
+    jobs, (a, b) = _jobs(args, ctx), _range(args, ctx)
+    c = ctx.fresh(jobs)
+    out = {}
+    for r in c.rows(jobs, a, b):
+        iv = _intervals(r["starts"], r["t0"])
+        out[r["job"]] = {"can_start": iv, "can_start_count": len(iv), "min_hours": r["min_hours"]}
+    return {"site": ctx.site, "from": a.isoformat(), "to": b.isoformat(), "data_until": r["data_until"], "jobs": out,
+            "note": "can_start: the job may START at any 10-min step from 'from' to 'until' and still finish its window"}
+
+
+def logic_rows(args: dict, ctx: Context) -> dict:
+    jobs, (a, b) = _jobs(args, ctx), _range(args, ctx)
+    c = ctx.fresh(jobs)
+    out = {}
+    for r in c.ok_rows(jobs, a, b):
+        iv = _intervals(r["ok"], r["t0"])
+        out[r["job"]] = {"conditions_ok": iv, "conditions_ok_count": len(iv)}
+    return {"site": ctx.site, "from": a.isoformat(), "to": b.isoformat(), "data_until": r["data_until"], "jobs": out,
+            "note": "conditions_ok: every weather condition holds at that step (no duration: use checker_rows to start)"}
+
+
+def can_start(args: dict, ctx: Context) -> dict:
+    job, t = _job(args.get("job"), ctx), _time(args.get("time"), "time")
+    v = ctx.fresh([job]).can_start(job, t)
+    return {"job": job, "time": t.isoformat(), "can_start": v,
+            "note": "null = no forecast that far" if v is None else "one cell of the checker's matrix"}
 
 
 def check_job(args: dict, ctx: Context) -> dict:
-    job = _job(args, ctx)
-    start = _time(args, "start")
+    job = _job(args.get("job"), ctx)
+    start = _time(args.get("start") or ctx.now, "start")
     h = args.get("horizon_h", ctx.horizon_h)
     if h not in HORIZONS:
         raise ToolError(f"horizon_h must be one of {HORIZONS}")
-    r = dict(ctx.checker.check(job, ctx.site["lat"], ctx.site["lon"], start, h))
-    r["job_name"] = _jobs(ctx)[job]["name"]["en"]
+    r = dict(ctx.fresh([job]).check(job, start, h))
+    r["job_name"] = _specs(ctx)[job]["name"]["en"]
     r["windows_count"] = len(r["windows"])
-    r["site"] = ctx.site.get("name")
+    r["site"] = ctx.site
     return r
 
 
 def job_limits(args: dict, ctx: Context) -> dict:
-    only = _job(args, ctx, required=False)
-    names = _jobs(ctx)
-    with open(os.path.join(ctx.config_dir, "variables.json"), encoding="utf-8") as f:
+    specs = _specs(ctx)
+    only = _job(args["job"], ctx) if args.get("job") else None
+    with open(os.path.join(ROOT, "config", "variables.json"), encoding="utf-8") as f:
+        import json
         units = {k: v.get("unit", "") for k, v in json.load(f).items() if not k.startswith("_")}
-    out: dict = {}
-    with open(os.path.join(ctx.config_dir, "thresholds.csv"), newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            r = {k.strip().lower(): (v or "").strip() for k, v in r.items()}
-            if only and r["task"] != only:
-                continue
-            j = out.setdefault(r["task"], {"name": names.get(r["task"], {}).get("name", {}).get("en", r["task"]),
-                                           "min_hours": float(r["min_window_h"]), "conditions": [],
-                                           "working_hours_utc": "08:00-17:00"})
-            j["conditions"].append({"variable": r["variable"], "op": r["operator"], "limit": float(r["limit"]),
-                                    "unit": units.get(r["variable"], "")})
+    out = {}
+    for jid, s in specs.items():
+        if only and jid != only:
+            continue
+        out[jid] = {"name": s["name"]["en"], "min_hours": s["min_hours"],
+                    "working_hours_utc": "%02d:00-%02d:00" % tuple(s["working_hours_utc"]),
+                    "conditions": [{**c, "unit": units.get(c["variable"], "")} for c in s["conditions"]]}
     return {"jobs": out, "note": "a job is safe at a step only if EVERY condition holds; missing data counts as unsafe"}
 
 
+_JOBS_ARR = {"type": "array", "items": {"type": "string"}, "description": "job ids (1..n); omit for all"}
+_FROM = {"type": "string", "description": "ISO 8601 UTC; default now"}
+_TO = {"type": "string", "description": "ISO 8601 UTC, exclusive; default from + 24 h; at most 5 days"}
+
 TOOLS: dict[str, Tool] = {t.name: t for t in [
-    Tool("logic_matrix",
-         "When each job's weather conditions hold at the site, as UTC intervals, from the logic engine. "
-         "Use it for overviews ('which days work for the crane this week?'). At most 5 days per call.",
-         {"type": "object", "additionalProperties": False, "required": ["from", "to"], "properties": {
-             "from": {"type": "string", "description": "ISO 8601 UTC start, e.g. 2025-02-22T00:00:00Z"},
-             "to": {"type": "string", "description": "ISO 8601 UTC end (exclusive)"},
-             "jobs": {"type": "array", "items": {"type": "string"}, "description": "job ids; omit for all"}}},
-         logic_matrix),
+    Tool("checker_rows",
+         "Rows of the checker's matrix: for each job, the UTC intervals in which it can START and still finish its "
+         "minimum window. The source of truth for when work can begin. Use it for 'when can we…' and overviews.",
+         {"type": "object", "additionalProperties": False, "properties": {"jobs": _JOBS_ARR, "from": _FROM, "to": _TO}},
+         checker_rows),
+    Tool("logic_rows",
+         "Rows of the logic solver's matrix: for each job, the UTC intervals in which every weather condition holds "
+         "(no duration). Use it to explain why a start is not possible.",
+         {"type": "object", "additionalProperties": False, "properties": {"jobs": _JOBS_ARR, "from": _FROM, "to": _TO}},
+         logic_rows),
+    Tool("can_start",
+         "One cell of the checker's matrix: can this job start at this exact time? true, false, or null (no data).",
+         {"type": "object", "additionalProperties": False, "required": ["job", "time"], "properties": {
+             "job": {"type": "string"}, "time": {"type": "string", "description": "ISO 8601 UTC"}}},
+         can_start),
     Tool("check_job",
-         "The safety verdict for one job planned at one time: GO, DELAY (a later start fits: see earliest_start), "
-         "NO_GO or NO_DATA, plus every window inside the horizon. Use it for every 'can we / is it safe' question.",
-         {"type": "object", "additionalProperties": False, "required": ["job", "start"], "properties": {
+         "The verdict for one job planned at one time: GO, DELAY (with earliest_start), NO_GO or NO_DATA, plus every "
+         "window inside the horizon. Use it for every 'can we / is it safe' question.",
+         {"type": "object", "additionalProperties": False, "required": ["job"], "properties": {
              "job": {"type": "string", "description": "job id from job_limits"},
-             "start": {"type": "string", "description": "planned start, ISO 8601 UTC"},
+             "start": {"type": "string", "description": "planned start, ISO 8601 UTC; default now"},
              "horizon_h": {"type": "integer", "enum": list(HORIZONS),
                            "description": "how far ahead a delay may go: 24 (technician) or 120 (site manager)"}}},
          check_job),
     Tool("job_limits",
-         "The weather limits of each job (wind, gusts, lightning, rain, ice, temperature, humidity), its minimum "
-         "continuous window and the working hours. Use it to explain WHY, or to list the job ids.",
+         "The weather limits of each job, its minimum continuous window and the working hours. Use it to explain "
+         "WHY, or to list the job ids.",
          {"type": "object", "additionalProperties": False, "properties": {
              "job": {"type": "string", "description": "job id; omit for every job"}}},
          job_limits),
@@ -198,7 +231,4 @@ def run_tool(name: str, args, ctx: Context) -> dict:
     extra = set(args) - set(t.schema["properties"])
     if extra:
         raise ToolError(f"unknown argument(s) {sorted(extra)} for {name}")
-    if ctx.lock is None:
-        return t.fn(args, ctx)
-    with ctx.lock:
-        return t.fn(args, ctx)
+    return t.fn(args, ctx)

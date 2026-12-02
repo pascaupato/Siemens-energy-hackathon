@@ -24,7 +24,8 @@ def free_port() -> int:
 
 
 PORT = free_port()
-env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", PORT=str(PORT))
+env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", PORT=str(PORT),
+           FSA_OFFLINE="1", FSA_NOW="2025-02-22T06:00:00Z")
 for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -164,7 +165,50 @@ def t_agent_endpoints():
     assert s == 200, f"a 20 KB conversation fits the chat limit → {s}"
 
 
+
+def t_matrix_endpoints():
+    s, _ = req("GET", "/api/checker?job=crane")
+    assert s == 401, f"checker without key → {s}"
+    s, j = req("GET", "/api/checker?job=crane&site=suderdeich&now=2025-02-22T08:00:00Z&refresh=1", key="k-ana")
+    assert s == 200 and j["site"] == "suderdeich" and j["contract"] == "2.0" and len(j["rows"]) == 1, (s, j)
+    r = j["rows"][0]
+    assert r["job"] == "crane" and r["kind"] == "can_start" and r["go"] is False and r["updated"], r
+    t = (8 * 60 + 30) // 10           # 08:30 from the day's 00:00 (window starts at the day)
+    assert r["t0"].startswith("2025-02-22T00:00") and r["starts"][t] == "1" and r["starts"][t - 1] == "0", r["starts"][40:60]
+    s, j = req("GET", "/api/checker?job=crane&now=2025-02-22T08:30:00Z", key="k-ana")
+    assert s == 200 and j["rows"][0]["go"] is True, j["rows"][0]["go"]
+    s, j = req("GET", "/api/checker?from=2025-02-22T08:00:00Z&to=2025-02-22T12:00:00Z", key="k-boss")
+    assert s == 200 and len(j["rows"]) == 6 and all(r["n"] == 24 for r in j["rows"]), (s, [r["n"] for r in j["rows"]])
+    s, j = req("GET", "/api/solver?job=crane,inspection&from=2025-02-22T08:00:00Z&to=2025-02-22T12:00:00Z", key="k-boss")
+    assert s == 200 and [r["kind"] for r in j["rows"]] == ["conditions_ok"] * 2 and "go" not in j["rows"][0], j
+    s1, j1 = req("GET", "/api/checker?job=crane", key="k-boss")
+    s2, j2 = req("GET", "/api/solver?job=crane", key="k-boss")
+    S, OK = j1["rows"][0]["starts"], j2["rows"][0]["ok"]
+    assert all(o == "1" for s_, o in zip(S, OK) if s_ == "1"), "S ⊆ OK"
+    s, j = req("GET", "/api/checker?job=crane&now=2025-02-22T08:00:00Z&hours=24", key="k-ana")
+    r = j["rows"][0]
+    assert s == 200 and r["t0"].startswith("2025-02-22T08:00") and r["n"] == 144 and r["starts"][3] == "1", r
+    for bad in ["/api/checker?hours=0", "/api/checker?hours=x", "/api/checker?job=grua", "/api/checker?site=madrid", "/api/checker?now=nope", "/api/solver?from=ayer"]:
+        s, j = req("GET", bad, key="k-ana")
+        assert s == 400 and "error" in j, (bad, s, j)
+
+
+def t_parallel_requests():
+    """ThreadingHTTPServer: a thread per request; shared solver/checker stay consistent under parallel reads/refreshes."""
+    from concurrent.futures import ThreadPoolExecutor
+    base = req("GET", "/api/checker?job=crane", key="k-boss")[1]["rows"][0]["starts"]
+    paths = [f"/api/checker?job={j}&refresh={i % 2}" for i in range(40)
+             for j in ("crane", "inspection", "site_access")] + ["/api/solver"] * 10
+    with ThreadPoolExecutor(16) as ex:
+        out = list(ex.map(lambda p: req("GET", p, key="k-boss"), paths))
+    assert all(s == 200 for s, _ in out), [s for s, _ in out if s != 200][:5]
+    crane = [j["rows"][0]["starts"] for (s, j), p in zip(out, paths) if "job=crane" in p]
+    assert all(x == base for x in crane), "every parallel read of a row is the same row"
+
+
 try:
+    check("checker/solver rows: /api/checker (S + go), /api/solver (OK), refresh, ranges, 400s", t_matrix_endpoints)
+    check("parallel: 130 concurrent requests on the threaded server, rows consistent", t_parallel_requests)
     check("server agent: /api/health without key, /api/chat safety bypass, 503 without a model, 400 on bad input", t_agent_endpoints)
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)
     check("#2 key decides who you are: technician Ana/Ben/Carla/David or manager", t2_roles)

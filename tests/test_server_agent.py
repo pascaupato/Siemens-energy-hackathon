@@ -6,11 +6,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from ai import agent, providers, safety, tools as T
 from ai.providers import Call, Turn
-from core import checker, consumer, engine, interfaces as I
+from core import consumer, interfaces as I
+from core.sites import Sites
 
 pack = json.load(open(os.path.join(ROOT, "app", "packs", "crane_1.json")))
-chk = checker.Checker(engine.Engine(consumer.Consumer(consumer.pack_source(pack))))
-ctx = T.Context(chk, {"name": "Suderdeich", "lat": 54.2, "lon": 8.9}, "2025-02-22T06:00:00+00:00")
+site = {"name": "Suderdeich", "lat": pack["site"]["lat"], "lon": pack["site"]["lon"]}
+sites = Sites(source=consumer.pack_source(pack), sites={"suderdeich": site}, days=5)
+NOW = "2025-02-22T06:00:00+00:00"
+ctx = T.Context(sites, "suderdeich", NOW)
 ASK = [{"role": "user", "content": "Can we use the crane today at 8?"}]
 
 
@@ -55,7 +58,9 @@ r = agent.reply(ASK, ctx, p)
 check(r["guard"] is None and r["message"]["content"].startswith("DELAY"), "clean answer passes")
 check(r["tool_calls"][0]["output"]["status"] == "DELAY" and r["steps"] == 2, "trace + steps")
 check(set(r) == set(I.ChatReply.__annotations__), "reply has exactly the ChatReply keys")
-check([t["name"] for t in p.tools] == ["logic_matrix", "check_job", "job_limits"], "the three tools are offered")
+check([t["name"] for t in p.tools] == ["checker_rows", "logic_rows", "can_start", "check_job", "job_limits"],
+      "the five checker tools are offered")
+check("logic_matrix" not in p.system and "suderdeich" in p.system, "system prompt names the site and the new tools")
 check("2025-02-22T06:00:00" in p.system, "system prompt carries now")
 
 # 2. a number the tools never returned -> fixed template from the checker result
@@ -91,11 +96,41 @@ check(agent.reply(ASK, ctx, Scripted([""]))["guard"] == "no_answer", "empty answ
 p = Scripted([[("job_limits", {"job": "crane"})], "The crane needs wind of at most 11 m/s and gusts of at most 12 m/s, for 4 h; you asked about 8."])
 check(agent.reply(ASK, ctx, p)["guard"] is None, "limit numbers allowed")
 
-# 8. logic_matrix through the loop
-p = Scripted([[("logic_matrix", {"from": "2025-02-22T00:00:00Z", "to": "2025-02-24T00:00:00Z", "jobs": ["crane"]})],
+# 8. checker_rows / logic_rows / can_start through the loop; rows refreshed once per request
+p = Scripted([[("checker_rows", {"from": "2025-02-22T00:00:00Z", "to": "2025-02-24T00:00:00Z", "jobs": ["crane"]}),
+               ("logic_rows", {"from": "2025-02-22T00:00:00Z", "to": "2025-02-24T00:00:00Z", "jobs": ["crane"]}),
+               ("can_start", {"job": "crane", "time": "2025-02-22T08:30:00Z"}),
+               ("can_start", {"job": "crane", "time": "2025-02-22T08:00:00Z"})],
               "The crane can start between 08:30 and 13:00 UTC on 2025-02-22."])
+c = sites.checker("suderdeich", NOW)
 r = agent.reply(ASK, ctx, p)
-check(r["guard"] is None and r["tool_calls"][0]["output"]["jobs"]["crane"]["can_start_count"] == 1, "logic_matrix tool")
+out = {t["name"] + str(i): t["output"] for i, t in enumerate(r["tool_calls"])}
+check(r["guard"] is None, "rows answer passes the guards")
+check(out["checker_rows0"]["jobs"]["crane"]["can_start_count"] == 1, "checker_rows: one start interval")
+iv = out["checker_rows0"]["jobs"]["crane"]["can_start"][0]
+check(iv["from"].startswith("2025-02-22T08:30") and iv["until"].startswith("2025-02-22T13:00"), "start interval 08:30–13:00")
+ok_iv = out["logic_rows1"]["jobs"]["crane"]["conditions_ok"]
+check(any(w["from"] <= iv["from"] and w["until"] >= iv["until"] for w in ok_iv), "S interval inside an OK interval")
+check(out["can_start2"]["can_start"] is True and out["can_start3"]["can_start"] is False, "can_start cells")
+check(out["can_start2"]["can_start"] == c.can_start("crane", "2025-02-22T08:30:00Z"), "tool cell = checker cell")
+check(T.can_start({"job": "crane", "time": "2026-02-22T08:00:00Z"}, T.Context(sites, "suderdeich", NOW))["can_start"] is None,
+      "no data -> null")
+ctx2 = T.Context(sites, "suderdeich", NOW)
+T.check_job({"job": "crane", "start": "2025-02-22T08:00:00Z"}, ctx2); T.can_start({"job": "crane", "time": "2025-02-22T09:00:00Z"}, ctx2)
+check(ctx2.refreshed == {"crane"}, "one refresh per row per request")
+for bad, msg in [({"job": "crane"}, "time is required"), ({"job": "crane", "time": "tomorrow"}, "not a date-time")]:
+    try:
+        T.run_tool("can_start", bad, ctx2); raise AssertionError(bad)
+    except T.ToolError as e:
+        check(msg in str(e), f"can_start rejects {bad}")
+for bad in [{"jobs": []}, {"jobs": ["grua"]}, {"from": "2025-02-23T00:00:00Z", "to": "2025-02-22T00:00:00Z"},
+            {"from": "2025-02-22T00:00:00Z", "to": "2025-03-22T00:00:00Z"}, {"rows": 3}]:
+    try:
+        T.run_tool("checker_rows", bad, ctx2); raise AssertionError(bad)
+    except T.ToolError:
+        ok += 1
+lim = T.run_tool("job_limits", {"job": "crane"}, ctx2)["jobs"]["crane"]
+check(lim["min_hours"] == 4 and lim["working_hours_utc"] == "08:00-17:00", "job_limits from config/jobs")
 
 # 9. safety phrases never reach the model (the fake would fail: empty script)
 for text, kind in [("I fell, I can't move", "emergency"), ("me he caído de la escalera", "emergency"), ("Hilfe!", "emergency"),
@@ -122,8 +157,10 @@ try:
     providers.get(); raise AssertionError("no key should raise")
 except providers.NoProvider:
     ok += 1
-os.environ["GROQ_API_KEY"] = "test"; os.environ["OPENAI_API_KEY"] = "test"
-check(providers.available() == ["groq", "openai"], "order by preference")
+os.environ["GROQ_API_KEY"] = "test"; os.environ["OPENAI_API_KEY"] = "test"; os.environ["ANTHROPIC_API_KEY"] = "test"
+check(providers.available() == ["groq", "anthropic", "openai"], "order by preference: groq first")
+check(providers.get().model == "llama-3.1-8b-instant", "demo default: Llama 3.1 8B on Groq")
+os.environ.pop("ANTHROPIC_API_KEY")
 os.environ["FSA_AGENT_PROVIDER"] = "openai"
 check(providers.available()[0] == "openai" and providers.get().name == "openai", "FSA_AGENT_PROVIDER wins")
 try:
@@ -132,7 +169,7 @@ except providers.NoProvider:
     ok += 1
 g = providers.get("groq")
 st = g.start("SYS", ASK, [t.spec() for t in T.TOOLS.values()])
-check(st["messages"][0] == {"role": "system", "content": "SYS"} and st["tools"][1]["function"]["name"] == "check_job", "openai format")
+check(st["messages"][0] == {"role": "system", "content": "SYS"} and st["tools"][3]["function"]["name"] == "check_job", "openai format")
 g._post = lambda body: {"choices": [{"finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": [
     {"id": "t1", "type": "function", "function": {"name": "check_job", "arguments": '{"job":"crane","start":"2025-02-22T08:00:00Z"}'}}]}}]}
 turn = g.step(st)
@@ -142,4 +179,4 @@ check(st["messages"][-1] == {"role": "tool", "tool_call_id": "t1", "content": '{
 for k in ("GROQ_API_KEY", "OPENAI_API_KEY", "FSA_AGENT_PROVIDER"):
     os.environ.pop(k)
 
-print(f"server agent: {ok} checks · loop, 3 tools, number/verdict guards, safety bypass (rules.js patterns), providers by key")
+print(f"server agent: {ok} checks · loop, 5 checker tools, number/verdict guards, safety bypass (rules.js patterns), providers by key")
