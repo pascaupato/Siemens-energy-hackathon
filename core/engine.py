@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from core.logic import Literal, run_lengths   # single definition of the per-step rule and the window check
+
 STEP_MIN = 10
 OPS = {"<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
 
@@ -67,12 +69,8 @@ def margins(df: pd.DataFrame, task: Task) -> pd.DataFrame:
     for r in task.rules:
         x = df[r.variable].to_numpy(dtype=float)
         scale = max(abs(r.limit), 1.0)
-        if r.op in ("<", "<="):
-            m = (r.limit - x) / scale
-            ok = OPS[r.op](x, r.limit)
-        else:
-            m = (x - r.limit) / scale
-            ok = OPS[r.op](x, r.limit)
+        ok = Literal(r.variable, r.op, r.limit).eval(x)
+        m = (r.limit - x) / scale if r.op in ("<", "<=") else (x - r.limit) / scale
         m = np.where(ok, np.maximum(m, 1e-9), np.minimum(m, 0.0))   # ties on "<=" count as safe with ~0 margin
         m = np.where(np.isnan(x), -1.0, m)   # no data = not safe, and reported as a hazard (same as app/engine.js)
         if r.limit == 0:                     # "ice <= 0": no ice at all is fully safe, not "close to the limit"
@@ -87,11 +85,7 @@ def step_ok(m: pd.DataFrame) -> np.ndarray:
 
 def feasible_starts(ok: np.ndarray, need: int) -> np.ndarray:
     """feasible[i] = steps i..i+need-1 are all OK (a continuous window of `need` steps starts at i)."""
-    n = len(ok)
-    run = np.zeros(n + 1, dtype=int)
-    for i in range(n - 1, -1, -1):
-        run[i] = run[i + 1] + 1 if ok[i] else 0
-    return run[:n] >= need
+    return run_lengths(np.asarray(ok, dtype=bool)[None, :])[0] >= need
 
 
 def windows(ok: np.ndarray, idx: pd.DatetimeIndex, need: int):
