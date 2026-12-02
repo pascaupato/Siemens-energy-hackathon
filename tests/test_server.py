@@ -226,7 +226,22 @@ def t_parallel_requests():
     assert all(x == base for x in crane), "every parallel read of a row is the same row"
 
 
+def t_backlog():
+    """listen() backlog 128 (stdlib default 5 stalls ~100 simultaneous phones) + a 100-connection burst all answered."""
+    import importlib.util
+    from concurrent.futures import ThreadPoolExecutor
+    spec = importlib.util.spec_from_file_location("server_mod", os.path.join(ROOT, "server.py"))
+    src = open(os.path.join(ROOT, "server.py"), encoding="utf-8").read()
+    assert "Server((" in src and "ThreadingHTTPServer((" not in src, "main must use Server (backlog 128)"
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    assert m.Server.request_queue_size >= 128 and m.Server.daemon_threads
+    with ThreadPoolExecutor(100) as ex:
+        out = list(ex.map(lambda _: req("GET", "/api/health")[0], range(300)))
+    assert out.count(200) == 300, {s: out.count(s) for s in set(out)}
+
+
 try:
+    check("backlog: listen queue 128, 300 health requests from 100 parallel connections all 200", t_backlog)
     check("checker/solver rows: /api/checker (S + go), /api/solver (OK), refresh, ranges, 400s", t_matrix_endpoints)
     check("reasons: first failing condition + per-variable rows per step + raw forecast for 24 h (offline why / weather)", t_reasons)
     check("parallel: 130 concurrent requests on the threaded server, rows consistent", t_parallel_requests)
