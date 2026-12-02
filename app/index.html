@@ -264,7 +264,24 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:12px 0 0"><button class="big ghost" onclick="dlg.close()">OK</button></p></dialog>
 
-<script src="engine.js"></script>
+<script src="api.js"></script>
+<script src="rowengine.js"></script>
+<script>
+// Every decision comes from the server checker's rows (app/api.js keeps them; app/rowengine.js reads them).
+// engine.js is not loaded any more: see docs/FRONTEND.md.
+var Engine = RowEngine.make({
+  rows: (j) => (typeof S !== "undefined" && S.api ? S.api.rows()[j] || null : null),
+  reasons: (j) => (typeof S !== "undefined" && S.api ? S.api.reasons(j) : null),
+  weather: (t) => {   // server weather (reason cache); until the first one arrives, the bundled pack's values (wording only)
+    if (typeof S === "undefined" || !S.api) return {};
+    const w = S.api.weather(t); if (Object.keys(w).length) return w;
+    const p = S.pack; if (!p || !p.series) return {};
+    const i = Math.floor((t - Date.parse(p.t0)) / (p.step_min * 60000)), o = {};
+    for (const [v, xs] of Object.entries(p.series)) o[v] = i >= 0 && i < xs.length ? xs[i] : null;
+    return o;
+  },
+});
+</script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -279,7 +296,7 @@ const S = {
   pack: null, agent: null, now: 0, speed: 1, simOffline: ls.get("simOffline", false),
   lang: ls.get("lang", (navigator.language || "en").slice(0, 2)), task: ls.get("task", "inspection"), dayOff: 0, time: null, hours: null,
   view: "check", voice: ls.get("voice", false), cloud: ls.get("cloud", true), model: ls.get("model", Agent.pickModel()),
-  outbox: ls.get("outbox", []), descentMin: ls.get("descentMin", 30), escalateMin: ls.get("escalateMin", 15), caution: ls.get("caution", 10),
+  outbox: ls.get("outbox", []), refreshMin: ls.get("refreshMin", 15), conv: [], rowAt: {}, descentMin: ls.get("descentMin", 30), escalateMin: ls.get("escalateMin", 15), caution: ls.get("caution", 10),
 };
 if (!["en", "es", "de"].includes(S.lang)) S.lang = "en";
 // Access key: decides who this phone is (technician Ana/Ben/Carla/David or site manager). No key = local demo, everything visible.
@@ -287,6 +304,38 @@ S.key = ls.get("key", ""); S.me = ls.get("me", null); S.evSince = ls.get("evSinc
 const isTech = () => !!(S.me && S.me.role === "tech");
 const myId = () => (S.me ? S.me.id : "tech-1");
 const apiHeaders = () => Object.assign({ "content-type": "application/json" }, S.key ? { "X-FSA-Key": S.key } : {});
+/* ============================================================ server data (contract 2.0)
+   With signal: every row every S.refreshMin minutes, a job's row again right before answering about it.
+   Without signal: the stored rows, with their age. The first start needs signal (see firstSync). */
+S.api = Api.create({
+  store: ls, fetch: (u, o) => fetch(u, o), online: () => online(), refreshMin: () => S.refreshMin, key: () => S.key,
+  query: () => ({ site: S.pack ? String(S.pack.site.name).toLowerCase() : "", now: S.pack ? S.pack.now : "", role: S.me && S.me.role === "manager" ? "manager" : "tech" }),
+});
+const hasRows = () => Object.keys(S.api.rows()).length > 0;
+async function syncServer(force = false) {
+  const a = await S.api.refresh(force);
+  await S.api.refreshReasons(force);
+  applyServerWeather();
+  return a;
+}
+// the server's weather (reason cache) replaces the bundled pack's series: it is only used for wording and plots
+function applyServerWeather() {
+  const vars = Object.keys(S.pack.units || {}).filter((v) => v !== "work_hours");
+  const ws = vars.map((v) => [v, S.api.weatherSeries(v)]).filter(([, w]) => w);
+  if (!ws.length) return false;
+  const t0 = ws[0][1].t0, step = ws[0][1].step, n = Math.max(...ws.map(([, w]) => w.values.length)), [wa, wb] = S.pack.settings.workday || [8, 17];
+  const series = Object.fromEntries(ws.map(([v, w]) => [v, w.values]));
+  series.work_hours = Array.from({ length: n }, (_, i) => { const h = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(t0 + i * step)); return h >= wa && h < wb ? 1 : 0; });
+  Object.assign(S.pack, { t0: new Date(t0).toISOString(), n, step_min: step / MIN, series, source: "server" });
+  return true;
+}
+// before showing a verdict with signal, the server recomputes that job's row (at most once a minute per job)
+function freshRow(job, then) {
+  if (!online() || !S.key || Date.now() - (S.rowAt[job] || 0) < MIN) return;
+  S.rowAt[job] = Date.now();
+  S.api.row(job).then((r) => { if (r.fresh) then(); });
+}
+setInterval(() => { if (S.key && online() && S.pack) syncServer().then(() => { renderTop(); }); }, MIN);
 const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
 
 /* ============================================================ words */
@@ -328,6 +377,9 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
+Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
+Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
+Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
 Object.assign(UI.en, { scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
 Object.assign(UI.es, { scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
 Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
@@ -359,7 +411,8 @@ function plannedStart() {
   return Math.max(base + h * H + m * MIN, Math.floor(S.now / (10 * MIN)) * 10 * MIN);
 }
 function ageText() {
-  const a = Math.max(0, S.now - Date.parse(S.pack.issued)) / H;
+  const m = S.api.ageMin(), a = (m == null ? Infinity : m) / 60;
+  if (!isFinite(a)) return { h: Infinity, s: "–" };
   const s = a < 1 ? Math.round(a * 60) + " min" : Math.round(a) + " h";
   return { h: a, s: new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(-(a < 1 ? Math.round(a * 60) : Math.round(a)), a < 1 ? "minute" : "hour") || s };
 }
@@ -384,7 +437,7 @@ function flush() {
   q.forEach((m) => deliver({ ...m, delayed: true, deliveredAt: S.now }));
   renderTop();
 }
-addEventListener("online", () => { flush(); renderTop(); });
+addEventListener("online", () => { flush(); renderTop(); if (S.key) syncServer().then(renderTop); });
 addEventListener("offline", renderTop);
 
 /* ============================================================ alerts: banner, vibration, beep, voice */
@@ -423,8 +476,8 @@ function renderTop() {
   $("#net").classList.toggle("off", !on);
   $("#netT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
   const a = ageText();
-  $("#age").textContent = a.h > 6 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
-  $("#age").classList.toggle("warn", a.h > 6);
+  $("#age").textContent = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#age").classList.toggle("warn", a.h > 1 || !online());
   document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
 }
 function renderJob() {
@@ -479,6 +532,7 @@ function renderCheck() {
   const start = plannedStart();
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   const horizon = task.role === "manager" ? 24 * S.pack.settings.manager_days : S.pack.settings.tech_horizon_h;
+  freshRow(task.id, renderCheck);
   const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: Math.min(horizon, 24), caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true);
   const W = S.agent.words();
@@ -501,6 +555,7 @@ function renderCheck() {
       ${facts.length ? `<div class="facts">${facts.map(([a, b]) => `<div class="fact"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
       <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
+      <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>
     <div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
     <div class="legend"><span><i style="background:var(--go)"></i>OK</span><span><i style="background:var(--delay)"></i>&lt;${S.caution}% ${t("caution")}</span><span><i style="background:var(--nogo)"></i>✕</span><span><i style="border:2px solid var(--ink)"></i>plan</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div></div>`;
@@ -533,8 +588,13 @@ async function doAsk(text, fromButton) {
   if (!text.trim()) return;
   if (!fromButton || S.view === "ask") addMsg("me", text);
   const t0 = performance.now();
-  const r = await S.agent.ask(text, { now: S.now, online: online(), cloud: S.cloud, cloudUrl: "api/intent", cloudKey: S.key, task: S.task });
+  const r = await S.agent.ask(text, { now: S.now, online: online() && !!S.key, task: S.task,
+    chat: (q) => S.api.chat([...S.conv, { role: "user", content: q }].slice(-40), { now: new Date(S.now).toISOString() }),
+    prefetch: (job) => (S.key ? S.api.row(job) : null) });
   const ms = Math.round(performance.now() - t0);
+  S.conv.push({ role: "user", content: String(text).slice(0, 4000) }, { role: "assistant", content: String(r.text || "").slice(0, 4000) });
+  S.conv = S.conv.slice(-40);
+  if (r.intent.tool === "server_chat") { addMsg("ai", r.text, { by: "cloud", byLabel: r.byLabel, ms }); say(r.text); return; }
   if (r.intent.tool === "emergency") {
     if (r.emergency) beep("crit");
     addMsg("ai", r.text, { status: r.emergency ? "NO_GO" : null, by: r.by, byLabel: r.byLabel, ms, buttons: [[tA("call112"), () => { location.href = "tel:112"; }]] });
@@ -560,14 +620,7 @@ async function doAsk(text, fromButton) {
   if (S.view === "check") renderCheck();
 }
 function renderAI() {
-  const l = Agent.llm, M = Agent.MODELS[S.model] || Agent.MODELS.phone;
-  let h;
-  if (!Agent.hasWebGPU()) h = `<span>${t("aiNo")}</span>`;
-  else if (l.state === "ready") h = `<span>✓ ${t("aiReady", { m: M.label })}</span>`;
-  else if (l.state === "loading") h = `<span>${t("aiLoading", { p: Math.round(100 * (l.progress || 0)) })}</span><span class="bar"><i style="width:${Math.round(100 * (l.progress || 0))}%"></i></span>`;
-  else h = `<span>${t("aiOff")}</span><button id="aiLoad">${t("aiLoad")} (${M.label}, ~${M.gb} GB)</button>${l.state === "error" ? `<span class="small">${esc(l.error || "")}</span>` : ""}`;
-  $("#aiStatus").innerHTML = h;
-  if ($("#aiLoad")) $("#aiLoad").onclick = () => { Agent.loadLLM(S.model, renderAI).then(() => { ls.set("llmLoaded", S.model); renderAI(); }); renderAI(); };
+  $("#aiStatus").innerHTML = `<span>${esc(t(online() && S.key ? "aiServer" : "aiRules"))}</span>`;
   $("#quick").innerHTML = t(S.me && S.me.role === "manager" ? "qMgr" : isTech() ? "qTech" : "q").map((x) => `<button>${esc(x)}</button>`).join("");
   document.querySelectorAll("#quick button").forEach((b) => (b.onclick = () => doAsk(b.textContent)));
   $("#q").placeholder = t("ph");
@@ -744,19 +797,17 @@ function renderSettings() {
     <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
     <label>${t("voice")}</label>${sw("sVoice", S.voice)}
     <label>${t("sim")}</label>${sw("sSim", S.simOffline)}
-    <label>${t("cloudL")}</label>${sw("sCloud", S.cloud)}
-    <label>${t("model")}</label><select id="sModel">${Object.entries(Agent.MODELS).map(([k, m]) => `<option value="${k}">${m.label} · ${m.gb} GB</option>`).join("")}</select>
+    <label>${t("refreshL")}</label><input class="num" id="sRef" type="number" min="1" max="120" step="1" value="${S.refreshMin}" style="width:90px">
     <label>${t("descent")}</label><input class="num" id="sDesc" type="number" min="5" max="120" step="5" value="${S.descentMin}" style="width:90px">
     <label>${t("esc")}</label><input class="num" id="sEsc" type="number" min="5" max="60" step="5" value="${S.escalateMin}" style="width:90px">
     <label>${t("cautionL")}</label><input class="num" id="sCau" type="number" min="0" max="50" step="5" value="${S.caution}" style="width:90px">
     ${isTech() ? "" : `<button class="big ghost" id="sGround" style="grid-column:1/-1">${t("ground")}</button>`}
     <button class="big ghost" id="sReset" style="grid-column:1/-1">${t("reset")}</button>`;
-  $("#sLang").value = S.lang; $("#sModel").value = S.model;
+  $("#sLang").value = S.lang;
   $("#sLang").onchange = (e) => { S.lang = e.target.value; ls.set("lang", S.lang); S.agent.setLang(S.lang); renderAll(); };
   $("#sVoice").onclick = () => { S.voice = !S.voice; ls.set("voice", S.voice); renderSettings(); };
   $("#sSim").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); renderSettings(); };
-  $("#sCloud").onclick = () => { S.cloud = !S.cloud; ls.set("cloud", S.cloud); renderSettings(); };
-  $("#sModel").onchange = (e) => { S.model = e.target.value; ls.set("model", S.model); renderAI(); };
+  $("#sRef").onchange = (e) => { S.refreshMin = Math.max(1, +e.target.value || 15); ls.set("refreshMin", S.refreshMin); };
   const num = (id, key, cb) => ($(id).onchange = (e) => { S[key] = +e.target.value; ls.set(key, S[key]); cb && cb(); });
   num("#sDesc", "descentMin", () => (S.agent.state.settings.descentMin = S.descentMin));
   num("#sEsc", "escalateMin", () => (S.agent.state.settings.escalateMin = S.escalateMin));
@@ -788,10 +839,21 @@ async function login(key) {
     if (!r.ok) throw new Error(r.status);
     S.me = await r.json(); S.key = key; ls.set("key", key); ls.set("me", S.me);
     signedIn();
-  } catch (e) { $("#gMsg").textContent = t("noServer"); $("#gDemo").hidden = false; }   // demo only offered when there is no server
+  } catch (e) { $("#gMsg").textContent = t("noServer"); }
 }
 function allowedScens() { return (S.scens || []).filter((x) => !isTech() || x.role === "technician"); }
-function signedIn() {
+async function firstSync() {
+  if (hasRows()) return true;
+  $("#gate").hidden = false; $("#gKey").hidden = true; $("#gKeyL").hidden = true; $("#gGo").hidden = true;
+  $("#gMsg").textContent = t(online() ? "fsLoading" : "fsNoSignal");
+  const r = online() ? await syncServer(true) : { ok: false };
+  if (r.ok && hasRows()) { $("#gKey").hidden = false; $("#gKeyL").hidden = false; $("#gGo").hidden = false; return true; }
+  $("#gMsg").textContent = t("fsNoSignal"); $("#gDemo").textContent = t("fsRetry"); $("#gDemo").hidden = false;
+  $("#gDemo").onclick = () => { $("#gDemo").hidden = true; firstSync().then((ok) => ok && signedIn()); };
+  return false;
+}
+async function signedIn() {
+  if (!(await firstSync())) return;
   $("#gate").hidden = true;
   if (S.scens && S.scens.length && !allowedScens().some((x) => x.id === S.scen)) { location.reload(); return; }   // e.g. a technician on a manager scenario
   if (isTech() && S.view === "plan") S.view = "check";
@@ -808,7 +870,7 @@ function agentUser() {
 const teamNow = () => (S.crew ? { crew: S.crew, plan: S.orders.length ? Orders.scheduleCrew(S.pack, S.orders, S.crew, S.now, S.pack.settings.manager_days || 7).plan : null } : null);
 $("#gGo").onclick = () => login($("#gKey").value.trim());
 $("#gKey").onkeydown = (e) => { if (e.key === "Enter") login($("#gKey").value.trim()); };
-$("#gDemo").onclick = () => { $("#gate").hidden = true; };   // local demo: nothing is sent, all views visible
+// no local demo any more: the first start needs the server (firstSync); afterwards the stored rows work offline
 // A technician's phone also hears calls from ground control on other devices (the server only gives each one their own).
 async function pollCalls() {
   if (!S.key || !online()) return;
@@ -859,7 +921,7 @@ setInterval(() => {
     if (S.view === "check" && S.speed > 1 && step % 10 === 0) renderCheck();
   }
 }, 1000);
-$("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); };
+$("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); if (S.view === "check") renderCheck(); if (S.view === "ask") renderAI(); if (online() && S.key) syncServer().then(renderTop); };
 $("#time").onchange = (e) => { S.time = e.target.value; renderCheck(); };
 $("#hm").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.max(task.min_hours, (S.hours || task.min_hours) - 1); renderCheck(); };
 $("#hp").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.min(24, (S.hours || task.min_hours) + 1); renderCheck(); };
@@ -889,9 +951,10 @@ bc && (bc.onmessage = (e) => onCall(e.data));
   S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, user: agentUser(), team: teamNow, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();
   addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
-  if (!S.me) showGate();
+  if (!S.me || !S.key) showGate();
+  else if (!hasRows()) signedIn();
+  else syncServer().then(() => { renderTop(); if (S.view === "check") renderCheck(); });
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
-  if (ls.get("llmLoaded", null) && Agent.hasWebGPU()) Agent.loadLLM(ls.get("llmLoaded"), renderAI).then(renderAI);   // weights are cached: no download
 })();
 </script>
 </body>

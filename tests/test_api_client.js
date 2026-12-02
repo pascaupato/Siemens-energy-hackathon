@@ -1,4 +1,4 @@
-// app/api.js (contract 2.0 rows): verdict from a stored row == core/checker.decide (cases from tests/test_api_client.py),
+// app/api.js (contract 2.0 rows): verdict from a stored row == core/checker.verdict (cases from tests/test_api_client.py),
 // and the client: refresh every X min, row on demand when online, stored row + age when offline. No network.
 const assert = require("assert");
 const Api = require("../app/api.js");
@@ -10,7 +10,7 @@ if (process.argv[2]) {
   for (const c of JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"))) {
     // the phone's old answers (engine.js on the pack) == the same answers from the server row (rowengine.js)
     const pack = packs[c.pack] || (packs[c.pack] = JSON.parse(require("fs").readFileSync(c.pack, "utf8"))), task = pack.tasks[c.job];
-    const RE = RowEngine.make({ rows: () => c });
+    const RE = RowEngine.make({ rows: () => c }), task_ = task;
     for (let col = 0; col < c.starts.length; col += 5) {
       const at = Date.parse(c.t0) + col * Api.STEP_MS, a = Engine.assess(pack, task, at, { horizonH: c.H }), b = RE.assess(pack, task, at, { horizonH: c.H });
       for (const k of ["status", "earliest_start", "latest_start"]) assert.deepStrictEqual(b[k], a[k], `${c.id} col ${col} ${k}: ${b[k]} != ${a[k]}`);
@@ -73,5 +73,5 @@ if (process.argv[2]) {
   const msgs = [{ role: "user", content: "hola" }, { role: "assistant", content: "hi" }, { role: "user", content: "¿grúa?" }];
   r = await api.chat(msgs); assert.deepStrictEqual(r.got.messages, msgs); assert.strictEqual(r.got.site, "a"); n++;
 
-  console.log(`api client: ${n} checks ok (stored-row verdict = core/checker.decide) · rowengine = engine.js on ${m} plans`);
+  console.log(`api client: ${n} checks ok (stored-row verdict = core/checker.verdict) · rowengine = engine.js on ${m} plans`);
 })().catch((e) => { console.error(e); process.exit(1); });

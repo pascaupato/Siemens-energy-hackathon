@@ -1,33 +1,31 @@
-"""app/api.js (the phone's stored-row verdict) == core/checker.decide on the 12 official packs, 24 h and 120 h,
+"""app/api.js (the phone's stored-row verdict) == core/checker.verdict on the 12 official packs, 24 h and 120 h,
 plus the client's online/offline behaviour (tests/test_api_client.js, fake fetch, no network).
 Run: python3 tests/test_api_client.py"""
 import glob, json, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import numpy as np
 from core import checker, consumer, engine, logic_engine as le
 
 PACKS = sorted(glob.glob(os.path.join(ROOT, "app", "packs", "*_[12].json")))
 
 
 def cases(stride=7):
+    """The exact ROW the server sends (Checker.row) and the server's verdict (checker.verdict) at every stride-th column."""
     out = []
     for path in PACKS:
         pack = json.load(open(path))
-        eng = engine.Engine(consumer.Consumer(consumer.pack_source(pack)), le.jobs_from_pack(pack))
-        a = le.step_index(pack["t0"])
-        m = eng.run(0, 0, pack["t0"], le.step_time(a + pack["n"]))
-        S, nd = m.starts(), m.n_data if m.n_data is not None else m.ok.shape[1]
+        solver = engine.LogicSolver(consumer.Consumer(consumer.pack_source(pack)), 0, 0, le.jobs_from_pack(pack),
+                                    start=pack["t0"], steps=pack["n"], align_day=False)
+        chk = checker.Checker(solver)
         for H in (24, 120):
-            d = checker.decide(m, horizon_h=H)
-            for j, job in enumerate(m.jobs):
-                row = "".join("1" if S[j, c] else "0" for c in range(S.shape[1]))
-                want = ["GO" if d.go[j, c] else "DELAY" if d.delay[j, c] else "NO_GO" if d.no_go[j, c] else "NO_DATA"
-                        for c in range(0, S.shape[1], stride)]
-                nxt = [int(d.next_start[j, c]) for c in range(0, S.shape[1], stride)]
-                out.append({"t0": le.step_time(m.k0).isoformat(), "step_min": 10, "starts": row, "need_steps": job.need,
-                            "min_hours": job.min_hours, "data_until": le.step_time(m.k0 + nd).isoformat(), "H": H, "stride": stride, "want": want, "next": nxt, "id": f"{os.path.basename(path)}:{job.id}:{H}",
-                            "pack": path, "job": job.id})
+            for job in chk.jobs:
+                row = chk.row(job)
+                srow = np.array([c == "1" for c in row["starts"]])
+                vs = [checker.verdict(srow, c, row["need_steps"], H * 6, solver.n_data) for c in range(0, row["n"], stride)]
+                out.append({**row, "H": H, "stride": stride, "want": [v[0] for v in vs], "next": [v[1] for v in vs],
+                            "id": f"{os.path.basename(path)}:{job}:{H}", "pack": path})
     return out
 
 
