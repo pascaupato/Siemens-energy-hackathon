@@ -12,8 +12,8 @@ const ask = async (id, q, lang = "es") => { const p = P(id); return A.create(p, 
     const r = await ask("major_corrective_1", "¿qué tal la semana?");
     assert.strictEqual(r.intent.tool, "week_overview");
     assert.ok(/Avisos tempranos:.*vie 3 viento 26\.3/.test(r.text), r.text);
-    assert.ok(/Correctivo: jue 2 ✓ 08:00–13:50 · vie 3 ✗/.test(r.text), r.text);
-    assert.ok(/Mejor día para Correctivo: jue 2 \(08:00–13:50\)/.test(r.text), r.text);
+    assert.ok(/Correctivo: jue 2 ✓ 08:00 UTC–13:50 UTC · vie 3 ✗/.test(r.text), r.text);
+    assert.ok(/Mejor día para Correctivo: jue 2 \(08:00 UTC–13:50 UTC\)/.test(r.text), r.text);
   });
   await t("manager #2.2 (EN): no safe crane window in 5 days, said plainly, with the blockers (humidity, ice)", async () => {
     const r = await ask("crane_2", "week outlook", "en");

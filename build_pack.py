@@ -13,16 +13,68 @@ Official rules applied (HackSTEM challenge details, 2 Dec):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import sys
 import time
 
 import pandas as pd
 
 from core import old_engine as engine, weather
 
+for _s in (sys.stdout, sys.stderr):      # Windows consoles default to cp1252 and choke on "→"
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WORK_RULE = {"variable": "work_hours", "op": ">", "limit": 0.5}   # 1 inside working hours, 0 outside
+
+
+def check_response(resp, start, end, variables):
+    """Reject an API answer that must not be used or cached: error body, no grid point, missing/short/null series."""
+    if not isinstance(resp, dict) or resp.get("error") or resp.get("errors"):
+        raise ValueError(f"Weather API returned an error: {str(resp)[:200]}")
+    data = resp.get("data")
+    if not data or not isinstance(data, list):
+        raise ValueError("Weather API returned no data")
+    item = data[0]
+    if (item.get("nearestCoordinate") or {}).get("lat") is None:
+        raise ValueError("Weather API: point outside the covered area (no nearest coordinate)")
+    got = {v.get("name"): v.get("series") or [] for v in item.get("variables", [])}
+    expected = int((weather.utc(end) - weather.utc(start)) / pd.Timedelta(minutes=engine.STEP_MIN)) + 1
+    for name in variables:
+        ser = got.get(name)
+        if ser is None:
+            raise ValueError(f"Weather API: variable {name} missing")
+        if len(ser) < expected - 1:     # one step of tolerance at the window edge
+            raise ValueError(f"Weather API: {name} has {len(ser)} steps, expected about {expected}")
+        if any(p.get("value") is None for p in ser):
+            raise ValueError(f"Weather API: {name} contains null values")
+
+
+def _cache_path(start, end, coords, variables):
+    """Same key as weather.fetch, to drop a bad entry from the disk cache."""
+    body = {"from": weather.ms(start), "to": weather.ms(end),
+            "coordinates": [{"lat": a, "lon": b} for a, b in coords], "variables": list(variables)}
+    key = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+    return os.path.join(weather.CACHE, f"{key}.json")
+
+
+def checked_site_frame(lat, lon, start, end):
+    """weather.site_frame + validation; an invalid answer is removed from the cache and raises."""
+    vmap = weather.load_map()
+    api_vars = weather.api_variables(vmap)
+    resp = weather.fetch(start, end, [(lat, lon)], api_vars)
+    try:
+        check_response(resp, start, end, api_vars)
+    except ValueError:
+        try:
+            os.remove(_cache_path(start, end, [(lat, lon)], api_vars))
+        except OSError:
+            pass
+        raise
+    return weather.tidy(weather.raw_frames(resp)[0], vmap)
 
 
 def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, workday=(8, 17), scenario=None,
@@ -30,7 +82,7 @@ def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, w
     now = weather.utc(now)
     start = weather.utc(start) if start is not None else now - pd.Timedelta(hours=6)
     end = weather.utc(end) if end is not None else now + pd.Timedelta(days=days)
-    df = weather.site_frame(lat, lon, start, end)
+    df = checked_site_frame(lat, lon, start, end)
     tasks = engine.load_tasks(os.path.join(ROOT, "config", "thresholds.csv"), os.path.join(ROOT, "config", "tasks.json"))
     vmap = weather.load_map()
     used = sorted({r.variable for t in tasks.values() for r in t.rules} | {"wind_speed", "wind_gust", "lightning", "precipitation", "temperature"})
@@ -70,7 +122,8 @@ def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, w
 
 def scenario_list(path=None):
     """The 12 official scenarios: id, task, role, site, date_ini, date_end, and the app's 'now'."""
-    cfg = json.load(open(path or os.path.join(ROOT, "config", "scenarios.json"), encoding="utf-8"))
+    with open(path or os.path.join(ROOT, "config", "scenarios.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
     wd = cfg["workday_utc"]
     out = []
     for s in cfg["scenarios"]:

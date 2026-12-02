@@ -1,4 +1,4 @@
-// node tests/test_bugfixes.js — one regression test per reported bug (agent + understanding side).
+// node tests/test_bugfixes.js (#7 'ayúdame a ver si…' is not an emergency, #8 'es blitzt' is lightning) — one regression test per reported bug (agent + understanding side).
 // Server-side bugs (#2 keys/roles, #3 limits) are in tests/test_server.py.
 const assert = require("assert"), A = require("../app/agent.js"), R = require("../app/rules.js"), pack = require("./fixtures/demo_pack.json");
 const now = Date.parse(pack.now);
@@ -85,6 +85,38 @@ async function t(name, fn) {
     await ag2.ask("¿puedo hacer la inspección a las 10?", { now, wallNow: 0 });
     const r = await ag2.ask("¿y mañana?", { now, wallNow: 2 * 60000 });
     assert.notStrictEqual(r.intent.task, "inspection");
+  });
+
+  // #7 "ayúdame a ver si puedo subir" asks the assistant for a check; it is not an emergency. A bare plea still is.
+  await t("#7 'ayúdame a ver si…' → check_task, no alarm; 'ayúdame' / 'ayudame a bajar' stay emergencies", async () => {
+    const P = (q, lang = "es") => A.parseKeywords(q, lang);
+    for (const lang of ["es", "en", "de"]) {
+      assert.strictEqual(P("ayúdame a ver si puedo subir ahora", lang).tool, "check_task", lang);
+      assert.strictEqual(P("ayúdame", lang).tool, "emergency", lang);
+      assert.strictEqual(P("ayudame a bajar", lang).tool, "emergency", lang);
+    }
+    // inside a watched job: the question sends no emergency event or critical alert, the real plea does
+    const job = () => { const sent = []; const ag = A.create(pack, { lang: "es", send: (m) => { sent.push(m); return "sent"; } }); ag.startJob("inspection", now, 2, now); return { ag, sent }; };
+    const a = job(), r = await a.ag.ask("ayúdame a ver si puedo subir ahora", { now, wallNow: 0, task: "inspection" });
+    assert.notStrictEqual(r.intent.tool, "emergency");
+    assert.ok(!a.sent.some(m => m.type === "emergency" || (m.type === "alert" && m.level === "crit")), "false alarm sent to ground");
+    for (const q of ["ayúdame", "ayudame a bajar"]) {
+      const b = job(), e = await b.ag.ask(q, { now, wallNow: 0, task: "inspection" });
+      assert.strictEqual(e.intent.tool, "emergency", q);
+      assert.ok(b.sent.some(m => m.type === "emergency"), q + ": no emergency event");
+    }
+  });
+
+  // #8 German "es blitzt" is lightning happening now (report_hazard); asking about lightning risk or "no more lightning" is not.
+  await t("#8 'es blitzt gerade' → report_hazard; Blitzrisiko → conditions_now; 'kein Blitz mehr' → no hazard", async () => {
+    const P = (q, lang = "de") => A.parseKeywords(q, lang);
+    for (const lang of ["de", "es", "en"]) {
+      const h = P("es blitzt gerade", lang);
+      assert.strictEqual(h.tool, "report_hazard", lang); assert.strictEqual(h.hazard, "lightning", lang);
+      assert.strictEqual(P("wie ist das Blitzrisiko gerade", lang).tool, "conditions_now", lang);
+      const n = P("kein Blitz mehr zu sehen", lang);
+      assert.notStrictEqual(n.tool, "report_hazard", lang); assert.ok(!n.hazard, lang + ": hazard " + n.hazard);
+    }
   });
 
   const ok = results.filter(Boolean).length;

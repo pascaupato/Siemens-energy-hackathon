@@ -75,6 +75,7 @@
   function normalise(text) {
     let t = String(text).toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "");
     const question = /\?/.test(t);
+    t = t.replace(/(\d),(\d)(?=\s*(?:m\/s|km\/h|kmh|km h|kph|mph|nudos|knots?|kn|kts?)\b)/g, "$1.$2");   // "39,7 km/h" (decimal comma) must survive the comma strip below
     t = t.replace(/[’`´]/g, "'").replace(/[¿¡!,;"“”„«»()]/g, " ").replace(/\.(?!\d)/g, " ").replace(/-/g, " ");
     t = t.split(/\s+/).filter(Boolean).map((w) => { const c = w.replace(/\?/g, ""); return SOUND[c] || repair(c); }).join(" ");
     t = " " + t + " ";
@@ -103,14 +104,14 @@
     notDown: /\b(not|n't|no|nicht|noch nicht|aun no|todavia no|never)\b.{0,25}\b(down|ground|bottom|abajo|bajad\w*|suelo|tierra|unten|boden)\b|\b(still|seguimos|sigo|aun|todavia|noch)\b.{0,15}\b(up|in|on|arriba|en|oben|in der)\b|\b(going|heading|coming|climbing|getting|gonna|will|starting|start|about to)\b.{0,12}\b(down|descent|descend\w*)|\bhalfway\b|down the ladder|\b(nearly|almost|casi|fast)\b.{0,12}\b(bottom|down|abajo|unten)|on (my|our) way|be down in|down in \d+|\bdown after\b|descend\w*|\b(voy|estoy|vamos|estamos|empiezo|empezamos|ya)\b.{0,6}\bbajando\b|\bbajando\b|\bempiez\w* a bajar|\bahorita\b|\bya casi\b|\ba mitad\b|\ben \w+ (bajo|bajamos)\b|ahora (bajo|bajamos)|\bbajo (ya|en|ahora)\b|\b(estoy|voy|vamos|estamos) bajado\b|steige\w*( jetzt| weiter| gerade)? ab|komme? (gleich )?runter|\brunter\b|\bgleich unten\b|fast unten|halbe hohe|weg nach unten|\bdescent\b/,
     down: /\b(i'?m|i am|im|we'?re|we are|all|both( of us)?( are)?|ok i'?m)( now)? (safely )?(down|at the bottom|on the ground|off the tower|out of the (turbine|tower|nacelle))\b(?! to| for| with)|made it down|down safe|safe and sound|reached the bottom|back on the ground|feet on the ground|out of the nacelle|down the tower all clear|(estoy|estamos)( ya)? (abajo|en (el suelo|tierra)|fuera de la torre)|abajo ya|ya (estoy |estamos )?abajo|abajo y a salvo|^ en tierra|(he|hemos) (bajado|llegado abajo)|\bya baje\b|^ bajado|\b(he|hemos) bajado|ya en (el suelo|tierra)|toque suelo|tocamos (el )?suelo|(salimos|fuera) del? (aerogenerador|la torre|la turbina)|bajamos( los dos)? sin|\b(bin|sind)( jetzt| wieder| beide)?( sicher)? (unten|am boden)|\bam boden\b|\bbeide (sicher )?unten|abgestiegen|raus aus der anlage|\b(drunten|herunten)\b|festen boden|^ t ?\d+ (down|unten|abajo)\b|\b(zwei|beide|both|two|dos|all) ?(mann|men|guys|of us|de nosotros)? (unten|down|abajo)\b|\bsan unten\b|\bbin heil unten\b|\bbaje\b.{0,10}\b(todo|bien|tranqui)|aus der anlage( raus)?|ya bajamos,? todo bien/,
     ack: /^ (ok|okay|okey|ok dale|dale|jo passt|jo|passt scho|vale|entendido|recibido|roger|copy( that)?|understood|got it|de acuerdo|comprendido|verstanden|alles klar|in ordnung|passt|perfecto|claro|jawohl|alright)\b/,
-    statement: /\b(i see|i hear|heard|saw|just|vi|acabo|gesehen|gehort|a mares|there'?s|there is|it'?s|it is|is coming|coming|started|starting|picking up|getting|nearby|up here|everywhere|falling|strike|pouring|veo|oigo|acabo de ver|se acerca|viene|empez\w*|esta (lloviendo|diluviando|granizando)|aqui arriba|cerca|caen|se mueve|no veo|no se ve|sopla\w*|ich sehe|ich hore|zieht|kommt|hier oben|schuttet|regnet|hagelt|eingeschlagen|wackelt|sieht nichts|keine sicht|in der ferne|a lo lejos|in the distance|abwurf|fangt an|werden|subiendo|se oyen|cerrada|dichter|extrem|gone|rolling in|on the blade|en la pala|am blatt|al oeste|im westen|to the west|stronger than|mas viento)\b/,
+    statement: /\b(i see|i hear|heard|saw|just|vi|acabo|gesehen|gehort|a mares|there'?s|there is|it'?s|it is|is coming|coming|started|starting|picking up|getting|nearby|up here|everywhere|falling|strike|pouring|veo|oigo|acabo de ver|se acerca|viene|empez\w*|esta (lloviendo|diluviando|granizando)|aqui arriba|cerca|caen|se mueve|no veo|no se ve|sopla\w*|ich sehe|ich hore|zieht|kommt|hier oben|schuttet|regnet|es blitz|hagelt|eingeschlagen|wackelt|sieht nichts|keine sicht|in der ferne|a lo lejos|in the distance|abwurf|fangt an|werden|subiendo|se oyen|cerrada|dichter|extrem|gone|rolling in|on the blade|en la pala|am blatt|al oeste|im westen|to the west|stronger than|mas viento)\b/,
     qword: /^ (can(?!'?t)|could|is|are|will|when|what|whats|how|hows|do|does|should|any|puedo|podemos|se puede|cuando|que|como|cuanto|llueve|hay \w+ (ahora|hoy)|kann|konnen|wann|wie|gibt es|ist|regnet es)\b/,
     week: /\bweek\w*|\b7 ?days?\b|seven days?|\bplan for the|plan de la semana|wochenplan|semana|woche\w*|7 days|seven days|7 dias|siete dias|7 tage|sieben tage|next days|proximos dias|planifica\w*|plan the|wochenubersicht|ubersicht|overview|resumen|which days|que dias|welche tage/,
     when: /\bwhen\w*|\bwen\b|earliest|best (time|slot|window|moment)|\bwindow|\bslot\b|what time|which day|what day|calm down|cuando|mejor (momento|hora)|ventana|hueco|a que hora|a partir de que|que dia|\bwann\b|ab wann|fruhestens|fenster|beste zeit|welche\w* tag/,
     now: /weather|conditions|gusts?|\bwind|temperature|how'?s it (look\w*|out)|out there|update|(?<!da )\btiempo\b|viento|rachas|condiciones|llueve|lluvia|temperatura|calor|frio|heat|cold|hitze|kalt|la cosa|wetter|\bboen\b|bedingungen|draussen|right now|ahora mismo|\bgerade\b|im moment|at the moment/,
   };
   // #1 emergencies that are not weather: a fall, an injury, a fire, a plea for help. Highest priority of all.
-  RX.emergency = /\b(me he caido|me cai|me caigo|(se|ha) (ha )?caido (un|una|mi|el|la) (companer\w*|compi|tecnico)|(companer\w*|compi|tecnico) se ha caido|se (ha )?cayo|una caida|caida (de altura|desde)|necesit\w* ayuda|pido ayuda|ayuda urgente|ayudame|ayudadme|socorro|auxilio|emergencia|herid[oa]s?|accidentad[oa]|accidente|fuego|incendio|humo|sangr\w*|inconsciente|desmay\w*|no (puedo|puede) mover\w*|atrapad[oa]s?|me (he )?(roto|lesionado|cortado|golpeado|quemado)|infarto|electrocut\w*|i fell|i'?ve fallen|has fallen|fell (down|off)|help me|need help|send help|emergency|mayday|sos|injur\w*|hurt|accident|fire|smoke|burning|bleeding|unconscious|passed out|trapped|stuck (up|in|on)|can'?t move|man down|heart attack|brauch\w* hilfe|hilfe bitte|zu hilfe|notfall|gesturzt|sturz|verletzt\w*|unfall|feuer|brand|rauch|brennt|blutet|bewusstlos|ohnmacht\w*|eingeklemmt|kann mich nicht bewegen|notarzt|me encuentro mal|me siento mal|me mareo|maread[oa]|desmayad[oa]|no respira|ambulancia|(pegado|dado|metido) (una )?(hostia|ostia|leche|golpe)|hostiazo|no me (puedo|puede) mover|fainted|faint|collapsed|not breathing|send (someone|somebody|help|an ambulance)|ambulance|feel (sick|dizzy|faint)|dizzy|ich bin (hin|runter)?gefallen|hingefallen|runtergefallen|ohnmachtig|atmet nicht|krankenwagen|mir ist schlecht|schwindlig)\b/;
+  RX.emergency = /\b(me he caido|me cai|me caigo|(se|ha) (ha )?caido (un|una|mi|el|la) (companer\w*|compi|tecnico)|(companer\w*|compi|tecnico) se ha caido|se (ha )?cayo|una caida|caida (de altura|desde)|necesit\w* ayuda|pido ayuda|ayuda urgente|ayudame(?! a (ver|saber|mirar|comprobar|decidir|planificar|calcular|consultar))|ayudadme|socorro|auxilio|emergencia|herid[oa]s?|accidentad[oa]|accidente|fuego|incendio|humo|sangr\w*|inconsciente|desmay\w*|no (puedo|puede) mover\w*|atrapad[oa]s?|me (he )?(roto|lesionado|cortado|golpeado|quemado)|infarto|electrocut\w*|i fell|i'?ve fallen|has fallen|fell (down|off)|help me|need help|send help|emergency|mayday|sos|injur\w*|hurt|accident|fire|smoke|burning|bleeding|unconscious|passed out|trapped|stuck (up|in|on)|can'?t move|man down|heart attack|brauch\w* hilfe|hilfe bitte|zu hilfe|notfall|gesturzt|sturz|verletzt\w*|unfall|feuer|brand|rauch|brennt|blutet|bewusstlos|ohnmacht\w*|eingeklemmt|kann mich nicht bewegen|notarzt|me encuentro mal|me siento mal|me mareo|maread[oa]|desmayad[oa]|no respira|ambulancia|(pegado|dado|metido) (una )?(hostia|ostia|leche|golpe)|hostiazo|no me (puedo|puede) mover|fainted|faint|collapsed|not breathing|send (someone|somebody|help|an ambulance)|ambulance|feel (sick|dizzy|faint)|dizzy|ich bin (hin|runter)?gefallen|hingefallen|runtergefallen|ohnmachtig|atmet nicht|krankenwagen|mir ist schlecht|schwindlig)\b/;
   // a bare cry for help ("¡ayuda!", "AYUDAAAA", "help", "Hilfe") — or a message that ends with it — is an emergency
   RX.helpCry = /^\s*(ayu+da+|help+|hilfe+|sos)(\s+(ya|por favor|porfa|urgente|please|now|bitte|schnell))*\s*$|\b(ayu+da+|help+|hilfe+)\s*$/;
   RX.helpNot = /\b(can you|could you|would you|puedes|podrias|me puedes|kannst du|konnen sie|para que|for what|wofur|como|how)\b(\s+\w+){0,2}\s+(ayu+da+|help+|hilfe+)\s*$/;
@@ -119,6 +120,9 @@
   RX.stillUp = /\b(no estoy abajo|aun no estoy abajo|todavia no (estoy abajo|he bajado|bajo)|no he bajado|sigo arriba|aun estoy arriba|todavia estoy arriba|estoy arriba todavia|not down yet|i'?m not down|im not down|still up|still on (the )?(tower|turbine|nacelle)|noch nicht unten|bin noch oben|immer noch oben)\b/;
   // a wind value in the message ("14 m/s", "50 km/h", "25 nudos") → what-if against the task limit
   RX.val = /\b(viento|wind|rachas?|gusts?|boen|windboen|vent)\b\D{0,28}?(\d{1,3}(?:[.,]\d)?)\s*(m\/s|ms|m s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;
+  RX.valBare = /(?:^|[^\d.])(\d{1,3}(?:\.\d)?)\s*(m\/s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;   // unit alone is enough: km/h, knots, mph can only be speeds
+  RX.valAny = /(?:^|[^\d.])\d{1,3}(?:[.,]\d)?\s*(?:m\/s|km\/h|kmh|km h|kph|nudos|knots?|kn|kts?|mph)\b/;   // the whole "39.7 km/h", cut out before dates and hours are read
+  RX.valKw = /\b(rachas?|gusts?|boen|windboen)\b/;
   RX.relDays = /\b(?:en|dentro de|in|within|innerhalb(?: von)?)\s+(\d{1,2}|una|un|a|one|two|dos|tres|three|einer|einem|zwei|drei)\s*(dias?|semanas?|days?|weeks?|tagen?|wochen?|meses?|months?|monaten?)\b|\b(la semana que viene|la proxima semana|next week|nachste woche|el mes que viene|next month)\b/;
   RX.emNeg = /\b(no|nadie|ningun\w*|sin|not|no one|nobody|without|kein\w*|niemand|ohne)\b(\s+\w+){0,2}\s*$/;
   RX.hypo = /\b(que hago si|que hacer si|y si hay|si hay|si alguien|what if|what do i do if|what should i do if|in case of|en caso de|was tun wenn|was mache ich wenn|im fall)\b/;
@@ -218,9 +222,11 @@
   function bareHazard(t) { const rest = t.replace(FILL, " ").trim().split(/\s+/).filter(Boolean); return rest.length === 1 && NOUN.test(rest[0]); }
   function parse(text, uiLang = "en") {
     const n0 = normalise(text), question = n0.question;
-    const relMin = parseRel(n0.t), date = parseDate(n0.t);
+    // the wind value goes first and is cut out of the text: "39.7 km/h" must not be read as the date 39.7 or the time 7 h
+    const wv = n0.t.match(RX.valAny), nt = wv ? n0.t.replace(wv[0], " ") : n0.t;
+    const relMin = parseRel(nt), date = parseDate(nt);
     // what is left once relative times and dates are out of the way (so "in 2 hours" is not a 2-hour job, "5/6" not 05:06)
-    let t = relMin ? n0.t.replace(RX.rel, " ") : n0.t;
+    let t = relMin ? nt.replace(RX.rel, " ") : nt;
     if (date) t = t.replace(date.raw, " ");
     const lang = detectLang(t, uiLang);
     const task = (TASKS.find(([, re]) => re.test(t)) || [null])[0];
@@ -228,9 +234,12 @@
     const day = parseDay(t), hours = parseHours(t), time = parseTime(t);
     const isQuestion = question || RX.qword.test(t);
     const tasks = TASKS.filter(([, re]) => re.test(t)).map(([k]) => k);
-    let value = null; { const v = n0.t.match(RX.val); if (v) { const x = +v[2].replace(",", "."), u = v[3];
-      const ms = /km/.test(u) || u === "kph" ? x / 3.6 : /nud|kn|kt/.test(u) ? x * 0.5144 : u === "mph" ? x * 0.447 : x;
-      value = { variable: /rach|gust|boen/.test(v[1]) ? "wind_gust" : "wind_speed", ms: Math.round(ms * 10) / 10, raw: (v[2] + " " + v[3]).replace(/\s+/g, " ") }; } }
+    // a wind value: keyword before the number ("viento 14 m/s"), after it ("39.7 km/h de viento") or none at all ("puedo subir con 39.7 km/h")
+    let value = null; { const v = n0.t.match(RX.val), b = v ? null : n0.t.match(RX.valBare);
+      const num = v ? v[2] : b && b[1], u = v ? v[3] : b && b[2];
+      if (num) { const x = +num.replace(",", "."), kw_ = v ? v[1] : (n0.t.match(RX.valKw) || [""])[0];
+        const ms = /km/.test(u) || u === "kph" ? x / 3.6 : /nud|kn|kt/.test(u) ? x * 0.5144 : u === "mph" ? x * 0.447 : x;
+        value = { variable: /rach|gust|boen/.test(kw_) ? "wind_gust" : "wind_speed", ms: Math.round(ms * 10) / 10, raw: (num + " " + u).replace(/\s+/g, " ") }; } }
     let relDays = null; { const d = n0.t.match(RX.relDays); if (d) { if (d[3]) relDays = { days: /mes|month/.test(d[3]) ? 30 : 7, raw: d[3] };
       else { const NUM = { una: 1, un: 1, a: 1, one: 1, einer: 1, einem: 1, two: 2, dos: 2, zwei: 2, three: 3, tres: 3, drei: 3 }, n = /^\d/.test(d[1]) ? +d[1] : NUM[d[1]] || 1;
         relDays = { days: n * (/sem|week|woch/.test(d[2]) ? 7 : /mes|month|monat/.test(d[2]) ? 30 : 1), raw: d[0].trim() }; } } }

@@ -40,6 +40,7 @@
       nogoNone: "Nothing suitable in the forecast. Talk to your site manager.",
       safest: "Safest slot: {day} {a}–{b} (furthest from the limits).",
       human: "Final authorisation stays with your supervisor.",
+      noData: "no data: {v} {t} UTC",
       nodata: "No forecast for that time. Update the forecast when you have signal.",
       topicNow: "{v} now {x} {u}; next 3 h between {lo} and {hi} {u}.", topicOk: "Within the {task} limit ({lim}).", topicBad: "It breaks the {task} limit ({lim}) in the next 3 h — check the task.", topicNoLimit: "{task} has no limit on it.",
       now: "Now ({t}): wind {ws} m/s, gusts {wg} m/s, {temp} °C, rain {tp} mm, lightning {lpi} %.",
@@ -80,6 +81,7 @@
       nogoNone: "Nada adecuado en la previsión. Habla con tu jefe de parque.",
       safest: "Hueco más seguro: {day} {a}–{b} (lo más lejos de los límites).",
       human: "La autorización final la da tu supervisor.",
+      noData: "sin dato: {v} {t} UTC",
       nodata: "No hay previsión para esa hora. Actualiza cuando tengas cobertura.",
       topicNow: "{v} ahora: {x} {u}; próximas 3 h entre {lo} y {hi} {u}.", topicOk: "Dentro del límite para {task} ({lim}).", topicBad: "Supera el límite para {task} ({lim}) en las próximas 3 h — comprueba la tarea.", topicNoLimit: "{task} no tiene límite de eso.",
       now: "Ahora ({t}): viento {ws} m/s, rachas {wg} m/s, {temp} °C, lluvia {tp} mm, rayos {lpi} %.",
@@ -120,6 +122,7 @@
       nogoNone: "Nichts Passendes in der Prognose. Sprich mit der Parkleitung.",
       safest: "Sicherstes Fenster: {day} {a}–{b} (am weitesten von den Grenzwerten).",
       human: "Die endgültige Freigabe gibt dein Vorgesetzter.",
+      noData: "keine Daten: {v} {t} UTC",
       nodata: "Keine Prognose für diese Zeit. Bei Netz aktualisieren.",
       topicNow: "{v} jetzt {x} {u}; nächste 3 h zwischen {lo} und {hi} {u}.", topicOk: "Innerhalb des Grenzwerts für {task} ({lim}).", topicBad: "Überschreitet den Grenzwert für {task} ({lim}) in den nächsten 3 h — Aufgabe prüfen.", topicNoLimit: "{task} hat dafür keinen Grenzwert.",
       now: "Jetzt ({t}): Wind {ws} m/s, Böen {wg} m/s, {temp} °C, Regen {tp} mm, Blitz {lpi} %.",
@@ -376,7 +379,9 @@
 
     const L = () => W[st.lang] || W.en;
     const TL = () => TW[st.lang] || TW.en;
-    const hm = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+    const hmRaw = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));   // "08:00", for parsing
+    const hm = (ms) => hmRaw(ms) + (tz === "UTC" ? " UTC" : "");   // shown to people: the official site is in UTC, say so
+
     function dayName(ms, now) {
       const [y, m, d] = E.localParts(now, tz), m0 = E.localMidnight(y, m, d, tz);
       const k = Math.floor((ms - m0) / (24 * H));
@@ -395,6 +400,7 @@
     function why(h) {
       if (h.variable === "work_hours") { const [a, b] = pack.settings.workday || [8, 17];   // the working-hours condition, said in words
         return fill(TL().offHours, { a: String(a).padStart(2, "0") + ":00", b: String(b).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", t: hm(Date.parse(h.from)) }); }
+      if (h.worst === null || h.worst === undefined) return fill(L().noData, { v: L().v[h.variable] || h.variable, t: String(h.from).slice(11, 16) });   // no value to show: never "null"/"0"
       return fill(L().why, { v: L().v[h.variable] || h.variable, worst: fmtNum(h.worst), u: unit(h.variable), op: h.op, lim: h.limit, t: hm(Date.parse(h.from)) });
     }
 
@@ -497,9 +503,15 @@
     };
     const dayShort = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "short" }).format(new Date(ms));
 
+    // NO_DATA: which variable is missing and from when (engine's r.missing), in the interface language
+    function noDataText(r) {
+      const m = (r.missing || []).filter((x) => x && x.variable);
+      if (!m.length) return L().nodata;
+      return m.map((x) => fill(L().noData, { v: L().v[x.variable] || x.variable, t: String(x.from).slice(11, 16) })).join("; ");
+    }
     function describe(r, task, now, start, wantWindow) {
       const l = L(), out = { result: r, status: r.status };
-      if (r.status === "NO_DATA") return { ...out, text: l.nodata };
+      if (r.status === "NO_DATA") return { ...out, text: noDataText(r) };
       const rep = activeReport(now);
       if (rep && start - rep.at < 2 * H) {
         out.status = "NO_GO";
@@ -782,7 +794,7 @@
       }
       if (kw.relMin) {   // "en 30 min", "in 2 hours" → a clock time, rounded up to 10 min
         const at = Math.ceil((now + kw.relMin * MIN) / (10 * MIN)) * 10 * MIN, [y, mo, d] = E.localParts(now, tz), [y2, mo2, d2] = E.localParts(at, tz);
-        kw.time = hm(at); kw.day = y === y2 && mo === mo2 && d === d2 ? "today" : "tomorrow";
+        kw.time = hmRaw(at); kw.day = y === y2 && mo === mo2 && d === d2 ? "today" : "tomorrow";
       }
       // team questions ("¿qué hace Ben hoy?", "¿quién puede hacer la grúa?", "¿qué tengo hoy?"); safety always wins
       if (opts.team && !SAFE.includes(kw.tool)) {
@@ -950,7 +962,7 @@
 
     return { ask, tools, tick, startJob, state: st, describe, setLang: (l) => (st.lang = l), setUser: (u) => { user = u || null; st.frame = null; st.pending = null; st.teamFrame = null; st.lastTask = null; }, user: () => user,
       weekBrief: (now, task) => weekBrief(now, task), dayRisks: (task, day0, now) => riskText(task, day0, now),
-      greet: () => (user ? (isMgr() ? TL().hiMgr + TL().helpMgr : fill(TL().hi, { n: user.name }) + L().help + " " + TL().helpTech) : L().help), words: () => L(), teamWords: () => TL(), hm, dayName, taskName, shortName, why };
+      greet: () => (user ? (isMgr() ? TL().hiMgr + TL().helpMgr : fill(TL().hi, { n: user.name }) + L().help + " " + TL().helpTech) : L().help), words: () => L(), teamWords: () => TL(), hm, dayName, taskName, shortName, why, noDataText };
   }
 
   return { create, llmRaw, llmMode: () => llmMode, parseKeywords, detectLang, llm, loadLLM, hasWebGPU, pickModel, MODELS, verifyNumbers, intentSchema, systemPrompt, validIntent, W };

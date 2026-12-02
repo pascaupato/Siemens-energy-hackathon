@@ -109,19 +109,30 @@
     const res = { status: r.status, result: r, hours };
     if (o.planned < now - 10 * MIN) res.past = true;
     if (r.status !== "GO") res.slot = bestSlot(pack, task, Math.max(now, Math.floor(o.planned / (10 * MIN)) * 10 * MIN), hours, 7);
+    if (r.status === "NO_DATA") res.missing = r.missing;
     res.reason = (r.hazards_in_plan || [])[0] || null;
     return res;
   }
 
-  function toCSV(orders, evals, pack, fmt) {
+  // own words (orders.js cannot depend on agent.js): the reason column in the interface language
+  const ND = { en: "no data: {v} {t} UTC", es: "sin dato: {v} {t} UTC", de: "keine Daten: {v} {t} UTC" };
+  const VN = { en: { wind_speed: "wind speed", wind_gust: "wind gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice" },
+    es: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala" },
+    de: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis" } };
+  function noDataReason(missing, lang) {
+    const l = ND[lang] ? lang : "en";
+    return (missing || []).filter((x) => x && x.variable)
+      .map((x) => ND[l].replace("{v}", VN[l][x.variable] || String(x.variable).replace(/_/g, " ")).replace("{t}", String(x.from).slice(11, 16))).join("; ");
+  }
+  function toCSV(orders, evals, pack, fmt, lang = "en") {
     const head = ["order_id", "functional_location", "task", "planned_start", "verdict", "reason", "proposed_start", "technician", "field_status", "updated"];
     const rows = orders.map((o, i) => {
-      const e = evals[i] || {}, rs = e.reason ? `${e.reason.variable} ${e.reason.op} ${e.reason.limit} (worst ${e.reason.worst}) from ${fmt(Date.parse(e.reason.from))}` : "";
+      const e = evals[i] || {}, rs = e.status === "NO_DATA" ? noDataReason(e.missing, lang) : e.reason && e.reason.worst != null ? `${e.reason.variable} ${e.reason.op} ${e.reason.limit} (worst ${e.reason.worst}) from ${fmt(Date.parse(e.reason.from))}` : e.reason ? `${e.reason.variable} ${e.reason.op} ${e.reason.limit} from ${fmt(Date.parse(e.reason.from))}` : "";
       return [o.id, o.location, o.task, fmt(o.planned), e.status, rs, e.slot ? fmt(e.slot.start) : "", o.technician, o.field ? o.field.state : (o.assigned ? "assigned" : "open"), o.field ? fmt(o.field.at) : ""]
         .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
     });
     return head.join(",") + "\n" + rows.join("\n") + "\n";
   }
 
-  return { parseCSV, load, evaluate, bestSlot, findSlot, scheduleCrew, toCSV, localToMs };
+  return { parseCSV, load, evaluate, bestSlot, findSlot, scheduleCrew, toCSV, localToMs, noDataReason };
 });
