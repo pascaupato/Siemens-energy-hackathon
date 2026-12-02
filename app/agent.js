@@ -831,7 +831,16 @@
       const unsure = !kw.carried && ((kw.tool === "help" && !kw.greeting && !kw.clarify) || ((kw.tool === "check_task" || kw.tool === "find_window") && !kw.task));
       const tctx = opts.team && user && team() ? { role: user.role, me: user.name, crew: team().crew.map((w) => w.name) } : null;
       if (unsure && llm.engine) { it = await llmIntent(text, taskIds, st.history, tctx); if (it) by = "llm"; }
-      if (unsure && !it && ctx.online && ctx.cloud) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl, ctx.cloudKey); if (it) by = "cloud"; }
+      // Rules first, always. Only what rules cannot classify goes to the server agent (/api/chat, whole conversation),
+      // and only with signal. Safety phrases never get here (emergency/down/hazard are handled above or by rules).
+      if (unsure && !it && ctx.online && ctx.chat) {
+        let rep = null; try { rep = await ctx.chat(text); } catch (e) { rep = null; }
+        if (rep && rep.message && rep.message.content) {
+          st.history.push(text); st.history = st.history.slice(-4);
+          return { intent: { ...kw, tool: "server_chat" }, by: "cloud", byLabel: L().by.cloud, text: rep.message.content, server: rep };
+        }
+      }
+      if (unsure && !it && ctx.online && ctx.cloud && !ctx.chat) { it = await cloudIntent(text, taskIds, st.lang, ctx.cloudUrl, ctx.cloudKey); if (it) by = "cloud"; }
       // A model can never close the safety watch on its own: its "I'm down" becomes a question with buttons.
       if (it && it.tool === "confirm_down") it = { ...kw, tool: "help", clarify: "down" };
       // Measured (eval.html, 2B): the model's "ok"/"help" answers only replaced correct "help" replies to greetings.
@@ -866,6 +875,8 @@
         if (h < a || h >= b) return Object.assign({ intent: { ...it, tool: "help" }, by, byLabel: L().by[by] }, { text: fill(TL().outHours, { t: it.time, a: String(a).padStart(2, "0"), b: b }) });
       }
       if (it.tool === "conditions_now" && (!it.day || it.day === "today") && /\b(riesgo|riesgos|risk|risks|risiken|risiko|peligros)\b/.test(R.normalise(text).t)) it.day = "tomorrow";   // "main risks?" = the next working day
+      // with signal, the server recomputes this job's row before we answer (ctx.prefetch); offline the stored row answers
+      if (ctx.prefetch && it.task && ["check_task", "find_window", "conditions_now"].includes(it.tool)) { try { await ctx.prefetch(it.task); } catch (e) { /* stored row */ } }
       const res = it.tool === "conditions_now" && it.day && it.day !== "today" ? dayWeather({ ...it, ctxTaskId: ctx.task }, now) : tools[it.tool](it, now);
       const official = !!(pack.series && pack.series.work_hours);   // official challenge packs (working-hours rule)
       if (official && it.tool === "check_task" && it.task && pack.tasks[it.task] && it.day && it.day !== "today" && !it.time) {   // "¿es seguro trabajar mañana?": verdict + the main risks of that day

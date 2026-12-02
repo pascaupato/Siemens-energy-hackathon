@@ -100,6 +100,37 @@
       return { ...verdict(r.row, startMs, H), source: r.fresh ? "server" : "stored", age_min: r.age_min, row: r.row };
     }
 
+    /** Reason cache (GET /api/reasons): why each step fails, per job, and the raw weather, from now for the role's
+     * horizon. Refreshed with the rows; kept for offline wording ("why", "what's the weather"). Never a verdict. */
+    async function refreshReasons(force = false) {
+      if (!online()) return { ok: false, reason: "offline" };
+      const x = store.get("reasons", null);
+      if (!force && x && x.scope === scope() && (clock() - x.received_at) / 60000 < refreshMin()) return { ok: true, cached: true };
+      try {
+        const p = params(), r = await fetchFn("api/reasons?" + qs({ site: p.site, now: p.now, hours: p.hours }), { headers: headers() });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const body = await r.json();
+        if (!body || !body.jobs) throw new Error("bad reasons response");
+        store.set("reasons", { ...body, scope: scope(), received_at: clock() });
+        return { ok: true };
+      } catch (e) { return { ok: false, reason: String(e.message || e) }; }
+    }
+    const savedReasons = () => { const x = store.get("reasons", null); return x && x.scope === scope() ? x : null; };
+    function reasons(job) {
+      const x = savedReasons(), j = x && x.jobs[job];
+      return j ? { t0: x.t0, step_min: x.step_min, fail: j.fail, conditions: j.conditions, min_hours: j.min_hours } : null;
+    }
+    function weather(t) {
+      const x = savedReasons(); if (!x || !x.weather) return {};
+      const i = Math.floor((t - ms(x.t0)) / ((x.step_min || 10) * 60000)), o = {};
+      for (const [v, w] of Object.entries(x.weather)) { const vs = w.values || []; o[v] = i >= 0 && i < vs.length ? vs[i] : null; }
+      return o;
+    }
+    function weatherSeries(variable) {
+      const x = savedReasons(), w = x && x.weather && x.weather[variable];
+      return w ? { t0: ms(x.t0), step: (x.step_min || 10) * 60000, values: w.values || [] } : null;
+    }
+
     /** Server agent: the whole conversation goes every time (stateless server). */
     async function chat(messages, extra = {}) {
       const q = query();
@@ -108,7 +139,7 @@
       return r.json();
     }
 
-    return { refresh, row, check, chat, rows, ageMin };
+    return { refresh, refreshReasons, row, check, chat, rows, ageMin, reasons, weather, weatherSeries };
   }
 
   return { create, verdict, startWindows, STEP_MS, HOURS, HORIZON };
