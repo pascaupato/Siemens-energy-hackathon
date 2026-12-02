@@ -2,7 +2,7 @@
 
 Versión de `PITCH_AARON.pdf` (sección 4) corregida con `AUDITORIA.md`. Mantiene los seis bloques de la guía oficial, el caso 2.1 como demo y el 5.2 como cierre. Las respuestas al jurado están en `PITCH_FINAL_JURADO.md`.
 
-Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado: **ver el recuento al final** (objetivo ≈ 375 palabras).
+Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado: **382 palabras** contadas sin marcas (61 + 40 + 78 + 90 + 66 + 47 por bloque); la versión de Aarón era ≈ 375. El bloque técnico crece porque ahora incluye la condición de la escalada.
 
 | Time | Block | On screen |
 |---|---|---|
