@@ -176,7 +176,36 @@ turn = g.step(st)
 check(turn.calls[0].input["job"] == "crane", "openai tool call parsed")
 g.add_results(st, turn, [(turn.calls[0], '{"status":"DELAY"}', False)])
 check(st["messages"][-1] == {"role": "tool", "tool_call_id": "t1", "content": '{"status":"DELAY"}'}, "openai tool result")
+# Groq model is configurable and falls back when Groq rejects it (retired / enterprise-only), not on other errors
+import io, urllib.error
+for k in ("GROQ_MODEL", "GROQ_AGENT_MODEL", "GROQ_FALLBACK_MODELS"):
+    os.environ.pop(k, None)
+check(providers.groq_models() == ["llama-3.1-8b-instant", "openai/gpt-oss-20b"], "groq default + fallback")
+os.environ["GROQ_MODEL"] = "openai/gpt-oss-20b"
+check(providers.groq_models() == ["openai/gpt-oss-20b"] and providers.get("groq").model == "openai/gpt-oss-20b", "GROQ_MODEL wins")
+os.environ.pop("GROQ_MODEL")
+def http_err(code, msg):
+    return urllib.error.HTTPError("u", code, "x", {}, io.BytesIO(json.dumps({"error": {"message": msg}}).encode()))
+g = providers.get("groq")
+seen = []
+def post(body):
+    seen.append(body["model"])
+    if body["model"] == "llama-3.1-8b-instant":
+        raise http_err(404, "The model `llama-3.1-8b-instant` does not exist or you do not have access to it.")
+    return {"choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}]}
+g._post = post
+turn = g.step(g.start("SYS", ASK, []))
+check(turn.text == "ok" and seen == ["llama-3.1-8b-instant", "openai/gpt-oss-20b"] and g.model == "openai/gpt-oss-20b",
+      "rejected model -> fallback model, same request")
+g = providers.get("groq")
+def post429(body):
+    raise http_err(429, "rate limit reached for model llama-3.1-8b-instant")
+g._post = post429
+try:
+    g.step(g.start("SYS", ASK, [])); raise AssertionError("429 must not switch model")
+except urllib.error.HTTPError as e:
+    check(e.code == 429 and g.model == "llama-3.1-8b-instant", "rate limit is not a model rejection")
 for k in ("GROQ_API_KEY", "OPENAI_API_KEY", "FSA_AGENT_PROVIDER"):
     os.environ.pop(k)
 
-print(f"server agent: {ok} checks · loop, 5 checker tools, number/verdict guards, safety bypass (rules.js patterns), providers by key")
+print(f"server agent: {ok} checks · loop, 5 checker tools, number/verdict guards, safety bypass (rules.js patterns), providers by key, Groq model fallback")

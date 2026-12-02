@@ -1,6 +1,6 @@
 # Server API (contract 2.0)
 
-`server.py` is a `ThreadingHTTPServer`: every request runs in its own thread over one shared, thread-safe `Sites` object (one Checker + LogicSolver per site, see `docs/INTERFACES.md` §5–§6b). Every request carries `X-FSA-Key` except `/api/health` and static files. The server resolves the person and their **role** (`technician` | `manager`); the client never sends its own role. Bodies are JSON, 16 KB limit (128 KB for `/api/chat`). Times are ISO-8601 UTC; `now` is optional everywhere (default: the server clock, or `FSA_NOW` in tests).
+`server.py` is a `ThreadingHTTPServer` with a listen backlog of 128 (the stdlib default of 5 stalls about 100 simultaneous phones): every request runs in its own thread over one shared, thread-safe `Sites` object (one Checker + LogicSolver per site, see `docs/INTERFACES.md` §5–§6b). Every request carries `X-FSA-Key` except `/api/health` and static files. The server resolves the person and their **role** (`technician` | `manager`); the client never sends its own role. Bodies are JSON, 16 KB limit (128 KB for `/api/chat`). Times are ISO-8601 UTC; `now` is optional everywhere (default: the server clock, or `FSA_NOW` in tests).
 
 | Endpoint | Request | Response |
 |---|---|---|
@@ -66,7 +66,7 @@ loop:
 Implemented in `ai/` (contract: `docs/INTERFACES.md` §10).
 
 - **Tools (read-only, talk only to the Checker):** `can_start`, `checker_rows`, `logic_rows`, `check_job`, `job_limits`.
-- **Model:** default **Groq `llama-3.1-8b-instant`** (the one the pitch costs assume). Order if several keys exist: `GROQ_API_KEY`, then `ANTHROPIC_API_KEY`, then `OPENAI_API_KEY`. `FSA_AGENT_PROVIDER` overrides. Keys live only in the server env.
+- **Model:** default **Groq `llama-3.1-8b-instant`** (the one the pitch costs assume), set with `GROQ_MODEL`. If Groq rejects the model (retired or not on the plan), the server switches to `GROQ_FALLBACK_MODELS` (default `openai/gpt-oss-20b`). Order if several keys exist: `GROQ_API_KEY`, then `ANTHROPIC_API_KEY`, then `OPENAI_API_KEY`. `FSA_AGENT_PROVIDER` overrides. Keys live only in the server env.
 - **Cost:** about 2.3k input + 0.1k output tokens per question (two model rounds).
 - **Guard-rails:**
   1. Tool names and arguments are checked; errors go back to the model.

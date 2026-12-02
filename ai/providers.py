@@ -2,7 +2,9 @@
 Model providers for the server agent. Which one runs depends on which API key the server has (env vars, never in git,
 never sent to the phone):
 
-  groq        GROQ_API_KEY        model GROQ_AGENT_MODEL (default llama-3.1-8b-instant)      OpenAI-compatible, stdlib
+  groq        GROQ_API_KEY        model GROQ_MODEL (or GROQ_AGENT_MODEL; default llama-3.1-8b-instant), OpenAI-compatible
+                                  if Groq rejects the model (retired / not on this plan) it switches to GROQ_FALLBACK_MODELS
+                                  (comma list, default openai/gpt-oss-20b) for the rest of the server's life
                                   the demo / pitch default: ~2.3k input + ~0.1k output tokens per question (2 rounds)
   anthropic   ANTHROPIC_API_KEY   model ANTHROPIC_MODEL (default claude-opus-5-5)       needs `pip install anthropic`
   openai      OPENAI_API_KEY      model OPENAI_MODEL (default gpt-4.1-mini), OPENAI_BASE_URL  OpenAI-compatible, stdlib
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
@@ -74,9 +77,18 @@ class AnthropicProvider:
 
 
 # ---------------------------------------------------------------- OpenAI-compatible (Groq, OpenAI), standard library
+def model_rejected(code: int, body: str) -> bool:
+    """True when an OpenAI-compatible API refused the MODEL (not the request): retired, unknown or not on this plan."""
+    b = body.lower()
+    return code in (400, 403, 404) and "model" in b and any(w in b for w in (
+        "not found", "not_found", "does not exist", "decommissioned", "deprecated", "not available", "access", "permission",
+        "invalid model", "model_not"))
+
+
 class OpenAICompatProvider:
-    def __init__(self, name: str, key: str, base: str, model: str):
+    def __init__(self, name: str, key: str, base: str, model: str, fallbacks: list[str] | None = None):
         self.name, self.key, self.base, self.model = name, key, base.rstrip("/"), model
+        self.fallbacks = [m for m in (fallbacks or []) if m and m != model]
 
     def start(self, system, messages, tools):
         return {"tools": [{"type": "function", "function": {"name": t["name"], "description": t["description"],
@@ -90,9 +102,20 @@ class OpenAICompatProvider:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.load(r)
 
+    def _complete(self, body: dict) -> dict:
+        """POST with self.model; if the API rejects the model itself, move to the next fallback model and retry."""
+        while True:
+            try:
+                return self._post({**body, "model": self.model})
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode("utf-8", "replace") if hasattr(e, "read") else str(e)
+                if not (self.fallbacks and model_rejected(e.code, detail)):
+                    raise
+                self.model = self.fallbacks.pop(0)
+
     def step(self, st) -> Turn:
-        out = self._post({"model": self.model, "messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",
-                          "temperature": 0, "max_tokens": 700})
+        out = self._complete({"messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",
+                              "temperature": 0, "max_tokens": 700})
         ch = out["choices"][0]
         msg = ch["message"]
         calls = []
@@ -113,9 +136,16 @@ class OpenAICompatProvider:
 
 
 # ---------------------------------------------------------------- registry
+def groq_models() -> list[str]:
+    """[model, fallback, ...] for Groq: GROQ_MODEL (or GROQ_AGENT_MODEL), then GROQ_FALLBACK_MODELS."""
+    first = os.environ.get("GROQ_MODEL") or os.environ.get("GROQ_AGENT_MODEL") or "llama-3.1-8b-instant"
+    rest = [m.strip() for m in os.environ.get("GROQ_FALLBACK_MODELS", "openai/gpt-oss-20b").split(",") if m.strip()]
+    return [first] + [m for m in rest if m != first]
+
+
 REGISTRY = {   # preference order when several keys are set: Groq (Llama 3.1 8B) first, FSA_AGENT_PROVIDER overrides
-    "groq": ("GROQ_API_KEY", lambda k: OpenAICompatProvider("groq", k, "https://api.groq.com/openai/v1",
-                                                            os.environ.get("GROQ_AGENT_MODEL", "llama-3.1-8b-instant"))),
+    "groq": ("GROQ_API_KEY", lambda k: OpenAICompatProvider("groq", k, "https://api.groq.com/openai/v1", groq_models()[0],
+                                                            groq_models()[1:])),
     "anthropic": ("ANTHROPIC_API_KEY", lambda k: AnthropicProvider(k)),
     "openai": ("OPENAI_API_KEY", lambda k: OpenAICompatProvider("openai", k, os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                                                                 os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"))),
