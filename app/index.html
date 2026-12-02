@@ -595,18 +595,29 @@ function renderTechHome() {
    or fails (red, with the value). The last column is "all hold". Rows of the planned job are marked. The values and
    limits come from the server (reason cache); this view only shows them, the verdict stays the checker's. */
 function condGrid(task, from, hours, plan) {
-  const R = S.api.reasons(task.id), conds = ((R && R.conditions) || task.rules).filter((c) => c.variable !== "work_hours"), W = S.agent.words();
+  // Source: the server's per-variable matrices (/api/reasons jobs[job].vars, "1" holds / "0" fails / "?" no data);
+  // older servers without `vars`: each condition checked here against the server's values (wording only).
+  const X = S.api.reasonsRaw ? S.api.reasonsRaw() : null, J = X && X.jobs && X.jobs[task.id], W = S.agent.words();
+  const R = S.api.reasons(task.id), conds = ((R && R.conditions) || task.rules).filter((c) => c.variable !== "work_hours");
   const OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
   const [wa, wb] = S.pack.settings.workday || [8, 17], step = 10 * MIN, a0 = Math.floor(from / step) * step;
   const unit = (v) => S.pack.units[v] || "";
   const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
-  let h = `<tr><th></th><th>✓</th><th>${esc(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${conds.map((c) => `<th>${esc(W.v[c.variable] || c.variable)}<small>${esc(c.op)} ${fmt(c.limit)} ${esc(unit(c.variable))}</small></th>`).join("")}</tr>`;
+  const vars = J && J.vars ? (J.var_order || Object.keys(J.vars)).filter((v) => v !== "work_hours") : [...new Set(conds.map((c) => c.variable))];
+  const lim = (v) => conds.filter((c) => c.variable === v).map((c) => `${c.op} ${fmt(c.limit)}`).join(" · ") + (unit(v) ? " " + unit(v) : "");
+  const t0 = X ? Date.parse(X.t0) : 0;
+  const bit = (v, ts) => {                                   // "1" / "0" / "?" for variable v at ts
+    if (J && J.vars && J.vars[v]) { const i = Math.floor((ts - t0) / step); const c = J.vars[v][i]; return c === undefined ? "?" : c; }
+    const x = Engine.valuesAt(S.pack, ts)[v]; if (x == null) return "?";
+    return conds.filter((c) => c.variable === v).every((c) => OPS[c.op](x, c.limit)) ? "1" : "0";
+  };
+  let h = `<tr><th></th><th>✓</th><th>${esc(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${vars.map((v) => `<th>${esc(W.v[v] || v)}<small>${esc(lim(v))}</small></th>`).join("")}</tr>`;
   for (let ts = a0; ts < a0 + hours * H; ts += step) {
-    const v = Engine.valuesAt(S.pack, ts), hr = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(ts));
-    const cells = conds.map((c) => { const x = v[c.variable]; return x == null ? [null, "q", "?"] : OPS[c.op](x, c.limit) ? [true, "y", fmt(x)] : [false, "n", fmt(x)]; });
-    const work = hr >= wa && hr < wb, all = work && cells.every((c) => c[0] === true);
-    const inPlan = plan && ts >= plan[0] && ts < plan[1];
-    h += `<tr class="${inPlan ? "plan" : ""}"><td class="t">${(localMid(ts) === localMid(from) ? "" : wday(ts) + " ") + hm(ts)}</td><td class="${all ? "y" : "n"}">${all ? "✓" : "✕"}</td><td class="${work ? "y" : "n"}">${work ? "✓" : "✕"}</td>${cells.map(([, k, x]) => `<td class="${k}">${x}</td>`).join("")}</tr>`;
+    const val = Engine.valuesAt(S.pack, ts), hr = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(ts));
+    const cells = vars.map((v) => { const b = bit(v, ts), x = val[v]; return b === "1" ? ["y", fmt(x)] : b === "0" ? ["n", fmt(x)] : ["q", "?"]; });
+    const work = J && J.vars && J.vars.work_hours ? bit("work_hours", ts) === "1" : hr >= wa && hr < wb;
+    const all = work && cells.every((c) => c[0] === "y"), inPlan = plan && ts >= plan[0] && ts < plan[1];
+    h += `<tr class="${inPlan ? "plan" : ""}"><td class="t">${(localMid(ts) === localMid(from) ? "" : wday(ts) + " ") + hm(ts)}</td><td class="${all ? "y" : "n"}">${all ? "✓" : "✕"}</td><td class="${work ? "y" : "n"}">${work ? "✓" : "✕"}</td>${cells.map(([k, x]) => `<td class="${k}">${x}</td>`).join("")}</tr>`;
   }
   return `<div class="vg"><table>${h}</table></div>`;
 }
