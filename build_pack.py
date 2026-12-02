@@ -1,10 +1,14 @@
 """
-Builds the offline pack the phone keeps: the site's forecast (10-min steps) + task thresholds.
-One API call per site, whatever the number of technicians (that is the cost argument).
+Builds the offline packs the phone keeps: a site's forecast (10-min steps) + task thresholds.
+One API call per site and period, whatever the number of technicians (that is the cost argument).
 
-  python build_pack.py                                     # demo site and dates
-  python build_pack.py --lat 52.27 --lon 8.444 --name "Wind farm X" --now "2025-06-04 06:00" --days 10
-On 3 Dec: put the official thresholds CSV in config/thresholds.csv, the official location and period here, rebuild.
+  python build_pack.py --scenarios        # the 12 official scenarios (config/scenarios.json) → app/packs/*.json + index
+  python build_pack.py --lat 52.27 --lon 8.444 --name "Wind farm X" --now "2025-06-04 06:00" --days 10   # any site/period
+
+Official rules applied (HackSTEM challenge details, 2 Dec):
+  thresholds config/thresholds.csv · variables config/variables.json (100 m wind, r_100m, ia_bld1, tp→mm/h, lpi)
+  working hours 08–17 UTC every day: a step outside them is "not workable", like any broken threshold
+  manager scenarios: forecast date_ini .. +5 days · technician scenarios: date_ini .. +1 day
 """
 from __future__ import annotations
 
@@ -18,19 +22,27 @@ import pandas as pd
 from core import engine, weather
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+WORK_RULE = {"variable": "work_hours", "op": ">", "limit": 0.5}   # 1 inside working hours, 0 outside
 
 
-def build(lat, lon, name, now, days, tz="Europe/Berlin", out=None):
+def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, workday=(8, 17), scenario=None,
+          manager_days=5, tech_horizon_h=24):
     now = weather.utc(now)
-    df = weather.site_frame(lat, lon, now - pd.Timedelta(hours=6), now + pd.Timedelta(days=days))
+    start = weather.utc(start) if start is not None else now - pd.Timedelta(hours=6)
+    end = weather.utc(end) if end is not None else now + pd.Timedelta(days=days)
+    df = weather.site_frame(lat, lon, start, end)
     tasks = engine.load_tasks(os.path.join(ROOT, "config", "thresholds.csv"), os.path.join(ROOT, "config", "tasks.json"))
     vmap = weather.load_map()
     used = sorted({r.variable for t in tasks.values() for r in t.rules} | {"wind_speed", "wind_gust", "lightning", "precipitation", "temperature"})
     missing = [v for v in used if v not in df]
     if missing:
         raise SystemExit(f"Thresholds use variables the API data lacks: {missing}. Fix config/variables.json")
+    series = {v: [None if pd.isna(x) else round(float(x), 3) for x in df[v]] for v in used}
+    if workday:   # working hours as one more condition every task must meet
+        hrs = df.index.tz_convert("UTC").hour
+        series["work_hours"] = [1.0 if workday[0] <= h < workday[1] else 0.0 for h in hrs]
     pack = {
-        "version": 2,
+        "version": 3,
         "site": {"name": name, "lat": lat, "lon": lon, "grid": df.attrs.get("nearest"), "tz": tz},
         "now": now.isoformat(),                       # the challenge treats the fixed forecast as current
         "issued": now.isoformat(),
@@ -38,26 +50,74 @@ def build(lat, lon, name, now, days, tz="Europe/Berlin", out=None):
         "step_min": engine.STEP_MIN,
         "t0": df.index[0].isoformat(),
         "n": len(df),
-        "units": {v: vmap[v]["unit"] for v in used if v in vmap},
-        "series": {v: [None if pd.isna(x) else round(float(x), 3) for x in df[v]] for v in used},
-        "tasks": {tid: {"id": tid, "min_hours": t.min_hours, "rules": [r.__dict__ for r in t.rules], **t.meta}
+        "units": {**{v: vmap[v]["unit"] for v in used if v in vmap}, **({"work_hours": ""} if workday else {})},
+        "series": series,
+        "tasks": {tid: {"id": tid, "min_hours": t.min_hours,
+                        "rules": [r.__dict__ for r in t.rules] + ([dict(WORK_RULE)] if workday else []), **t.meta}
                   for tid, t in tasks.items()},
-        "settings": {"caution": 0.10, "tech_horizon_h": 24, "manager_days": 7, "workday": [6, 20]},
+        "settings": {"caution": 0.10, "tech_horizon_h": tech_horizon_h, "manager_days": manager_days,
+                     "workday": list(workday) if workday else [0, 24]},
         "source": "Organisers' weather API (MyWeather&Energy simulation). Fixed historical forecast treated as current, per Q&A.",
     }
+    if scenario:
+        pack["scenario"] = scenario
     out = out or os.path.join(ROOT, "app", "pack.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(pack, f, separators=(",", ":"), ensure_ascii=False)
     return pack, out, df
 
 
+def scenario_list(path=None):
+    """The 12 official scenarios: id, task, role, site, date_ini, date_end, and the app's 'now'."""
+    cfg = json.load(open(path or os.path.join(ROOT, "config", "scenarios.json"), encoding="utf-8"))
+    wd = cfg["workday_utc"]
+    out = []
+    for s in cfg["scenarios"]:
+        site = cfg["sites"][s["site"]]
+        for k, day in enumerate(s["attempts"], 1):
+            d0 = pd.Timestamp(day, tz="UTC")
+            mgr = s["role"] == "manager"
+            d1 = d0 + pd.Timedelta(days=5 if mgr else 1)
+            # manager plans the days ahead from the start of the first working day;
+            # a technician asks the evening before: "is tomorrow safe?" (tomorrow = the attempt day)
+            now = d0 + pd.Timedelta(hours=wd[0]) if mgr else d0 - pd.Timedelta(days=1) + pd.Timedelta(hours=wd[1])
+            out.append({"id": f"{s['task']}_{k}", "n": s["n"], "attempt": k, "task": s["task"], "role": s["role"],
+                        "site_id": s["site"], "site": site, "date_ini": d0.isoformat(), "date_end": d1.isoformat(),
+                        "now": now.isoformat(), "workday": wd})
+    return out
+
+
+def build_scenarios():
+    index = []
+    for sc in scenario_list():
+        out = os.path.join(ROOT, "app", "packs", sc["id"] + ".json")
+        start = min(pd.Timestamp(sc["now"]), pd.Timestamp(sc["date_ini"]))
+        pack, out, df = build(sc["site"]["lat"], sc["site"]["lon"], sc["site"]["name"], sc["now"], 0, out=out,
+                              start=start, end=sc["date_end"], workday=tuple(sc["workday"]),
+                              scenario={k: sc[k] for k in ("id", "n", "attempt", "task", "role", "date_ini", "date_end")},
+                              tech_horizon_h=120 if sc["role"] == "manager" else 24)   # manager plans 5 days, technician 24 h
+        index.append({k: sc[k] for k in ("id", "n", "attempt", "task", "role", "date_ini", "date_end", "now")} | {"site": sc["site"]["name"]})
+        print(f"  {sc['id']:<22} {sc['site']['name']:<11} {sc['date_ini'][:10]} → {sc['date_end'][:10]}  {pack['n']} steps, {os.path.getsize(out)//1024} KB")
+    with open(os.path.join(ROOT, "app", "packs", "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"default": index[0]["id"], "scenarios": index}, f, ensure_ascii=False, indent=1)
+    # app/pack.json = the default scenario, so the app opens with official data even before a choice
+    import shutil
+    shutil.copy(os.path.join(ROOT, "app", "packs", index[0]["id"] + ".json"), os.path.join(ROOT, "app", "pack.json"))
+    return index
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--scenarios", action="store_true", help="build the 12 official scenarios")
     ap.add_argument("--lat", type=float, default=52.27)
     ap.add_argument("--lon", type=float, default=8.444)
     ap.add_argument("--name", default="Wind farm X · Lower Saxony")
     ap.add_argument("--now", default="2025-06-04 06:00")
     ap.add_argument("--days", type=int, default=10)
     a = ap.parse_args()
-    pack, out, df = build(a.lat, a.lon, a.name, a.now, a.days)
-    print(f"{out}: {os.path.getsize(out)//1024} KB, {pack['n']} steps {pack['t0']} .. {df.index[-1].isoformat()}")
+    if a.scenarios:
+        build_scenarios()
+    else:
+        pack, out, df = build(a.lat, a.lon, a.name, a.now, a.days)
+        print(f"{out}: {os.path.getsize(out)//1024} KB, {pack['n']} steps {pack['t0']} .. {df.index[-1].isoformat()}")

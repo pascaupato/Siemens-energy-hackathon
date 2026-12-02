@@ -40,13 +40,17 @@ with sync_playwright() as p:
     gr.reload(); gr.wait_for_timeout(2600); ground_boss = gr.inner_text("#keyMsg")
     pg.click("nav button[data-v=set]"); pg.click("#sLogout"); pg.wait_for_selector("#gate:not([hidden])")
     pg.fill("#gKey", "wrong"); pg.click("#gGo"); pg.wait_for_timeout(400); bad = pg.inner_text("#gMsg")
-    pg.fill("#gKey", "k-ana"); pg.click("#gGo"); pg.wait_for_selector("#gate", state="hidden")
+    pg.fill("#gKey", "k-ana"); pg.click("#gGo"); pg.wait_for_timeout(1500)   # a technician on a manager scenario → app reloads on a technician one
+    pg.wait_for_selector("#gate", state="hidden"); pg.wait_for_selector(".msg.ai", state="attached")
+    scen_ana = pg.evaluate("localStorage.getItem('fsa:scen')")
     tech_tabs = pg.locator("nav button[data-v=plan]").count()
     hello = pg.locator(".msg.ai").all_inner_texts()[0].replace("\n", " ")
     tech_ans = ask("¿Puedo hacer la grúa a las 10?")
     gr.reload(); gr.wait_for_timeout(2600); ground_ana = gr.inner_text("#keyMsg")
     print(f"keys: gate first {gate_first} | wrong → {bad!r} | manager tab: boss {mgr_tabs}, ana {tech_tabs} | ground: boss {ground_boss!r}, ana {ground_ana!r}")
     print("  boss asks who:", mgr_ans[:120]); print("  ana hello:", hello[:60]); print("  ana asks crane:", tech_ans[:90])
+    print("  ana's scenario:", scen_ana)
+    if not (scen_ana and any(k in scen_ana for k in ("blade", "inspection"))): errs.append("technician not moved to a technician scenario")
     if not (gate_first and tech_tabs == 0 and mgr_tabs == 1 and "signed in" in ground_boss and "technician" in ground_ana and bad and "Ana" in hello
             and "Carla" in mgr_ans and "Ana" in tech_ans):
         errs.append("access keys / persona: not applied in the UI")

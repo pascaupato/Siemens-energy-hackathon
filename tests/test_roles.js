@@ -1,5 +1,5 @@
 // node tests/test_roles.js — the assistant knows who it talks to: technician (name, certifications, own jobs) or site manager (team questions)
-const assert = require("assert"), fs = require("fs"), A = require("../app/agent.js"), O = require("../app/orders.js"), pack = require("../app/pack.json");
+const assert = require("assert"), fs = require("fs"), A = require("../app/agent.js"), O = require("../app/orders.js"), pack = require("./fixtures/demo_pack.json");
 const crew = require("../app/crew_sample.json").crew, now = Date.parse(pack.now);
 const plan = O.scheduleCrew(pack, O.load(fs.readFileSync(__dirname + "/../app/work_orders_sample.csv", "utf8"), pack), crew, now, 7).plan;
 const team = () => ({ crew, plan });

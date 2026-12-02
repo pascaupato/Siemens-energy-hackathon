@@ -1,0 +1,137 @@
+{
+ "default": "major_corrective_1",
+ "scenarios": [
+  {
+   "id": "major_corrective_1",
+   "n": 1,
+   "attempt": 1,
+   "task": "major_corrective",
+   "role": "manager",
+   "date_ini": "2025-01-02T00:00:00+00:00",
+   "date_end": "2025-01-07T00:00:00+00:00",
+   "now": "2025-01-02T08:00:00+00:00",
+   "site": "Suderdeich"
+  },
+  {
+   "id": "major_corrective_2",
+   "n": 1,
+   "attempt": 2,
+   "task": "major_corrective",
+   "role": "manager",
+   "date_ini": "2025-10-10T00:00:00+00:00",
+   "date_end": "2025-10-15T00:00:00+00:00",
+   "now": "2025-10-10T08:00:00+00:00",
+   "site": "Suderdeich"
+  },
+  {
+   "id": "crane_1",
+   "n": 2,
+   "attempt": 1,
+   "task": "crane",
+   "role": "manager",
+   "date_ini": "2025-02-22T00:00:00+00:00",
+   "date_end": "2025-02-27T00:00:00+00:00",
+   "now": "2025-02-22T08:00:00+00:00",
+   "site": "Suderdeich"
+  },
+  {
+   "id": "crane_2",
+   "n": 2,
+   "attempt": 2,
+   "task": "crane",
+   "role": "manager",
+   "date_ini": "2025-12-20T00:00:00+00:00",
+   "date_end": "2025-12-25T00:00:00+00:00",
+   "now": "2025-12-20T08:00:00+00:00",
+   "site": "Suderdeich"
+  },
+  {
+   "id": "site_access_1",
+   "n": 3,
+   "attempt": 1,
+   "task": "site_access",
+   "role": "manager",
+   "date_ini": "2025-01-10T00:00:00+00:00",
+   "date_end": "2025-01-15T00:00:00+00:00",
+   "now": "2025-01-10T08:00:00+00:00",
+   "site": "Schonwohld"
+  },
+  {
+   "id": "site_access_2",
+   "n": 3,
+   "attempt": 2,
+   "task": "site_access",
+   "role": "manager",
+   "date_ini": "2025-10-08T00:00:00+00:00",
+   "date_end": "2025-10-13T00:00:00+00:00",
+   "now": "2025-10-08T08:00:00+00:00",
+   "site": "Schonwohld"
+  },
+  {
+   "id": "blade_delamination_1",
+   "n": 4,
+   "attempt": 1,
+   "task": "blade_delamination",
+   "role": "technician",
+   "date_ini": "2025-03-16T00:00:00+00:00",
+   "date_end": "2025-03-17T00:00:00+00:00",
+   "now": "2025-03-15T17:00:00+00:00",
+   "site": "Schonwohld"
+  },
+  {
+   "id": "blade_delamination_2",
+   "n": 4,
+   "attempt": 2,
+   "task": "blade_delamination",
+   "role": "technician",
+   "date_ini": "2025-07-16T00:00:00+00:00",
+   "date_end": "2025-07-17T00:00:00+00:00",
+   "now": "2025-07-15T17:00:00+00:00",
+   "site": "Schonwohld"
+  },
+  {
+   "id": "blade_replacement_1",
+   "n": 5,
+   "attempt": 1,
+   "task": "blade_replacement",
+   "role": "technician",
+   "date_ini": "2025-04-01T00:00:00+00:00",
+   "date_end": "2025-04-02T00:00:00+00:00",
+   "now": "2025-03-31T17:00:00+00:00",
+   "site": "Natenstedt"
+  },
+  {
+   "id": "blade_replacement_2",
+   "n": 5,
+   "attempt": 2,
+   "task": "blade_replacement",
+   "role": "technician",
+   "date_ini": "2025-06-28T00:00:00+00:00",
+   "date_end": "2025-06-29T00:00:00+00:00",
+   "now": "2025-06-27T17:00:00+00:00",
+   "site": "Natenstedt"
+  },
+  {
+   "id": "inspection_1",
+   "n": 6,
+   "attempt": 1,
+   "task": "inspection",
+   "role": "technician",
+   "date_ini": "2025-01-09T00:00:00+00:00",
+   "date_end": "2025-01-10T00:00:00+00:00",
+   "now": "2025-01-08T17:00:00+00:00",
+   "site": "Leiferde"
+  },
+  {
+   "id": "inspection_2",
+   "n": 6,
+   "attempt": 2,
+   "task": "inspection",
+   "role": "technician",
+   "date_ini": "2025-03-27T00:00:00+00:00",
+   "date_end": "2025-03-28T00:00:00+00:00",
+   "now": "2025-03-26T17:00:00+00:00",
+   "site": "Leiferde"
+  }
+ ]
+}

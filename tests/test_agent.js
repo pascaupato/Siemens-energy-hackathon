@@ -1,7 +1,7 @@
 // node tests/test_agent.js — keyword understanding (EN/ES/DE) + tools + alerts on the real pack
 const assert = require("assert"), fs = require("fs");
 const A = require("../app/agent.js");
-const pack = JSON.parse(fs.readFileSync(__dirname + "/../app/pack.json", "utf8"));
+const pack = JSON.parse(fs.readFileSync(__dirname + "/fixtures/demo_pack.json", "utf8"));
 const cases = [
   ["Can I do the inspection at 10?", "check_task", "inspection", "en"],
   ["¿Puedo hacer la inspección a las 10?", "check_task", "inspection", "es"],

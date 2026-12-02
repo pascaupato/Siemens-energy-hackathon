@@ -1,6 +1,6 @@
 // node tests/test_bugfixes.js — one regression test per reported bug (agent + understanding side).
 // Server-side bugs (#2 keys/roles, #3 limits) are in tests/test_server.py.
-const assert = require("assert"), A = require("../app/agent.js"), R = require("../app/rules.js"), pack = require("../app/pack.json");
+const assert = require("assert"), A = require("../app/agent.js"), R = require("../app/rules.js"), pack = require("./fixtures/demo_pack.json");
 const now = Date.parse(pack.now);
 const results = [];
 async function t(name, fn) {

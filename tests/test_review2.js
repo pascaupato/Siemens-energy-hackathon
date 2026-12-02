@@ -1,7 +1,7 @@
 // node tests/test_review2.js — one test per issue from the team's second review (2 Dec):
 // 1 emergencies without weather, 2a "¿ya estoy abajo?" is a question, 2b denied hazards are not reports,
 // 3 hours/dates it cannot read + "now" overrides the remembered hour, 4 bare hazard words ask first.
-const assert = require("assert"), A = require("../app/agent.js"), pack = require("../app/pack.json");
+const assert = require("assert"), A = require("../app/agent.js"), pack = require("./fixtures/demo_pack.json");
 const now = Date.parse(pack.now);   // 2025-06-04 08:00 local
 const results = [];
 async function t(name, fn) { try { await fn(); results.push(1); console.log("ok  ", name); } catch (e) { results.push(0); console.log("FAIL", name, "—", e.message); } }

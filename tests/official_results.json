@@ -1,0 +1,492 @@
+[
+ {
+  "id": "major_corrective_1",
+  "task": "major_corrective",
+  "role": "manager",
+  "site": "Suderdeich",
+  "from": "2025-01-02",
+  "to": "2025-01-07",
+  "need_h": 5,
+  "windows": [
+   [
+    "2025-01-02 08:00",
+    "13:50"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-01-02",
+    "status": "GO",
+    "earliest": "2025-01-02T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-01-03",
+    "status": "NO_GO",
+    "earliest": "2025-01-03T08:00:00+00:00",
+    "bad": [
+     "wind_speed 26.3",
+     "wind_gust 31.6",
+     "precipitation 4.2"
+    ]
+   },
+   {
+    "day": "2025-01-04",
+    "status": "NO_GO",
+    "earliest": "2025-01-04T08:00:00+00:00",
+    "bad": [
+     "wind_speed 12.7",
+     "precipitation 3"
+    ]
+   },
+   {
+    "day": "2025-01-05",
+    "status": "NO_GO",
+    "earliest": "2025-01-05T08:00:00+00:00",
+    "bad": [
+     "wind_speed 12.1"
+    ]
+   },
+   {
+    "day": "2025-01-06",
+    "status": "NO_GO",
+    "earliest": "2025-01-06T08:00:00+00:00",
+    "bad": [
+     "wind_speed 16.6",
+     "wind_gust 20.4",
+     "humidity 98"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "major_corrective_2",
+  "task": "major_corrective",
+  "role": "manager",
+  "site": "Suderdeich",
+  "from": "2025-10-10",
+  "to": "2025-10-15",
+  "need_h": 5,
+  "windows": [
+   [
+    "2025-10-10 08:00",
+    "17:00"
+   ],
+   [
+    "2025-10-13 08:00",
+    "17:00"
+   ],
+   [
+    "2025-10-14 08:00",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-10-10",
+    "status": "GO",
+    "earliest": "2025-10-10T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-10-11",
+    "status": "NO_GO",
+    "earliest": "2025-10-11T08:00:00+00:00",
+    "bad": [
+     "wind_speed 13.1",
+     "wind_gust 15.7"
+    ]
+   },
+   {
+    "day": "2025-10-12",
+    "status": "NO_GO",
+    "earliest": "2025-10-12T08:00:00+00:00",
+    "bad": [
+     "humidity 97",
+     "wind_speed 13.5",
+     "wind_gust 16.3"
+    ]
+   },
+   {
+    "day": "2025-10-13",
+    "status": "GO",
+    "earliest": "2025-10-13T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-10-14",
+    "status": "GO",
+    "earliest": "2025-10-14T08:00:00+00:00",
+    "bad": []
+   }
+  ]
+ },
+ {
+  "id": "crane_1",
+  "task": "crane",
+  "role": "manager",
+  "site": "Suderdeich",
+  "from": "2025-02-22",
+  "to": "2025-02-27",
+  "need_h": 4,
+  "windows": [
+   [
+    "2025-02-22 08:30",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-02-22",
+    "status": "DELAY",
+    "earliest": "2025-02-22T08:30:00+00:00",
+    "bad": [
+     "wind_gust 12.4"
+    ]
+   },
+   {
+    "day": "2025-02-23",
+    "status": "NO_GO",
+    "earliest": "2025-02-23T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-02-24",
+    "status": "NO_GO",
+    "earliest": "2025-02-24T08:00:00+00:00",
+    "bad": [
+     "wind_speed 13.9",
+     "wind_gust 16.8",
+     "precipitation 1.2"
+    ]
+   },
+   {
+    "day": "2025-02-25",
+    "status": "NO_GO",
+    "earliest": "2025-02-25T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-02-26",
+    "status": "NO_GO",
+    "earliest": "2025-02-26T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "crane_2",
+  "task": "crane",
+  "role": "manager",
+  "site": "Suderdeich",
+  "from": "2025-12-20",
+  "to": "2025-12-25",
+  "need_h": 4,
+  "windows": [],
+  "days": [
+   {
+    "day": "2025-12-20",
+    "status": "NO_GO",
+    "earliest": "2025-12-20T08:00:00+00:00",
+    "bad": [
+     "humidity 96"
+    ]
+   },
+   {
+    "day": "2025-12-21",
+    "status": "NO_GO",
+    "earliest": "2025-12-21T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-12-22",
+    "status": "NO_GO",
+    "earliest": "2025-12-22T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-12-23",
+    "status": "NO_GO",
+    "earliest": "2025-12-23T08:00:00+00:00",
+    "bad": [
+     "wind_gust 15.5",
+     "blade_ice 0.59",
+     "humidity 100"
+    ]
+   },
+   {
+    "day": "2025-12-24",
+    "status": "NO_GO",
+    "earliest": "2025-12-24T08:00:00+00:00",
+    "bad": [
+     "blade_ice 2.16"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "site_access_1",
+  "task": "site_access",
+  "role": "manager",
+  "site": "Schonwohld",
+  "from": "2025-01-10",
+  "to": "2025-01-15",
+  "need_h": 9,
+  "windows": [
+   [
+    "2025-01-11 08:00",
+    "17:00"
+   ],
+   [
+    "2025-01-12 08:00",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-01-10",
+    "status": "NO_GO",
+    "earliest": "2025-01-10T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-01-11",
+    "status": "GO",
+    "earliest": "2025-01-11T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-01-12",
+    "status": "GO",
+    "earliest": "2025-01-12T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-01-13",
+    "status": "NO_GO",
+    "earliest": "2025-01-13T08:00:00+00:00",
+    "bad": [
+     "blade_ice 1.6"
+    ]
+   },
+   {
+    "day": "2025-01-14",
+    "status": "NO_GO",
+    "earliest": "2025-01-14T08:00:00+00:00",
+    "bad": [
+     "blade_ice 0.5",
+     "humidity 99"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "site_access_2",
+  "task": "site_access",
+  "role": "manager",
+  "site": "Schonwohld",
+  "from": "2025-10-08",
+  "to": "2025-10-13",
+  "need_h": 9,
+  "windows": [
+   [
+    "2025-10-09 08:00",
+    "17:00"
+   ],
+   [
+    "2025-10-10 08:00",
+    "17:00"
+   ],
+   [
+    "2025-10-11 08:00",
+    "17:00"
+   ],
+   [
+    "2025-10-12 08:00",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-10-08",
+    "status": "NO_GO",
+    "earliest": "2025-10-08T08:00:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   },
+   {
+    "day": "2025-10-09",
+    "status": "GO",
+    "earliest": "2025-10-09T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-10-10",
+    "status": "GO",
+    "earliest": "2025-10-10T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-10-11",
+    "status": "GO",
+    "earliest": "2025-10-11T08:00:00+00:00",
+    "bad": []
+   },
+   {
+    "day": "2025-10-12",
+    "status": "GO",
+    "earliest": "2025-10-12T08:00:00+00:00",
+    "bad": []
+   }
+  ]
+ },
+ {
+  "id": "blade_delamination_1",
+  "task": "blade_delamination",
+  "role": "technician",
+  "site": "Schonwohld",
+  "from": "2025-03-16",
+  "to": "2025-03-17",
+  "need_h": 3,
+  "windows": [
+   [
+    "2025-03-16 08:00",
+    "12:20"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-03-16",
+    "status": "GO",
+    "earliest": "2025-03-16T08:00:00+00:00",
+    "bad": []
+   }
+  ]
+ },
+ {
+  "id": "blade_delamination_2",
+  "task": "blade_delamination",
+  "role": "technician",
+  "site": "Schonwohld",
+  "from": "2025-07-16",
+  "to": "2025-07-17",
+  "need_h": 3,
+  "windows": [
+   [
+    "2025-07-16 08:00",
+    "12:40"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-07-16",
+    "status": "GO",
+    "earliest": "2025-07-16T08:00:00+00:00",
+    "bad": []
+   }
+  ]
+ },
+ {
+  "id": "blade_replacement_1",
+  "task": "blade_replacement",
+  "role": "technician",
+  "site": "Natenstedt",
+  "from": "2025-04-01",
+  "to": "2025-04-02",
+  "need_h": 5,
+  "windows": [
+   [
+    "2025-04-01 08:00",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-04-01",
+    "status": "GO",
+    "earliest": "2025-04-01T08:00:00+00:00",
+    "bad": []
+   }
+  ]
+ },
+ {
+  "id": "blade_replacement_2",
+  "task": "blade_replacement",
+  "role": "technician",
+  "site": "Natenstedt",
+  "from": "2025-06-28",
+  "to": "2025-06-29",
+  "need_h": 5,
+  "windows": [],
+  "days": [
+   {
+    "day": "2025-06-28",
+    "status": "NO_GO",
+    "earliest": "2025-06-28T08:00:00+00:00",
+    "bad": [
+     "wind_gust 12.1"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "inspection_1",
+  "task": "inspection",
+  "role": "technician",
+  "site": "Leiferde",
+  "from": "2025-01-09",
+  "to": "2025-01-10",
+  "need_h": 2,
+  "windows": [],
+  "days": [
+   {
+    "day": "2025-01-09",
+    "status": "NO_GO",
+    "earliest": "2025-01-09T08:00:00+00:00",
+    "bad": [
+     "precipitation 2.4",
+     "blade_ice 1.47",
+     "humidity 99"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "inspection_2",
+  "task": "inspection",
+  "role": "technician",
+  "site": "Leiferde",
+  "from": "2025-03-27",
+  "to": "2025-03-28",
+  "need_h": 2,
+  "windows": [
+   [
+    "2025-03-27 10:20",
+    "17:00"
+   ]
+  ],
+  "days": [
+   {
+    "day": "2025-03-27",
+    "status": "DELAY",
+    "earliest": "2025-03-27T10:20:00+00:00",
+    "bad": [
+     "humidity 99"
+    ]
+   }
+  ]
+ }
+]

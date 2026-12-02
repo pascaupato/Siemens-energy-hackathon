@@ -38,6 +38,16 @@ python3 build_pack.py --lat 52.27 --lon 8.444 --now "2025-06-04 06:00"   # rebui
 
 Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it to the home screen. After one visit it works in airplane mode. **Download offline AI** stores the model on the phone: Qwen3.5 2B, ~1.3 GB download, phones with 8 GB RAM. 0.8B is for weaker phones and 4B for laptops.
 
+## Official challenge setup (2 Dec)
+Built from the HackSTEM challenge details: official thresholds (`config/thresholds.csv`, 6 tasks), 100 m wind and `r_100m` (`config/variables.json`), the 12 official scenarios (`config/scenarios.json`: 6 tasks × 2 attempts at Suderdeich, Schonwohld, Natenstedt, Leiferde), working hours 08–17 UTC, 5 days ahead for the site manager and 24 h for the technician.
+
+```bash
+python3 build_pack.py --scenarios      # downloads the 12 periods from the organisers' API → app/packs/*.json
+node tests/official_results.js         # the answer for each scenario → docs/RESULTADOS_OFICIALES.md
+python3 tests/test_official.py         # thresholds = document, scenarios, 08–17 UTC, Python = JS on all 12
+```
+In the app: Settings → **Official scenario** (a technician only sees the technician ones). Header shows site, period and UTC. Results and assumptions to confirm (tp → mm/h, lpi in %): `docs/RESULTADOS_OFICIALES.md`. Logic tests keep using the frozen demo pack (`tests/fixtures/demo_pack.json`) so they do not change with the data.
+
 ### Access keys: who is this phone?
 Each person has their own key (header `X-FSA-Key`). On first start `server.py` generates random keys, saves them in `keys.local.json` (git-ignored, never commit it) and prints them. Or set them yourself: `FSA_KEYS="ana=...,ben=...,carla=...,david=...,manager=..." python3 server.py`.
 

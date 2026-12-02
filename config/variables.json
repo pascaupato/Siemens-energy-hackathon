@@ -1,67 +1,10 @@
 {
- "wind_speed": {
-  "api": [
-   "ws_10m"
-  ],
-  "agg": "first",
-  "unit": "m/s"
- },
- "wind_gust": {
-  "api": [
-   "wg_10m"
-  ],
-  "agg": "first",
-  "unit": "m/s"
- },
- "temperature": {
-  "api": [
-   "t_2m"
-  ],
-  "agg": "first",
-  "unit": "\u00b0C"
- },
- "humidity": {
-  "api": [
-   "r_50m"
-  ],
-  "agg": "first",
-  "unit": "%"
- },
- "precipitation": {
-  "api": [
-   "tp"
-  ],
-  "agg": "first",
-  "unit": "mm"
- },
- "blade_ice": {
-  "api": [
-   "ia_bld1",
-   "ia_bld2",
-   "ia_bld3"
-  ],
-  "agg": "max",
-  "unit": "kg/m\u00b2"
- },
- "lightning": {
-  "api": [
-   "lpi"
-  ],
-  "agg": "first",
-  "unit": "%"
- },
- "visibility": {
-  "api": [
-   "vis"
-  ],
-  "agg": "first",
-  "unit": "m"
- },
- "dew_point": {
-  "api": [
-   "d_2m"
-  ],
-  "agg": "first",
-  "unit": "\u00b0C"
- }
+ "_note": "Official challenge variables (HackSTEM challenge details, 2 Dec): ws_100m, wg_100m, lpi, tp, ia_bld1, t_2m, r_100m. tp comes per 10-min step (not cumulative: checked on the API); the thresholds are in mm/h, so scale 6 turns it into an hourly rate (conservative: a 10-min burst counts at its hourly rate). Confirm with the organisers.",
+ "wind_speed": {"api": ["ws_100m"], "agg": "first", "unit": "m/s"},
+ "wind_gust": {"api": ["wg_100m"], "agg": "first", "unit": "m/s"},
+ "lightning": {"api": ["lpi"], "agg": "first", "unit": "%"},
+ "precipitation": {"api": ["tp"], "agg": "first", "unit": "mm/h", "scale": 6},
+ "blade_ice": {"api": ["ia_bld1"], "agg": "first", "unit": "kg/m²"},
+ "temperature": {"api": ["t_2m"], "agg": "first", "unit": "°C"},
+ "humidity": {"api": ["r_100m"], "agg": "first", "unit": "%"}
 }

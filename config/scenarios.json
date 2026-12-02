@@ -1,0 +1,18 @@
+{
+ "_source": "HackSTEM challenge details (2 Dec 2026), sections 2 and 3. Manager tasks: forecast date_ini..date_ini+5 days. Technician tasks: date_ini..date_ini+1 day. Working hours 08-17 UTC, Monday to Sunday.",
+ "workday_utc": [8, 17],
+ "sites": {
+  "suderdeich":  {"name": "Suderdeich", "lat": 54.2, "lon": 8.9},
+  "schonwohld":  {"name": "Schonwohld", "lat": 54.3, "lon": 10.0},
+  "natenstedt":  {"name": "Natenstedt", "lat": 52.8, "lon": 8.5},
+  "leiferde":    {"name": "Leiferde", "lat": 52.2, "lon": 10.5}
+ },
+ "scenarios": [
+  {"n": 1, "task": "major_corrective",   "site": "suderdeich", "role": "manager", "attempts": ["2025-01-02", "2025-10-10"]},
+  {"n": 2, "task": "crane",              "site": "suderdeich", "role": "manager", "attempts": ["2025-02-22", "2025-12-20"]},
+  {"n": 3, "task": "site_access",        "site": "schonwohld", "role": "manager", "attempts": ["2025-01-10", "2025-10-08"]},
+  {"n": 4, "task": "blade_delamination", "site": "schonwohld", "role": "technician", "attempts": ["2025-03-16", "2025-07-16"]},
+  {"n": 5, "task": "blade_replacement",  "site": "natenstedt", "role": "technician", "attempts": ["2025-04-01", "2025-06-28"]},
+  {"n": 6, "task": "inspection",         "site": "leiferde",   "role": "technician", "attempts": ["2025-01-09", "2025-03-27"]}
+ ]
+}

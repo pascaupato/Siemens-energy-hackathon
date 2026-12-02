@@ -16,7 +16,7 @@ import test_engine_cases as T  # noqa: E402  (reuses frame/task/js runner helper
 from core import engine  # noqa: E402
 import pandas as pd  # noqa: E402
 
-PACK = os.path.join(ROOT, "app", "pack.json")
+PACK = os.path.join(ROOT, "tests", "fixtures", "demo_pack.json")   # frozen demo data; official scenarios: tests/test_official.py
 OUT = os.path.join(ROOT, "ejemplos")
 EXAMPLES = [("real_GO.json", "GO", "2025-06-04T06:10:00+00:00"),
             ("real_DELAY.json", "DELAY", "2025-06-04T06:00:00+00:00"),

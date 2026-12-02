@@ -164,7 +164,9 @@ $("#team").onclick = async () => {
   $("#team").disabled = $("#run").disabled = true;
   const pack = await (await fetch("pack.json")).json(), crew = (await (await fetch("crew_sample.json")).json()).crew;
   const set = (await (await fetch("team_eval.json")).json()).cases;
-  const plan = Orders.scheduleCrew(pack, Orders.load(await (await fetch("work_orders_sample.csv")).text(), pack), crew, Date.parse(pack.now), 7).plan;
+  const shift = pack.scenario ? Math.round((Date.parse(pack.scenario.date_ini) - Date.parse("2025-06-04T00:00:00Z")) / 864e5) * 864e5 : 0;   // sample orders → this scenario's dates (as the app does)
+  const orders = Orders.load(await (await fetch("work_orders_sample.csv")).text(), pack).map((o) => ({ ...o, planned: o.planned + shift }));
+  const plan = Orders.scheduleCrew(pack, orders, crew, Date.parse(pack.now), 7).plan;
   const out = [], show = () => {
     const tb = $("#tbl tbody"); tb.innerHTML = "";
     for (const o of out) { const ok = o.rows.filter((r) => r.ok).length, ms = o.rows.map((r) => r.ms).sort((a, b) => a - b);

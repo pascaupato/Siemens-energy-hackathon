@@ -43,7 +43,7 @@ def load_map(path: str | None = None) -> dict:
     path = path or os.path.join(ROOT, "config", "variables.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return {k: v for k, v in json.load(f).items() if not k.startswith("_")}   # "_note" keys are comments
     return DEFAULT_MAP
 
 
@@ -106,6 +106,8 @@ def tidy(df: pd.DataFrame, vmap: dict | None = None) -> pd.DataFrame:
         if not cols:
             continue
         t[name] = df[cols].max(axis=1) if spec.get("agg") == "max" else df[cols[0]]
+        if spec.get("scale"):                       # e.g. tp per 10-min step → mm/h
+            t[name] = t[name] * float(spec["scale"])
     t.attrs = dict(df.attrs)
     return t
 

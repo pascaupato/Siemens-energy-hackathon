@@ -1,4 +1,4 @@
-const A=require("../../app/agent.js"),pack=require("../../app/pack.json"),cases=require("./cases.json");
+const A=require("../../app/agent.js"),pack=require("../fixtures/demo_pack.json"),cases=require("./cases.json");
 const now=Date.parse(pack.now);
 (async()=>{const out=[];for(const c of cases){const sent=[];const ag=A.create(pack,{lang:c.lang,send:m=>{sent.push(m);return "sent"}});
 ag.startJob("inspection",now,2,now);let r,err=null;try{r=await ag.ask(c.text,{now,wallNow:0,task:"inspection"})}catch(e){err=e.message;r={intent:{},text:""}}

@@ -1,6 +1,6 @@
 // node tests/test_team_llm.js — the on-device model gets the team tools when the app knows who is talking.
 // A fake model returns fixed JSON, so this checks the plumbing and the guards (the real model is measured in eval.html).
-const assert = require("assert"), fs = require("fs"), A = require("../app/agent.js"), O = require("../app/orders.js"), pack = require("../app/pack.json");
+const assert = require("assert"), fs = require("fs"), A = require("../app/agent.js"), O = require("../app/orders.js"), pack = require("./fixtures/demo_pack.json");
 const crew = require("../app/crew_sample.json").crew, now = Date.parse(pack.now);
 const plan = O.scheduleCrew(pack, O.load(fs.readFileSync(__dirname + "/../app/work_orders_sample.csv", "utf8"), pack), crew, now, 7).plan;
 const team = () => ({ crew, plan });

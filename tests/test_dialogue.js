@@ -1,5 +1,5 @@
 // node tests/test_dialogue.js — multi-turn dialogue management: follow-ups, corrections, slot filling, cancel, safety preemption
-const assert = require("assert"), A = require("../app/agent.js"), pack = require("../app/pack.json");
+const assert = require("assert"), A = require("../app/agent.js"), pack = require("./fixtures/demo_pack.json");
 const now = Date.parse(pack.now);
 const convo = [
   ["¿puedo hacer la reparación de la pala a las 10?", { tool: "check_task", task: "blade_delamination", time: "10:00" }],

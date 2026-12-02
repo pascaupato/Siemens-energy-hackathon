@@ -1,5 +1,5 @@
 // node tests/test_orders.js — manager planning: CSV import, verdict per order, best slot in working hours, export
-const assert = require("assert"), fs = require("fs"), O = require("../app/orders.js"), E = require("../app/engine.js"), pack = require("../app/pack.json");
+const assert = require("assert"), fs = require("fs"), O = require("../app/orders.js"), E = require("../app/engine.js"), pack = require("./fixtures/demo_pack.json");
 const now = Date.parse(pack.now), tz = pack.site.tz;
 const orders = O.load(fs.readFileSync(__dirname + "/../app/work_orders_sample.csv", "utf8"), pack);
 assert.strictEqual(orders.length, 13);

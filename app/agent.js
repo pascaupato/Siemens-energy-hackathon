@@ -313,7 +313,7 @@
       farDate: "I have no forecast for {x}: only the next 7 days. Say today, tomorrow or a weekday.",
       askDown: "Are you down? Confirm with the button — then ground control stops watching you.",
       askHaz: "Is that a warning ({h}) or a question? If you are seeing it up there, tap “It's a warning”.",
-      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", stillUp: "OK, you are still up: I keep watching. When you are down, say “I'm down”.",
+      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", offHours: "outside working hours ({a}–{b}{tz}) from {t}", stillUp: "OK, you are still up: I keep watching. When you are down, say “I'm down”.",
       dateIs: "{x} is {d}. ", outHours: "{t} is outside the working day ({a}:00–{b}:00). Work outside it needs a special permit — ask me for a time within the working day.",
       valOk: "With {what} of {raw}{conv}: within the {task} limit ({op} {lim} m/s). The real forecast decides the rest.", valBad: "With {what} of {raw}{conv}: NO-GO for {task} (limit {op} {lim} m/s).",
       valNoLimit: "{task} has no {what} limit.", valLogged: "{raw}{conv} is above the {task} limit ({op} {lim} m/s): logged as a warning. ", valWithin: "{raw}{conv}: within the {task} limit ({op} {lim} m/s), no warning logged. Tell me if it goes above {lim} m/s.",
@@ -331,7 +331,7 @@
       farDate: "Para {x} no tengo previsión: solo los próximos 7 días. Dime hoy, mañana o un día de la semana.",
       askDown: "¿Estás abajo? Confírmalo con el botón — así tierra deja de vigilarte.",
       askHaz: "¿Es un aviso ({h}) o una pregunta? Si lo estás viendo ahí arriba, pulsa «Es un aviso».",
-      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", stillUp: "Vale, sigues arriba: te sigo vigilando. Cuando bajes, di «estoy abajo».",
+      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", offHours: "fuera de jornada ({a}–{b}{tz}) desde las {t}", stillUp: "Vale, sigues arriba: te sigo vigilando. Cuando bajes, di «estoy abajo».",
       dateIs: "El {x} es {d}. ", outHours: "Las {t} están fuera de la jornada ({a}:00–{b}:00). Trabajar fuera de jornada necesita autorización especial — pregúntame por una hora dentro de la jornada.",
       valOk: "Con {what} de {raw}{conv}: dentro del límite de {task} ({op} {lim} m/s). El resto lo decide la previsión real.", valBad: "Con {what} de {raw}{conv}: NO-GO para {task} (límite {op} {lim} m/s).",
       valNoLimit: "{task} no tiene límite de {what}.", valLogged: "{raw}{conv} supera el límite de {task} ({op} {lim} m/s): registrado como aviso. ", valWithin: "{raw}{conv}: dentro del límite de {task} ({op} {lim} m/s), no registro aviso. Avísame si pasa de {lim} m/s.",
@@ -349,7 +349,7 @@
       farDate: "Für {x} habe ich keine Prognose: nur die nächsten 7 Tage. Sag heute, morgen oder einen Wochentag.",
       askDown: "Bist du unten? Bestätige mit dem Knopf — dann überwacht dich die Leitstelle nicht mehr.",
       askHaz: "Ist das eine Warnung ({h}) oder eine Frage? Wenn du es oben siehst, tipp auf „Ist eine Warnung“.",
-      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", stillUp: "OK, du bist noch oben: ich überwache weiter. Wenn du unten bist, sag „Ich bin unten“.",
+      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", offHours: "außerhalb der Arbeitszeit ({a}–{b}{tz}) ab {t}", stillUp: "OK, du bist noch oben: ich überwache weiter. Wenn du unten bist, sag „Ich bin unten“.",
       dateIs: "Der {x} ist {d}. ", outHours: "{t} liegt außerhalb der Arbeitszeit ({a}:00–{b}:00). Dafür braucht es eine Sondergenehmigung — frag mich nach einer Uhrzeit innerhalb der Arbeitszeit.",
       valOk: "Bei {what} von {raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s). Den Rest entscheidet die echte Prognose.", valBad: "Bei {what} von {raw}{conv}: NO-GO für {task} (Limit {op} {lim} m/s).",
       valNoLimit: "{task} hat kein Limit für {what}.", valLogged: "{raw}{conv} liegt über dem Limit für {task} ({op} {lim} m/s): als Warnung eingetragen. ", valWithin: "{raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s), keine Warnung. Sag Bescheid, wenn es über {lim} m/s geht.",
@@ -390,6 +390,8 @@
     const shortName = (id) => (pack.tasks[id].short || {})[st.lang] || id;
     const fmtNum = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
     function why(h) {
+      if (h.variable === "work_hours") { const [a, b] = pack.settings.workday || [8, 17];   // the working-hours condition, said in words
+        return fill(TL().offHours, { a: String(a).padStart(2, "0") + ":00", b: String(b).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", t: hm(Date.parse(h.from)) }); }
       return fill(L().why, { v: L().v[h.variable] || h.variable, worst: fmtNum(h.worst), u: unit(h.variable), op: h.op, lim: h.limit, t: hm(Date.parse(h.from)) });
     }
 
@@ -484,7 +486,7 @@
       // #1 not weather, but someone hurt / a fire / a plea for help: critical alert to ground + "call 112"
       emergency(it, now) {
         if (it.emergency === "info") return { text: TL().emInfo };
-        const q = opts.send ? opts.send({ type: "emergency", at: now, text: it.norm, job: st.job && st.job.task }) : false;
+        const q = opts.send ? opts.send({ type: "emergency", at: now, text: String(it.raw || it.norm || "").slice(0, 140), job: st.job && st.job.task }) : false;
         raise("crit", TL().emergency, now, "emergency");
         return { text: TL().emergency + (q === "queued" ? " " + TL().emQueued : ""), status: "NO_GO", emergency: true };
       },
@@ -511,9 +513,15 @@
         }
       } else if (r.status === "DELAY") {
         const c = Date.parse(r.earliest_start), d = Date.parse(r.window[1]);
-        lines.push(fill(l.delay, { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
+        lines.push(fill(l.delay, { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
       } else {
-        const main = r.hazards_in_plan[0];
+        let main = r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0];
+        if (!main || main.variable === "work_hours") {   // asked after hours: the real reason is what blocks the next working day
+          const [wa, wb] = pack.settings.workday || [8, 17], [y, mo, d] = E.localParts(Date.parse(r.plan_start), tz);
+          let ws = E.localMidnight(y, mo, d, tz) + wa * H; if (ws <= Date.parse(r.plan_start)) ws += 24 * H;
+          const nx = E.assess(pack, task, ws, { planHours: wb - wa, horizonH: wb - wa, caution: st.settings.caution });
+          main = (nx.hazards_in_plan || []).find((h) => h.variable !== "work_hours") || main;
+        }
         lines.push(fill(l.nogo, { h: task.min_hours, hz: r.horizon_h, why: main ? why(main) : "–" }));
         const later = E.assess(pack, task, start, { horizonH: 24 * pack.settings.manager_days });
         if (later.status !== "NO_GO" && later.status !== "NO_DATA") {
@@ -658,7 +666,7 @@
       const SAFE = ["confirm_down", "report_hazard", "acknowledge", "emergency"];
       const done = (intent, res) => { st.history.push(text); st.history = st.history.slice(-4); return Object.assign({ intent, by: "rules", byLabel: L().by.rules }, res); };
       if (kw.lang && ctx.followLang !== false && kw.tool === "emergency") st.lang = kw.lang;
-      if (kw.tool === "emergency") return done(kw, tools.emergency(kw, now));
+      if (kw.tool === "emergency") return done(kw, tools.emergency({ ...kw, raw: text }, now));   // ground reads the technician's own words
       // #3 an hour or a date we cannot read is said out loud, never turned into "GO now"
       if (!SAFE.includes(kw.tool) && kw.badTime) return done({ ...kw, tool: "help" }, { text: fill(TL().badTime, { x: kw.badTime }) });
       if (!SAFE.includes(kw.tool) && kw.date) {
