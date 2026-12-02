@@ -16,6 +16,7 @@ echo "== review 2 (emergencies, '¿abajo?', negations, bad hours/dates, 'ahora',
 echo -n "== team's hard phrases (tests/review3): "; out=$(cd tests/review3 && node run.js) || { echo "$out"; exit 1; }; echo "$out" | head -1
 echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines agree)"; out=$(python3 tests/test_official.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== logic engine: solver → checker (GO/DELAY/NO-GO matrices) = old_engine"; python3 tests/test_logic_engine.py
+echo "== phone client: stored checker row = core/checker.verdict, rowengine = engine.js, online/offline refresh"; python3 tests/test_api_client.py
 echo "== interfaces: module contracts (docs/INTERFACES.md)"; python3 tests/test_interfaces.py
 echo "== concurrency: shared solver/checker under threads, coalescing, window moves"; out=$(python3 tests/test_concurrency.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
