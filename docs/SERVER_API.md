@@ -23,13 +23,17 @@
  "t0": "2025-02-22T06:00:00Z", "step_min": 10, "n": 144, "data_until": "...",
  "codes": {".": "all conditions hold", "0-9a-z": "index of the first failing condition",
            "w": "only working hours fail", "?": "first failing condition has no data"},
+ "var_codes": {"1": "meets all its conditions", "0": "fails one", "?": "no forecast"},
  "jobs": {"crane": {"fail": "0000www....", "min_hours": 4,
+                    "var_order": ["wind_speed", "wind_gust", "...", "work_hours"],
+                    "vars": {"wind_speed": "1111111....", "wind_gust": "0000111....", "work_hours": "0000001...."},
                     "conditions": [{"i": 0, "variable": "wind_speed_100m", "op": "<", "limit": 10, "unit": "m/s"}]}},
  "weather": {"wind_speed_100m": {"unit": "m/s", "values": [7.1, 7.4, null]}}}
 ```
 
 - `t0` and `data_until` are ISO UTC; `data_until` is the **exclusive** end of the data.
 - A `.` at step k is exactly the OK bit of `/api/solver` at that step (tested).
+- `vars`: one boolean matrix row per variable the job uses (several conditions on one variable are ANDed). The AND of all rows is the OK row (tested). The phone shows it as a scrolling table: time as rows, variables as columns, so the reason a job can't start is visible per variable.
 - **Cache use:** the phone asks for the value it needs and gets that step plus the next `hours` (24 h by default). It stores the answer and serves the "why not?" view from it while offline. Technicians should fetch `hours=48`, managers `hours=144`, to cover their full horizon.
 
 ## Message flow on the phone: rules first

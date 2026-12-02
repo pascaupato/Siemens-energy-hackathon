@@ -29,7 +29,7 @@ import time
 import numpy as np
 
 from core.consumer import Consumer
-from core.logic_engine import (fail_codes, Job, Matrix, STEP_MIN, jobs_from_dir, ok_matrix, run_lengths, step_index,
+from core.logic_engine import (fail_codes, var_bits, Job, Matrix, STEP_MIN, jobs_from_dir, ok_matrix, run_lengths, step_index,
                                step_time)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -152,13 +152,15 @@ class LogicSolver:
         return np.array([self.row(j) for j in self.ids]).reshape(self.ok.shape)
 
     def reasons(self, jobs: list[str], a: int, b: int, variables: list[str] | None = None) -> dict:
-        """Columns [a, b) of the window: per job the fail codes (logic_engine.fail_codes) and, per variable, the raw
+        """Columns [a, b) of the window: per job the fail codes (logic_engine.fail_codes), the per-variable boolean rows
+        (logic_engine.var_bits) and, per variable, the raw
         forecast values (None = no data). Read from the consumer's cache (one fetch per window, shared)."""
         blk = self._block()
         a, b = max(0, a), min(blk.n, b)
         n = max(0, b - a)
         sl = {v: np.asarray(x, dtype=float)[a:b] for v, x in blk.series.items()}
-        out = {"fail": {j: fail_codes(self.jobs[self.index(j)], sl, n) for j in jobs}, "weather": {}}
+        out = {"fail": {j: fail_codes(self.jobs[self.index(j)], sl, n) for j in jobs},
+               "vars": {j: var_bits(self.jobs[self.index(j)], sl, n) for j in jobs}, "weather": {}}
         for v in variables or []:
             x = sl.get(v)
             out["weather"][v] = [None if x is None or np.isnan(x[i]) else round(float(x[i]), 2) for i in range(n)]

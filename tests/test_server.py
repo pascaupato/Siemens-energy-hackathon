@@ -203,6 +203,11 @@ def t_reasons():
     ok = req("GET", "/api/solver?job=crane&from=2025-02-22T06:00:00Z&hours=24&now=2025-02-22T06:00:00Z", key="k-ana")[1]
     assert all((f == ".") == (o == "1") for f, o in zip(c["fail"], ok["rows"][0]["ok"])), "fail '.' == OK bit"
     assert len(j["weather"]["wind_speed"]["values"]) == 144 and j["weather"]["wind_speed"]["unit"]
+    vb = c["vars"]
+    assert c["var_order"] == list(vb) and c["var_order"][-1] == "work_hours" and set(j["var_codes"]) == set("01?")
+    assert {cd["variable"] for cd in c["conditions"]} <= set(vb), (list(vb), c["conditions"])
+    assert all(len(b) == 144 for b in vb.values()) and vb["work_hours"][:12] == "0" * 12      # 06:00-08:00
+    assert all((f == ".") == all(b[t] == "1" for b in vb.values()) for t, f in enumerate(c["fail"])), "AND vars == OK"
     for bad in ["/api/reasons?hours=0", "/api/reasons?job=grua", "/api/reasons?from=ayer"]:
         s, _ = req("GET", bad, key="k-ana")
         assert s == 400, (bad, s)
@@ -223,7 +228,7 @@ def t_parallel_requests():
 
 try:
     check("checker/solver rows: /api/checker (S + go), /api/solver (OK), refresh, ranges, 400s", t_matrix_endpoints)
-    check("reasons: first failing condition per step + raw forecast for 24 h (offline why / weather)", t_reasons)
+    check("reasons: first failing condition + per-variable rows per step + raw forecast for 24 h (offline why / weather)", t_reasons)
     check("parallel: 130 concurrent requests on the threaded server, rows consistent", t_parallel_requests)
     check("server agent: /api/health without key, /api/chat safety bypass, 503 without a model, 400 on bad input", t_agent_endpoints)
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)

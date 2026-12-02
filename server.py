@@ -178,7 +178,9 @@ def reasons(q: dict) -> dict:
            "step_min": 10, "n": n, "data_until": step_time(c.k0 + c.solver.n_data).isoformat(),
            "codes": {".": "every condition holds", "0-9,a-z": "index of the first failing condition",
                      "w": "outside working hours (08-17 UTC)", "?": "no forecast for that step"},
-           "jobs": {j: {"fail": r["fail"][j], "min_hours": specs[j]["min_hours"],
+           "var_codes": {"1": "the variable meets all its conditions", "0": "it fails one", "?": "no forecast"},
+           "jobs": {j: {"fail": r["fail"][j], "vars": r["vars"][j], "var_order": list(r["vars"][j]),
+                        "min_hours": specs[j]["min_hours"],
                         "conditions": [{"i": i, **cd, "unit": units.get(cd["variable"], "")}
                                        for i, cd in enumerate(specs[j]["conditions"])]} for j in jobs},
            "weather": {v: {"unit": units.get(v, ""), "values": r["weather"][v]} for v in variables}}
