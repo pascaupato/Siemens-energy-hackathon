@@ -15,6 +15,7 @@ echo "== bug fixes: agent (#1 long input, #4 'a las 3', #5 hour after 'cuándo',
 echo "== review 2 (emergencies, '¿abajo?', negations, bad hours/dates, 'ahora', bare hazards)"; out=$(node tests/test_review2.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo -n "== team's hard phrases (tests/review3): "; out=$(cd tests/review3 && node run.js) || { echo "$out"; exit 1; }; echo "$out" | head -1
 echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines agree)"; out=$(python3 tests/test_official.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== logic engine: jobs x time matrix = core/engine.py, incremental cache"; python3 tests/test_logic.py
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
