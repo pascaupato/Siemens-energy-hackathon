@@ -1,6 +1,6 @@
 # Changelog: master 4ec4110 → contract 2.0 (2 Dec 2026)
 
-Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone, up to 97d76f2).
+Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone, up to de07983).
 
 ## Architecture now
 
@@ -21,7 +21,7 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
 - `core/engine.py` **LogicSolver**: the OK matrix is updated row by row under a per-row lock. Simultaneous requests for one row collapse into 1–2 recomputes. Lock order is row locks, then `data_lock`.
 - `core/checker.py` **Checker**: builds the S matrix and gives `verdict()` / `can_start()`. It refuses to write a row computed for an old window into the new one.
 - `core/sites.py`: one checker per site. With `FSA_OFFLINE=1` it reads the packs only.
-- `server.py` is a `ThreadingHTTPServer`. New endpoints:
+- `server.py` is a `ThreadingHTTPServer` with a **listen backlog of 128**. With the stdlib default of 5, 100 simultaneous connections gave 208 req/s and a p99 of 2.7 s. With 128 it gives about 1,700 req/s and a p99 under 85 ms. New endpoints:
   - `/api/checker`: rows of S plus GO now.
   - `/api/solver`: rows of OK.
   - `/api/reasons`: per job and 10-min step, the first failing condition, plus the raw forecast. It acts as a cache: the phone fetches 48 h (technician) or 144 h (manager) and stores it.
@@ -29,7 +29,7 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
   - `/api/chat`: now takes `site` and `now`.
 - **Server agent** (`ai/`):
   - The 5 tools are read-only and talk only to the checker: `can_start`, `checker_rows`, `logic_rows`, `check_job`, `job_limits`.
-  - Default model is Groq `llama-3.1-8b-instant`; Anthropic and OpenAI work if their keys are set. About 2.3k input and 0.1k output tokens per question.
+  - Default model is Groq `llama-3.1-8b-instant`, set with `GROQ_MODEL`. If Groq rejects it (retired, or enterprise-only), the server falls back to `GROQ_FALLBACK_MODELS` (default `openai/gpt-oss-20b`). Anthropic and OpenAI work if their keys are set. About 2.3k input and 0.1k output tokens per question.
   - Guards: numbers and verdicts must come from tools. Emergencies and "I'm down" never reach a model.
 - `code_visualizer/visualizer.py job`: per-job view with three rows: why not (the failing condition), S, and GO now plus the DELAY options.
 
@@ -39,6 +39,7 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
 - **Task selection by role:** the technician sees only their three tasks. The manager sees all six but can pick only one; choosing another deselects the previous one.
 - **Simplified technician screen.**
 - **"Why" grid:** time runs down the rows and the variables go across as columns, so it is clear which variable blocks a job. It scrolls, which suits a phone.
+- **Status bubble** with the current verdict; the site and the From/To dates are chosen inside the checker.
 - `app/agent.js` runs `rules.js` first. Only what rules can't classify goes to `/api/chat`. Without signal, or with a 503 (no model key), it falls back to rules.
 - First boot needs signal and downloads the data. After that the phone works offline and refreshes whenever it has coverage.
 - The on-device model (WebLLM) stays as an optional offline fallback.
@@ -52,7 +53,7 @@ organisers' API ─► consumer (cache) ─► LogicSolver: matrix OK[job][t] �
 | solver→checker = old_engine, 12 packs | 32688 OK/S cells, 2952 verdicts, 3810 fail codes |
 | Phone client | 9373 checks (stored-row verdict = checker.verdict) · rowengine = engine.js on 13176 plans |
 | Concurrency | 744 parallel reads = serial · 12 refreshes → 1 recompute |
-| Server / server agent | 8/8 · 56 checks |
+| Server / server agent | 9/9 (incl. 100-connection burst) · 60 checks (incl. Groq model fallback) |
 | Orders / roles / dialogue / keywords | 13/13 · 20/20 · 10/10 · 17/17 |
 | Stress | tool 96.96 % · full 95.41 % · false "down" 0 · safety 97.98 / 98.63 % · holdout 100 % |
 | Blind sets | 99.4 % · 98.0 % · team 100 % |
@@ -64,7 +65,7 @@ Smoke test against the real server (`FSA_OFFLINE=1`, test keys):
 
 ## Known gaps
 - The browser walkthrough (manager, week, orders, assistant, real offline, first boot) was done on the frontend branch. This Mac has no Playwright, so `tests/smoke_app.py` did not run on the merged tree. The merge was checked with the full suite and the HTTP smoke test.
-- The phone's per-variable grid derives its cells from `fail` for now. It moves to the server's `vars` after this merge.
+- The phone's why grid reads the server's `vars` / `var_order` directly.
 - "Team questions, rules only" scores 20/30. It is informative and does not fail the suite. Those questions go to the AI when there is signal.
 - Two tasks at once: the manager picks one task at a time, so no combined verdict is computed.
 - `/api/catalog`, `/api/week`, server-side role checks on every view, and a rate limit on `/api/chat` are not done.
