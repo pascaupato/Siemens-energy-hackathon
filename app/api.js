@@ -118,7 +118,7 @@
     const savedReasons = () => { const x = store.get("reasons", null); return x && x.scope === scope() ? x : null; };
     function reasons(job) {
       const x = savedReasons(), j = x && x.jobs[job];
-      return j ? { t0: x.t0, step_min: x.step_min, fail: j.fail, conditions: j.conditions, min_hours: j.min_hours } : null;
+      return j ? { t0: x.t0, step_min: x.step_min, fail: j.fail, conditions: j.conditions, min_hours: j.min_hours, vars: j.vars || null } : null;
     }
     function weather(t) {
       const x = savedReasons(); if (!x || !x.weather) return {};

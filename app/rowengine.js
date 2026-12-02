@@ -70,15 +70,29 @@
       return Object.values(by).sort((x, y) => Date.parse(x.from) - Date.parse(y.from));
     }
 
+    /* NO_DATA: which variables have no forecast in [a, b) (server vars, "?" = no forecast for that step) */
+    function missing(task, a, b) {
+      const R = reasons(task.id);
+      if (!R || !R.vars) return [];
+      const t0 = ms(R.t0), step = (R.step_min || 10) * MIN, out = [];
+      for (const [v, bits] of Object.entries(R.vars)) {
+        if (v === "work_hours") continue;
+        let first = -1, last = -1, n = 0;
+        for (let i = Math.max(0, Math.floor((a - t0) / step)); i < bits.length && t0 + i * step < b; i++) if (bits[i] === "?") { if (first < 0) first = i; last = i; n++; }
+        if (n) out.push({ variable: v, from: iso(t0 + first * step), to: iso(t0 + (last + 1) * step), minutes: n * step / MIN });
+      }
+      return out;
+    }
     /* Same result shape as engine.js assess; the status is the server checker's (Api.verdict). */
     function assess(pack, task, planStart, opts = {}) {
       const { horizonH = 24 } = opts;
       const base = { task: task.id, plan_start: iso(planStart) };
       const row = rows(task.id);
-      if (!row) return { ...base, status: "NO_DATA" };
+      const nodata = () => { const hrs = Math.max(opts.planHours || task.min_hours, task.min_hours), m = missing(task, planStart, planStart + hrs * H); return m.length ? { ...base, status: "NO_DATA", missing: m } : { ...base, status: "NO_DATA" }; };
+      if (!row) return nodata();
       const g = grid(row), hours = Math.max(opts.planHours || task.min_hours, task.min_hours);
       const c = Math.max(0, g.col(planStart)), planNeed = Math.round(hours * 6), H6 = Math.round(horizonH * 6);
-      if (c + Math.max(planNeed, g.need) > g.nd || c + planNeed > c + H6) return { ...base, status: "NO_DATA" };
+      if (c + Math.max(planNeed, g.need) > g.nd || c + planNeed > c + H6) return nodata();
       const planEnd = planStart + hours * H, end = g.at(Math.min(c + H6, g.nd));
       const wins = okWindows(g, c - g.s.length, c + H6 - g.need + 1).map(([x, y]) => [Math.max(x, planStart), Math.min(y, end)]).filter(([x, y]) => y - x >= task.min_hours * H);
       const res = { ...base, plan_end: iso(planEnd), required_h: task.min_hours, horizon_h: horizonH,
