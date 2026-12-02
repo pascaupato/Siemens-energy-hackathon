@@ -1,4 +1,4 @@
-# Interface contracts (v1.0)
+# Interface contracts (v1.1)
 
 Every module has one job and a fixed input/output shape, so any implementation can be swapped as long as it keeps the contract. The machine-readable version is `core/interfaces.py` (`CONTRACT_VERSION`). The tests listed in each section enforce the contract.
 
@@ -7,6 +7,8 @@ Every module has one job and a fixed input/output shape, so any implementation c
 ```
 DataSource ─► consumer.Consumer ─► engine.Engine ─► checker.decide / checker.Checker ─► server endpoints · visualizer
  raw data       Block (cached)       Matrix OK, S        Decisions GO/DELAY/NO_GO · CheckResult
+                                          ▲                       ▲
+                                          └── ai/tools.py ────────┘ ◄── ai/agent.py (loop) ◄── ai/providers.py (model) ◄── /api/chat
 ```
 
 ## 1. Shared conventions
@@ -100,4 +102,33 @@ NO_GO[j,t] = ¬S[j,t] ∧ ¬∃ such t'                    and t + n ≤ n_data
 
 ## 9. Server endpoints
 
-See `docs/SERVER_API.md`. Each endpoint is a thin wrapper: `/api/forecast` → `Consumer.get`, `/api/check` → `Checker.check`, `/api/matrix` → `Checker.decisions`. Responses carry `contract: "1.0"`.
+See `docs/SERVER_API.md`. Each endpoint is a thin wrapper: `/api/forecast` → `Consumer.get`, `/api/check` → `Checker.check`, `/api/matrix` → `Checker.decisions`, `/api/chat` → `ai.agent.reply` (§10). Responses carry `contract` = `CONTRACT_VERSION`. `/api/health` (no key) returns `{ok, contract, uptime_s, agent_providers}`.
+
+## 10. Server agent (`ai/`)
+
+The agent follows "How to build an agent" (ampcode.com/notes/how-to-build-an-agent): one loop, one model, a fixed list of tools. **The model routes and words; the engine decides.**
+
+`agent.reply(messages, ctx, provider=None, max_steps=6) -> ChatReply`
+
+| Part | Contract |
+|---|---|
+| Input `messages` | `[{role: "user"\|"assistant", content: str}]`, 1–40 items, ≤ 4000 chars each, last one from the user. The client keeps the conversation and sends all of it every time (stateless server). Only the newest 20 go to the model. Bad input → `ValueError` (HTTP 400) |
+| `ctx` (`tools.Context`) | `checker` (a `DecisionChecker`), `site {name, lat, lon}`, `now` (ISO UTC), `role` (`tech` → horizon 24 h, `manager` → 120 h), optional `lock` |
+| Output `ChatReply` | `{message: {role: "assistant", content}, guard, tool_calls: [{name, input, output \| error}], provider, model, steps}`. The client appends only `message` |
+| Order | 1. `safety.route(last user message)`: emergency or anything about being down → fixed text, `guard` = `emergency` / `down`, **no model call**, `provider` = null. 2. Loop ≤ `max_steps`: `provider.step` → run every call with `tools.run_tool` → `provider.add_results`. 3. `guard()` on the final text |
+| Guards | Every number in the answer must appear in a tool output, a user message or `now` (`numbers`). Every verdict word GO / DELAY / NO-GO / NO_DATA must be a `status` that `check_job` returned (`verdict`). Empty answer (`no_answer`), refusal (`refusal`), still calling tools after `max_steps` (`max_steps`). On any of these the text is replaced by a fixed template built from the last `check_job` result |
+
+**Tools** (`ai/tools.py`, `TOOLS: name → Tool(name, description, schema, fn)`). `fn(args, ctx) -> dict` is read-only and uses only §3–§6. Bad arguments raise `ToolError`, which goes back to the model as an error result (never to the user as a verdict). Unknown tools and unknown arguments are rejected.
+
+| Tool | Arguments | Output |
+|---|---|---|
+| `logic_matrix` | `from`, `to` (ISO UTC, ≤ 5 days), `jobs?` | per job: `all_conditions_ok` intervals `{from, to, hours}`, `can_start` intervals `{from, until}`, counts, `min_hours`; `data_until` |
+| `check_job` | `job`, `start`, `horizon_h?` ∈ {24, 120} | `Checker.check` (§6) + `job_name`, `windows_count`, `site` |
+| `job_limits` | `job?` | per job: `name`, `min_hours`, `conditions [{variable, op, limit, unit}]`, `working_hours_utc`, from `config/` |
+
+**Providers** (`ai/providers.py`). Chosen by the API key the server has: `ANTHROPIC_API_KEY` (official SDK, `ANTHROPIC_MODEL`, default `claude-opus-5-5`), `GROQ_API_KEY` (`GROQ_AGENT_MODEL`), `OPENAI_API_KEY` (`OPENAI_MODEL`, `OPENAI_BASE_URL`). `FSA_AGENT_PROVIDER` picks the default; a request may name another configured one. Keys live only in the server's environment. Missing key → `NoProvider` (HTTP 503). A provider implements `start / step / add_results` (`core/interfaces.py: ChatProvider`) and keeps the conversation in its own format between rounds.
+
+**Safety phrases** (`ai/safety.py`) are read from `app/rules.js` (`RX.emergency`, `helpCry`, `helpNot`, `emNeg`, `down`, `notDown`, `stillUp`), so the phone and the server recognise the same phrases. Change them in `rules.js` only.
+
+- **Invariants:** the model never produces a verdict or a number the tools did not return; it cannot confirm "I'm down" or raise an emergency; tools never write; no model is called for a safety phrase.
+- **Enforced by:** `tests/test_server_agent.py` (fake model: loop, tools, every guard, safety bypass, providers and their message formats, no network), `tests/test_server.py::t_agent_endpoints` (HTTP: health, 401, 400, 503, bypass).

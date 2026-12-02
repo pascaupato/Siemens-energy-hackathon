@@ -1,0 +1,152 @@
+"""
+Server agent for /api/chat, after "How to build an agent" (ampcode.com/notes/how-to-build-an-agent):
+one loop, one model, a fixed list of tools.
+
+    reply(messages, ctx) ->
+        1. safety.route(last user message)  emergency / "I'm down" -> fixed text, the model is never called
+        2. loop  (at most MAX_STEPS rounds)
+               turn = model(system, conversation, tools)
+               no tool calls -> stop
+               run each call (tools.run_tool), send the results back
+        3. guard the final text: every number must appear in a tool result or in what the user wrote, and every
+           verdict word (GO / DELAY / NO-GO / NO_DATA) must be one the checker returned. Otherwise the answer is
+           replaced by a fixed template built from the checker's result.
+
+Stateless: the client sends the whole conversation (user/assistant text) every time and gets back one new assistant
+message. Tool rounds stay inside the request. Contract: docs/INTERFACES.md §10.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from ai import providers, safety
+from ai.tools import TOOLS, Context, ToolError, run_tool
+
+MAX_STEPS = 6                 # model rounds per request
+MAX_MESSAGES = 40             # accepted from the client
+KEEP_MESSAGES = 20            # sent to the model (the newest ones)
+MAX_CHARS = 4000              # per message
+
+SYSTEM = """You are the field safety assistant of a wind farm ({site}, lat {lat}, lon {lon}). Now is {now} (UTC). \
+The person you talk to is a {role}.
+You answer questions about whether maintenance jobs can be done safely given the weather forecast.
+Rules:
+- Every verdict and every number comes from a tool. For any "can we / is it safe / when" question call check_job; \
+for overviews call logic_matrix; to explain limits call job_limits. Never guess or compute weather values yourself.
+- State the verdict exactly as check_job returns it, in capitals: GO, DELAY, NO-GO or NO_DATA. With DELAY give \
+earliest_start. With NO_DATA say there is no forecast for that time.
+- Only write numbers and times that appear in tool results or in the user's messages. Write times as HH:MM UTC.
+- You cannot confirm that someone is down, close a job or raise an emergency: the app's buttons do that.
+- If the job or the time is unclear, ask one short question instead of calling a tool.
+- Answer in the user's language, in at most three short sentences."""
+
+NUM = re.compile(r"\d{1,2}:\d{2}|\d+(?:[.,]\d+)?")
+VERDICT = re.compile(r"\b(NO[-_ ]GO|NO[-_ ]DATA|GO|DELAY)\b")
+
+
+def _norm_num(s: str) -> str:
+    if ":" in s:
+        h, m = s.split(":")
+        return f"{int(h)}:{m}"
+    return f"{float(s.replace(',', '.')):g}"
+
+
+def numbers(text: str) -> set[str]:
+    return {_norm_num(x) for x in NUM.findall(text or "")}
+
+
+def verdicts(text: str) -> set[str]:
+    return {re.sub(r"[-_ ]", "_", v) for v in VERDICT.findall(text or "")}
+
+
+def _fallback(trace: list[dict]) -> str:
+    """Fixed answer from the last check_job result (no model wording)."""
+    checks = [t["output"] for t in trace if t["name"] == "check_job" and "output" in t]
+    if not checks:
+        return ("I can't answer that with checked data. Ask me about one job and a time, "
+                "e.g. “Can we use the crane tomorrow at 08:00?”.")
+    r = checks[-1]
+    t = lambda iso: iso[11:16]
+    s = f"{r['job_name']}, {r['start'][:10]} {t(r['start'])} UTC: {r['status'].replace('NO_GO', 'NO-GO')}."
+    if r["status"] == "DELAY":
+        s += f" Earliest start {r['earliest_start'][:10]} {t(r['earliest_start'])} UTC."
+    if r["windows"]:
+        s += " Windows: " + ", ".join(f"{w['start'][:10]} {t(w['start'])}–{t(w['end'])}" for w in r["windows"][:3]) + " UTC."
+    elif r["status"] == "NO_GO":
+        s += f" No window of {r['min_hours']:g} h in the next {r['horizon_h']} h."
+    return s
+
+
+def guard(text: str | None, trace: list[dict], messages: list[dict], ctx: Context) -> tuple[str, str | None]:
+    """(final text, guard name or None). Replaces the model's text when it fails a check."""
+    if not text:
+        return _fallback(trace), "no_answer"
+    facts = " ".join(json.dumps(t["output"]) for t in trace if "output" in t)
+    facts += " " + " ".join(m["content"] for m in messages if m["role"] == "user") + " " + ctx.now
+    if not numbers(text) <= numbers(facts):
+        return _fallback(trace), "numbers"
+    said = verdicts(text)
+    allowed = {t["output"]["status"] for t in trace if t["name"] == "check_job" and "output" in t}
+    if not said <= allowed:
+        return _fallback(trace), "verdict"
+    return text, None
+
+
+def _validate(messages) -> list[dict]:
+    if not isinstance(messages, list) or not messages:
+        raise ValueError("messages must be a non-empty list of {role, content}")
+    if len(messages) > MAX_MESSAGES:
+        raise ValueError(f"at most {MAX_MESSAGES} messages")
+    out = []
+    for m in messages:
+        if not isinstance(m, dict) or m.get("role") not in ("user", "assistant") or not isinstance(m.get("content"), str):
+            raise ValueError("each message is {role: 'user'|'assistant', content: string}")
+        if len(m["content"]) > MAX_CHARS:
+            raise ValueError(f"a message is longer than {MAX_CHARS} characters")
+        out.append({"role": m["role"], "content": m["content"]})
+    if out[-1]["role"] != "user":
+        raise ValueError("the last message must be the user's")
+    while out and out[0]["role"] != "user":          # providers want the conversation to start with the user
+        out.pop(0)
+    return out
+
+
+def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> dict:
+    """One new assistant message for the conversation. ValueError on bad input, providers.NoProvider without a key."""
+    msgs = _validate(messages)
+    hit = safety.route(msgs[-1]["content"])
+    if hit:
+        return {"message": {"role": "assistant", "content": hit["text"]}, "guard": hit["guard"],
+                "tool_calls": [], "provider": None, "model": None, "steps": 0}
+    p = provider or providers.get()
+    convo = msgs[-KEEP_MESSAGES:]
+    while convo[0]["role"] != "user":
+        convo.pop(0)
+    system = SYSTEM.format(site=ctx.site.get("name", "site"), lat=ctx.site["lat"], lon=ctx.site["lon"], now=ctx.now,
+                           role="site manager" if ctx.role == "manager" else "technician")
+    st = p.start(system, convo, [t.spec() for t in TOOLS.values()])
+    trace: list[dict] = []
+    turn, steps = None, 0
+    for steps in range(1, max_steps + 1):
+        turn = p.step(st)
+        if not turn.calls:
+            break
+        results = []
+        for c in turn.calls:
+            try:
+                out, err = run_tool(c.name, c.input, ctx), False
+                trace.append({"name": c.name, "input": c.input, "output": out})
+            except ToolError as e:
+                out, err = {"error": str(e)}, True
+                trace.append({"name": c.name, "input": c.input, "error": str(e)})
+            results.append((c, json.dumps(out), err))
+        p.add_results(st, turn, results)
+    if turn is None or turn.calls:                   # still calling tools after max_steps
+        text, g = _fallback(trace), "max_steps"
+    elif turn.stop == "refusal":
+        text, g = _fallback(trace), "refusal"
+    else:
+        text, g = guard(turn.text, trace, msgs, ctx)
+    return {"message": {"role": "assistant", "content": text}, "guard": g, "tool_calls": trace,
+            "provider": p.name, "model": getattr(p, "model", None), "steps": steps}

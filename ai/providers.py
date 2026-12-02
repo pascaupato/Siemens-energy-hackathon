@@ -1,0 +1,143 @@
+"""
+Model providers for the server agent. Which one runs depends on which API key the server has (env vars, never in git,
+never sent to the phone):
+
+  anthropic   ANTHROPIC_API_KEY   model ANTHROPIC_MODEL (default claude-opus-5-5)       needs `pip install anthropic`
+  groq        GROQ_API_KEY        model GROQ_AGENT_MODEL (default llama-3.3-70b-versatile)   OpenAI-compatible, stdlib
+  openai      OPENAI_API_KEY      model OPENAI_MODEL (default gpt-4.1-mini), OPENAI_BASE_URL  OpenAI-compatible, stdlib
+
+FSA_AGENT_PROVIDER picks one when several keys are set; otherwise the first in the order above. A request may ask for
+another configured provider by name (/api/chat {"provider": "groq"}).
+
+Contract (docs/INTERFACES.md §10): a Provider keeps the conversation in its own API's format, so nothing is lost
+between rounds (Anthropic thinking blocks, OpenAI tool_call ids):
+  state = p.start(system, messages, tools)        messages: [{role: user|assistant, content: str}]; tools: Tool.spec()
+  turn  = p.step(state)                           -> Turn(text, calls=[Call(id, name, input)], stop)
+  p.add_results(state, turn, [(call, output_json_str, is_error)])
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from dataclasses import dataclass, field
+
+
+class NoProvider(RuntimeError):
+    """No API key configured for the requested provider."""
+
+
+@dataclass
+class Call:
+    id: str
+    name: str
+    input: dict
+
+
+@dataclass
+class Turn:
+    text: str | None
+    calls: list[Call] = field(default_factory=list)
+    stop: str = "end"            # "end" | "tool_use" | "refusal" | "max_tokens" | ...
+    raw: object = None           # the provider's own message, kept for add_results
+
+
+# ---------------------------------------------------------------- Anthropic (official SDK)
+class AnthropicProvider:
+    name = "anthropic"
+
+    def __init__(self, key: str, model: str | None = None):
+        import anthropic                                       # optional dependency: only when this provider is used
+        self.client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
+        self.model = model or os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+
+    def start(self, system, messages, tools):
+        return {"system": system, "tools": tools,
+                "messages": [{"role": m["role"], "content": m["content"]} for m in messages]}
+
+    def step(self, st) -> Turn:
+        r = self.client.beta.messages.create(
+            model=self.model, max_tokens=4000, system=st["system"], tools=st["tools"], messages=st["messages"],
+            betas=["server-side-fallback-2026-07-01"],
+            extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})   # chat: short, fast answers
+        if r.stop_reason == "refusal":
+            return Turn(None, [], "refusal", r)
+        text = "".join(b.text for b in r.content if b.type == "text").strip() or None
+        calls = [Call(b.id, b.name, dict(b.input or {})) for b in r.content if b.type == "tool_use"]
+        return Turn(text, calls, "tool_use" if calls else (r.stop_reason or "end"), r)
+
+    def add_results(self, st, turn, results):
+        st["messages"].append({"role": "assistant", "content": turn.raw.content})     # keeps thinking + tool_use blocks
+        st["messages"].append({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": c.id, "content": out, "is_error": err} for c, out, err in results]})
+
+
+# ---------------------------------------------------------------- OpenAI-compatible (Groq, OpenAI), standard library
+class OpenAICompatProvider:
+    def __init__(self, name: str, key: str, base: str, model: str):
+        self.name, self.key, self.base, self.model = name, key, base.rstrip("/"), model
+
+    def start(self, system, messages, tools):
+        return {"tools": [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                                             "parameters": t["input_schema"]}} for t in tools],
+                "messages": [{"role": "system", "content": system}] +
+                            [{"role": m["role"], "content": m["content"]} for m in messages]}
+
+    def _post(self, body: dict) -> dict:
+        req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+
+    def step(self, st) -> Turn:
+        out = self._post({"model": self.model, "messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",
+                          "temperature": 0, "max_tokens": 700})
+        ch = out["choices"][0]
+        msg = ch["message"]
+        calls = []
+        for tc in msg.get("tool_calls") or []:
+            try:
+                args = json.loads(tc["function"].get("arguments") or "{}")
+            except ValueError:
+                args = {"_unparsed": tc["function"].get("arguments")}      # run_tool rejects it -> error back to the model
+            calls.append(Call(tc["id"], tc["function"]["name"], args if isinstance(args, dict) else {"_unparsed": args}))
+        return Turn((msg.get("content") or "").strip() or None, calls,
+                    "tool_use" if calls else ch.get("finish_reason") or "end", msg)
+
+    def add_results(self, st, turn, results):
+        m = turn.raw
+        st["messages"].append({"role": "assistant", "content": m.get("content") or "", "tool_calls": m.get("tool_calls")})
+        for c, out, _err in results:
+            st["messages"].append({"role": "tool", "tool_call_id": c.id, "content": out})
+
+
+# ---------------------------------------------------------------- registry
+REGISTRY = {
+    "anthropic": ("ANTHROPIC_API_KEY", lambda k: AnthropicProvider(k)),
+    "groq": ("GROQ_API_KEY", lambda k: OpenAICompatProvider("groq", k, "https://api.groq.com/openai/v1",
+                                                            os.environ.get("GROQ_AGENT_MODEL", "llama-3.3-70b-versatile"))),
+    "openai": ("OPENAI_API_KEY", lambda k: OpenAICompatProvider("openai", k, os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+                                                                os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"))),
+}
+
+
+def available() -> list[str]:
+    """Providers whose key is set, in preference order (FSA_AGENT_PROVIDER first)."""
+    names = [n for n, (env, _) in REGISTRY.items() if os.environ.get(env)]
+    pref = os.environ.get("FSA_AGENT_PROVIDER")
+    return sorted(names, key=lambda n: n != pref)
+
+
+def get(name: str | None = None):
+    """The provider `name`, or the preferred configured one. NoProvider if its key is missing."""
+    names = available()
+    if name is None:
+        if not names:
+            raise NoProvider("no model configured: set ANTHROPIC_API_KEY, GROQ_API_KEY or OPENAI_API_KEY on the server")
+        name = names[0]
+    if name not in REGISTRY:
+        raise NoProvider(f"unknown provider {name!r}; known: {', '.join(REGISTRY)}")
+    env, make = REGISTRY[name]
+    if not os.environ.get(env):
+        raise NoProvider(f"provider {name!r} needs {env} on the server; configured: {', '.join(names) or 'none'}")
+    return make(os.environ[env])

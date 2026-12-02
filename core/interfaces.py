@@ -1,8 +1,9 @@
 """
-Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "1.0"
+Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "1.1"
 
     DataSource ──► DataProvider (consumer.py) ──► MatrixEngine (engine.py) ──► DecisionChecker (checker.py)
                                                                               └──► CheckResult (check of one job)
+    server agent (ai/): ChatProvider (providers.py) ──► agent.reply ──► AgentTool (tools.py, over the classes above) ──► ChatReply
 
 Any implementation that satisfies these signatures AND the invariants in docs/INTERFACES.md can replace the
 current one. tests/test_logic_engine.py enforces the invariants; tests/test_interfaces.py checks that the current
@@ -15,7 +16,7 @@ from typing import Literal as Lit, Protocol, TypedDict, runtime_checkable
 
 import numpy as np
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"      # 1.1: server agent (ChatProvider, AgentTool, ChatReply), docs/INTERFACES.md §10
 
 Status = Lit["GO", "DELAY", "NO_GO", "NO_DATA"]
 
@@ -65,3 +66,40 @@ class CheckResult(TypedDict, total=False):
     min_hours: float
     windows: list[Window]   # every stretch inside [start, start + horizon) long enough for the job
     earliest_start: str     # only when status == "DELAY"
+
+
+# ---------------------------------------------------------------- server agent (ai/), docs/INTERFACES.md §10
+@runtime_checkable
+class ChatProvider(Protocol):
+    """ai/providers.py. Keeps the conversation in its own API's format between rounds.
+    start(system, [{role, content}], [Tool.spec()]) -> state; step(state) -> Turn(text, calls, stop, raw);
+    add_results(state, turn, [(Call, output_json, is_error)]) appends the tool results."""
+    name: str
+    def start(self, system: str, messages: list[dict], tools: list[dict]): ...
+    def step(self, state): ...
+    def add_results(self, state, turn, results: list) -> None: ...
+
+
+@runtime_checkable
+class AgentTool(Protocol):
+    """ai/tools.py Tool. fn(args, Context) -> JSON-able dict, read-only; bad args raise tools.ToolError."""
+    name: str
+    description: str
+    schema: dict
+    def spec(self) -> dict: ...
+
+
+class ToolCallTrace(TypedDict, total=False):
+    name: str
+    input: dict
+    output: dict            # present when the call worked
+    error: str              # present when it was rejected (sent back to the model as an error)
+
+
+class ChatReply(TypedDict):
+    message: dict           # {"role": "assistant", "content": str}: the only thing the client appends
+    guard: str | None       # None | emergency | down | numbers | verdict | refusal | max_steps | no_answer
+    tool_calls: list[ToolCallTrace]
+    provider: str | None    # None when a safety phrase answered without a model
+    model: str | None
+    steps: int              # model rounds used (0 = no model)

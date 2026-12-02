@@ -17,11 +17,14 @@ This repository is developed mainly by coding agents (Claude Code and others), s
 | New matrices or engine outputs | `core/engine.py` | §5 |
 | New decisions/verdicts, per-job checks | `core/checker.py` | §6 |
 | A server endpoint | `server.py`, as a thin wrapper over §3–§6 | `docs/SERVER_API.md` |
+| A tool for the server agent | `ai/tools.py` (`TOOLS`), read-only, over §3–§6 | INTERFACES §10 |
+| A model provider (new API key / model) | `ai/providers.py` (`REGISTRY`), key from env only | §10 |
+| A safety phrase (emergency, "I'm down") | `app/rules.js` only; `ai/safety.py` reads it from there | §10 |
 | Plots or debugging views | `code_visualizer/` | §8 |
 | Thresholds, jobs, variables, sites | `config/*.csv|json` only (no code) | INTERFACES §1 |
 | Docs | `docs/` | — |
 
-**Never:** read weather data outside `consumer.py`. Hard-code thresholds in code. Let a model (LLM) produce a safety verdict or a number shown to the user. Add features to `core/old_engine.py` (frozen).
+**Never:** read weather data outside `consumer.py`. Hard-code thresholds in code. Let a model (LLM) produce a safety verdict or a number shown to the user (the guards in `ai/agent.py` stay on). Call a real model API in tests (use the fake provider in `tests/test_server_agent.py`). Add features to `core/old_engine.py` (frozen).
 
 ## 3. Contracts
 
@@ -34,6 +37,7 @@ This repository is developed mainly by coding agents (Claude Code and others), s
 | Always | When you touch the engine or the rule |
 |---|---|
 | `./run_tests.sh` exit 0 | `python3 tests/test_parity.py` (Python = JS, 408 plans) |
+| `python3 tests/test_server_agent.py` when you touch `ai/` or `server.py` | |
 | `python3 tests/test_interfaces.py` | `python3 tests/test_logic_engine.py` (= `old_engine` on the 12 official packs) |
 | | `python3 tests/test_official.py` (official thresholds and scenarios) |
 

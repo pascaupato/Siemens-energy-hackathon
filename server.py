@@ -4,6 +4,8 @@ Demo server (standard library only).
   python server.py                 → http://localhost:8000  (phone app)   http://localhost:8000/ground.html  (control room)
                                      http://localhost:8000/eval.html  (agent stress test on this computer's GPU)
   GROQ_API_KEY=... python server.py  → also enables the cloud understanding path (/api/intent). The key stays here, never on the phone.
+  ANTHROPIC_API_KEY / GROQ_API_KEY / OPENAI_API_KEY → the server agent (/api/chat, ai/agent.py) uses the model of the
+                                     key that is set (FSA_AGENT_PROVIDER picks one if several are). See ai/providers.py.
 
 Access keys (header X-FSA-Key) — one key per person, so the server knows who is talking:
   technicians ana, ben, carla, david → may send their own events and receive calls addressed to them
@@ -12,7 +14,9 @@ Access keys (header X-FSA-Key) — one key per person, so the server knows who i
   random keys are generated on first start, saved to keys.local.json and printed here. Never commit them.
   This is a demo gate (shared secrets over plain HTTP), not real authentication: use HTTPS + proper login in production.
 
-Endpoints (all need a key; static files do not, so the app still opens offline)
+Endpoints (all need a key except /api/health; static files do not, so the app still opens offline)
+  GET  /api/health                          → {ok, contract, agent_providers}   (no key)
+  POST /api/chat     {messages, provider?, now?} → one new assistant message from the server agent (docs/INTERFACES.md §10)
   GET  /api/me                              → {id, name, role}
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
@@ -38,6 +42,8 @@ EVENTS: list[dict] = []
 DROPPED = 0                 # events removed from the front; offsets (since/next) stay absolute
 MAX_EVENTS = int(os.environ.get("FSA_MAX_EVENTS", 500))
 MAX_BODY = int(os.environ.get("FSA_MAX_BODY", 16 * 1024))
+MAX_CHAT_BODY = int(os.environ.get("FSA_MAX_CHAT_BODY", 128 * 1024))   # /api/chat carries the whole conversation
+STARTED = time.time()
 LOCK = threading.Lock()
 KEYS_FILE = os.path.join(ROOT, "keys.local.json")
 PEOPLE = {"ana": ("Ana", "tech"), "ben": ("Ben", "tech"), "carla": ("Carla", "tech"), "david": ("David", "tech"),
@@ -98,6 +104,37 @@ def groq_intent(body: dict) -> dict | None:
     return json.loads(out["choices"][0]["message"]["content"])
 
 
+_AGENT: dict = {}
+_AGENT_LOCK = threading.Lock()
+
+
+def agent_context(user: dict, now: str | None):
+    """One checker for the whole server (its matrices and the consumer's cache are shared); a context per request."""
+    sys.path.insert(0, ROOT)
+    from ai.tools import Context
+    from core import checker, consumer, engine
+    from core.logic_engine import step_index, step_time
+    with _AGENT_LOCK:
+        if "checker" not in _AGENT:
+            src = consumer.local_packs_source(os.path.join(APP, "packs"))
+            _AGENT["checker"] = checker.Checker(engine.Engine(consumer.Consumer(src)))
+            site = os.environ.get("FSA_SITE")                  # "name,lat,lon"; default: the app's pack site
+            if site:
+                n, la, lo = site.split(",")
+                _AGENT["site"] = {"name": n, "lat": float(la), "lon": float(lo)}
+            else:
+                with open(os.path.join(APP, "pack.json")) as f:
+                    s = json.load(f)["site"]
+                _AGENT["site"] = {"name": s["name"], "lat": s["lat"], "lon": s["lon"]}
+    when = now or os.environ.get("FSA_NOW") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        when = step_time(step_index(when)).isoformat()
+    except Exception:  # noqa: BLE001
+        raise BadRequest(400, "now must be an ISO 8601 date-time")
+    return Context(_AGENT["checker"], _AGENT["site"], when, "manager" if user["role"] == "manager" else "tech",
+                   lock=_AGENT_LOCK)
+
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=APP, **k)
@@ -114,13 +151,13 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def _body(self) -> dict:
+    def _body(self, limit: int = MAX_BODY) -> dict:
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             raise BadRequest(400, "bad Content-Length")
-        if n > MAX_BODY:
-            raise BadRequest(413, f"body over {MAX_BODY} bytes")
+        if n > limit:
+            raise BadRequest(413, f"body over {limit} bytes")
         raw = self.rfile.read(n) if n > 0 else b""
         try:
             obj = json.loads(raw or b"{}")
@@ -147,7 +184,7 @@ class H(SimpleHTTPRequestHandler):
         if not user:
             return
         try:
-            body = self._body()
+            body = self._body(MAX_CHAT_BODY if u.path.endswith("/api/chat") else MAX_BODY)
         except BadRequest as e:
             self.close_connection = True
             return self._json(e.code, {"error": str(e)})
@@ -165,6 +202,23 @@ class H(SimpleHTTPRequestHandler):
                     del EVENTS[:cut]
                     DROPPED += cut
             return self._json(200, {"ok": True})
+        if u.path.endswith("/api/chat"):
+            from ai import agent, providers
+            from core.interfaces import CONTRACT_VERSION
+            try:
+                ctx = agent_context(user, body.get("now"))
+                p = providers.get(body["provider"]) if body.get("provider") else None
+                out = agent.reply(body.get("messages"), ctx, p)
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
+            except ValueError as e:
+                return self._json(400, {"error": str(e)})
+            except providers.NoProvider as e:
+                return self._json(503, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001 — the model API failed; the phone falls back to its own agent
+                return self._json(502, {"error": f"{type(e).__name__}: {str(e)[:200]}"})
+            out["contract"] = CONTRACT_VERSION
+            return self._json(200, out)
         if u.path.endswith("/api/intent"):
             try:
                 it = groq_intent(body)
@@ -177,6 +231,12 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if not u.path.startswith("/api/"):
             return super().do_GET()
+        if u.path.endswith("/api/health"):                 # no key: says only that it is up and which models exist
+            sys.path.insert(0, ROOT)
+            from ai import providers
+            from core.interfaces import CONTRACT_VERSION
+            return self._json(200, {"ok": True, "contract": CONTRACT_VERSION, "uptime_s": round(time.time() - STARTED),
+                                    "agent_providers": providers.available()})
         user = self._user()
         if not user:
             return
@@ -219,4 +279,7 @@ if __name__ == "__main__":
         for k, pid in KEYS.items():
             print(f"  {PEOPLE[pid][0]:<13} {PEOPLE[pid][1]:<8} {k}")
     print("Cloud understanding:", "ON (" + GROQ_MODEL + ")" if os.environ.get("GROQ_API_KEY") else "off (set GROQ_API_KEY to enable)")
+    sys.path.insert(0, ROOT)
+    from ai.providers import available
+    print("Server agent (/api/chat):", ", ".join(available()) or "off (set ANTHROPIC_API_KEY, GROQ_API_KEY or OPENAI_API_KEY)")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

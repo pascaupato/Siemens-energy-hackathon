@@ -25,7 +25,8 @@ def free_port() -> int:
 
 PORT = free_port()
 env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", PORT=str(PORT))
-env.pop("GROQ_API_KEY", None)
+for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+    env.pop(k, None)
 srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -143,7 +144,28 @@ def t3_event_cap():
     assert [e["n"] for e in j["events"]] == [12] and j["next"] == nxt + 1, j
 
 
+def t_agent_endpoints():
+    s, j = req("GET", "/api/health")
+    assert s == 200 and j["ok"] and j["agent_providers"] == [] and "contract" in j, (s, j)
+    s, _ = req("POST", "/api/chat", {"messages": [{"role": "user", "content": "hola"}]})
+    assert s == 401, f"chat without key → {s}"
+    s, j = req("POST", "/api/chat", {"messages": [{"role": "user", "content": "ya estoy abajo"}]}, key="k-ana")
+    assert s == 200 and j["guard"] == "down" and j["provider"] is None, (s, j)
+    s, j = req("POST", "/api/chat", {"messages": [{"role": "user", "content": "me he caído"}]}, key="k-ana")
+    assert s == 200 and j["guard"] == "emergency" and "112" in j["message"]["content"], (s, j)
+    s, j = req("POST", "/api/chat", {"messages": [{"role": "user", "content": "crane at 8?"}]}, key="k-ana")
+    assert s == 503 and "API_KEY" in j["error"], f"no model configured → {s} {j}"
+    s, j = req("POST", "/api/chat", {"messages": [{"role": "assistant", "content": "hi"}]}, key="k-ana")
+    assert s == 400, f"bad conversation → {s}"
+    s, j = req("POST", "/api/chat", {"messages": [{"role": "user", "content": "x"}], "now": "nope"}, key="k-ana")
+    assert s == 400, f"bad now → {s}"
+    big = {"messages": [{"role": "user", "content": "a" * 3000}, {"role": "assistant", "content": "b" * 3000}] * 3 + [{"role": "user", "content": "I'm down"}]}
+    s, j = req("POST", "/api/chat", big, key="k-ana")
+    assert s == 200, f"a 20 KB conversation fits the chat limit → {s}"
+
+
 try:
+    check("server agent: /api/health without key, /api/chat safety bypass, 503 without a model, 400 on bad input", t_agent_endpoints)
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)
     check("#2 key decides who you are: technician Ana/Ben/Carla/David or manager", t2_roles)
     check("#3 413 for big bodies, 400 for bad JSON / non-object / bad since", t3_limits)
