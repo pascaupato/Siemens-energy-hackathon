@@ -139,7 +139,7 @@
       return r.json();
     }
 
-    return { refresh, refreshReasons, row, check, chat, rows, ageMin, reasons, weather, weatherSeries };
+    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, rows, ageMin, reasons, weather, weatherSeries };
   }
 
   return { create, verdict, startWindows, STEP_MS, HOURS, HORIZON };
