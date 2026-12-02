@@ -69,6 +69,13 @@ if (process.argv[2]) {
 
   assert.deepStrictEqual(Api.startWindows(mk("x", "0011100", 1), Date.parse(T0), Date.parse(T0) + 7 * Api.STEP_MS), [{ from: Date.parse(T0) + 2 * Api.STEP_MS, until: Date.parse(T0) + 5 * Api.STEP_MS }]); n++;
 
+  // NO_DATA says which variable has no forecast (server vars "?")
+  {
+    const t0 = Date.parse("2025-03-16T08:00:00Z"), row = { t0: new Date(t0).toISOString(), step_min: 10, starts: "1111", need_steps: 2, data_until: new Date(t0 + 2 * Api.STEP_MS).toISOString() };
+    const RE = RowEngine.make({ rows: () => row, reasons: () => ({ t0: row.t0, step_min: 10, vars: { wind_speed: "11??", lightning: "1111", work_hours: "????" } }) });
+    const r = RE.assess({}, { id: "x", min_hours: 0.5, rules: [] }, t0 + Api.STEP_MS, {});
+    assert.strictEqual(r.status, "NO_DATA"); assert.deepStrictEqual(r.missing.map((x) => [x.variable, x.from]), [["wind_speed", new Date(t0 + 2 * Api.STEP_MS).toISOString().replace(".000Z", "+00:00")]]); n++;
+  }
   up = true;
   const msgs = [{ role: "user", content: "hola" }, { role: "assistant", content: "hi" }, { role: "user", content: "¿grúa?" }];
   r = await api.chat(msgs); assert.deepStrictEqual(r.got.messages, msgs); assert.strictEqual(r.got.site, "a"); n++;
