@@ -26,7 +26,8 @@ def cases(stride=7):
                         for c in range(0, S.shape[1], stride)]
                 nxt = [int(d.next_start[j, c]) for c in range(0, S.shape[1], stride)]
                 out.append({"t0": le.step_time(m.k0).isoformat(), "step_min": 10, "starts": row, "need_steps": job.need,
-                            "min_hours": job.min_hours, "data_until": le.step_time(m.k0 + nd).isoformat(), "H": H, "stride": stride, "want": want, "next": nxt, "id": f"{os.path.basename(path)}:{job.id}:{H}"})
+                            "min_hours": job.min_hours, "data_until": le.step_time(m.k0 + nd).isoformat(), "H": H, "stride": stride, "want": want, "next": nxt, "id": f"{os.path.basename(path)}:{job.id}:{H}",
+                            "pack": path, "job": job.id})
     return out
 
 
