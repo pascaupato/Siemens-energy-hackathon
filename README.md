@@ -19,6 +19,27 @@
 
 **Why this design.** It follows how deployed on-device AI works in the field. Crane AI's EaseHealth is an offline Android assistant for 268 health workers: the model never produces the critical output, and doses are excluded. Kakao Mobility puts Gemini Nano on the phone and uses the cloud only as a backup. Apple's Foundation Models use tool calling to ground answers in app logic. Rule: **the model routes, the engine decides.**
 
+## Documentation
+
+| Document | What is in it |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, decision rule, offline, security, scaling, where to change things |
+| [docs/MOTOR_CALCULO.md](docs/MOTOR_CALCULO.md) | The GO / DELAY / NO-GO rule step by step, with checked examples (ES) |
+| [docs/RESULTADOS_OFICIALES.md](docs/RESULTADOS_OFICIALES.md) | Engine answers for the 12 official scenarios and assumptions to confirm |
+| [eval/EVAL.md](eval/EVAL.md) | How the understanding layer was measured: stress test, blind tests, on-device LLM |
+| [ejemplos/REFERENCIA_EJEMPLOS.md](ejemplos/REFERENCIA_EJEMPLOS.md) | The real GO / DELAY / NO-GO example outputs and their fields (ES) |
+| [doc/HackSTEM_Proposal_Organized.docx.pdf](https://github.com/pascaupato/Siemens-energy-hackathon/blob/archive/local-wip/doc/HackSTEM_Proposal_Organized.docx.pdf) | The challenge brief (kept on branch `archive/local-wip`) |
+
+## Requirements
+
+- **Python 3.10+** with `pandas` and `numpy` (engine, pack builder, Python tests). `server.py` alone needs only the standard library.
+- **Node 18+** for the JS tests.
+- Optional: `playwright` + Chromium for the browser smoke test; a WebGPU browser (Chrome) for the on-device LLM.
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate && pip install pandas numpy
+```
+
 ## For the site manager: work orders in, status out (Plan tab)
 Import maintenance work orders as a CSV export (SAP PM / IBM Maximo shape: order id, turbine, task, duration, planned start, technician).
 Every order gets the engine's GO / DELAY / NO-GO at its planned time. If it does not fit, the app proposes the best slot this week
@@ -93,5 +114,16 @@ How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % on generated 
 - `eval.html`: the LLM stress test
 
 `core/` holds the Python reference engine and the API client. `build_pack.py` builds the offline pack. `server.py` is the demo server, standard library only. `tests/` holds the parity, agent, stress, held-out, blind and browser tests.
+
+Also:
+- `config/`: what changes on challenge day. `thresholds.csv` (rules per task), `variables.json` (API names → engine names, units, scaling), `tasks.json` (names EN/ES/DE, role, priority), `scenarios.json` (official sites and periods).
+- `app/packs/`: offline forecast packs for the 12 official scenarios. `app/pack.json` is the default pack.
+- `docs/`: architecture and engine documentation (see the table above).
+- `ejemplos/`: reference outputs and sample work orders / crew.
+- `eval/`: stress-test reports.
+- `propuestas/`: proposed patches not yet applied (e.g. missing data reported as a hazard in the Python engine).
+
+## Repository history
+`master` holds the team's code. Earlier content of this repository is kept on two branches: `archive/pre-luis` (the first scaffold commit) and `archive/local-wip` (the early single-file prototype `safewindow.py` + `index.html`, and the challenge brief PDF).
 
 *Prototype. Decision support only: final authorisation stays with a human, as the challenge requires.*
