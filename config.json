@@ -1,0 +1,116 @@
+{
+  "provider": "sim",
+  "api": {
+    "base_url": "https://fnsbxsrvsdsdojwe01-g3d8a4ajdmg4dtaw.westeurope-01.azurewebsites.net",
+    "endpoint": "/api/CHANGE_ME",
+    "auth": {
+      "header": "x-functions-key",
+      "query_param": "",
+      "value": ""
+    },
+    "params": {
+      "lat": "lat",
+      "lon": "lon"
+    },
+    "extra_params": {},
+    "records_path": "",
+    "time_field": "time",
+    "fields": {
+      "wind": "wind_speed",
+      "gust": "wind_gust",
+      "light": "lightning_probability",
+      "rain": "precipitation",
+      "temp": "temperature_2m",
+      "hum": "relative_humidity"
+    },
+    "factors": {
+      "wind": 1,
+      "gust": 1,
+      "light": 1,
+      "rain": 1,
+      "temp": 1,
+      "hum": 1
+    },
+    "offsets": {
+      "temp": 0
+    }
+  },
+  "limits": {
+    "wind": 10,
+    "gust": 12,
+    "light": 5,
+    "rain": 1,
+    "temp": -5,
+    "hum": 95
+  },
+  "temp_caution": -3,
+  "caution_ratio": {
+    "hum": 0.93
+  },
+  "default_caution": 0.8,
+  "wrapup_minutes": 60,
+  "llm": {
+    "model": "claude-haiku-5-5"
+  },
+  "tasks": [
+    {
+      "role": "manager",
+      "name": "Site access and authorization",
+      "hours": 8,
+      "vars": ["gust", "light", "rain", "temp"]
+    },
+    {
+      "role": "manager",
+      "name": "Major corrective maintenance",
+      "hours": 5,
+      "vars": ["wind", "gust", "light", "rain", "temp"]
+    },
+    {
+      "role": "manager",
+      "name": "Crane operation",
+      "hours": 4,
+      "vars": ["wind", "gust", "light", "rain", "temp"]
+    },
+    {
+      "role": "technician",
+      "name": "Blade replacement",
+      "hours": 5,
+      "vars": ["wind", "gust", "light", "rain", "temp"]
+    },
+    {
+      "role": "technician",
+      "name": "Blade delamination repair",
+      "hours": 3,
+      "vars": ["wind", "hum", "temp", "light"]
+    },
+    {
+      "role": "technician",
+      "name": "Tower/nacelle inspection",
+      "hours": 2,
+      "vars": ["gust", "rain", "light", "temp"]
+    }
+  ],
+  "sites": [
+    {
+      "name": "Hardegsen (DE)",
+      "lat": 51.65,
+      "lon": 9.83,
+      "w": 0,
+      "t": 0
+    },
+    {
+      "name": "Vestkyst (DK)",
+      "lat": 56,
+      "lon": 8.1,
+      "w": 2.5,
+      "t": 2
+    },
+    {
+      "name": "Monte Alto (ES)",
+      "lat": 43,
+      "lon": -8.5,
+      "w": -1,
+      "t": 9
+    }
+  ]
+}

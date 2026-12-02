@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b1f86">
+<title>SafeWindow</title>
+<style>
+:root{--bg:#f4effb;--card:rgba(255,255,255,.80);--tx:#1d1030;--mu:#6f6385;--pu:#6b2fa0;--pu2:#9b5cf0;--bd:rgba(130,90,190,.20);--go:#1f9d55;--ca:#e39a00;--st:#d12f3f;--sh:0 10px 30px rgba(70,25,120,.13)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#130b1f;--card:rgba(40,27,60,.78);--tx:#f1eaf9;--mu:#aa9cc2;--pu:#c29bff;--pu2:#9b5cf0;--bd:rgba(190,150,255,.18);--sh:0 10px 30px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+background:radial-gradient(600px 400px at 92% 8%,rgba(155,92,240,.22),transparent 60%),radial-gradient(520px 380px at 0% 45%,rgba(255,120,160,.14),transparent 60%),radial-gradient(620px 500px at 85% 96%,rgba(60,180,220,.15),transparent 60%),var(--bg);background-attachment:fixed}
+.w{max-width:540px;margin:0 auto;padding:14px}
+:focus-visible{outline:2px solid var(--pu2);outline-offset:2px}
+
+/* ===== cabecera con paisaje ===== */
+.hero{position:relative;overflow:hidden;margin:-14px -14px 6px;padding:22px 18px 118px;color:#fff;border-radius:0 0 36px 36px;
+background:linear-gradient(180deg,#160a2c 0%,#3f1a78 42%,#a653c4 82%,#ffb783 100%);box-shadow:0 16px 44px rgba(60,20,110,.38)}
+.hero-top{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:31px;font-weight:800;letter-spacing:.01em;background:linear-gradient(90deg,#fff,#ead7ff 70%,#ffd9b8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:13px;opacity:.9;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips span{font-size:11px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
+.hero-r{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.hero select{width:auto;padding:6px 10px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.38);background-image:none}
+.hero option{color:#1d1030}
+#meta{position:relative;z-index:3;margin-top:12px;font-size:12px;color:rgba(255,255,255,.85)}
+.pill{font-size:12px;padding:4px 11px;border-radius:99px;background:#1f9d55;color:#fff;font-weight:700;box-shadow:0 0 0 3px rgba(31,157,85,.25)}
+.pill.off{background:#ffb300;color:#1b1000;box-shadow:0 0 0 3px rgba(255,179,0,.28)}
+.sun{position:absolute;right:22px;bottom:58px;width:96px;height:96px;border-radius:50%;z-index:0;background:radial-gradient(circle,#fff7d8 0 26%,rgba(255,216,150,.8) 44%,rgba(255,170,110,0) 70%);animation:glow 5s ease-in-out infinite}
+@keyframes glow{50%{transform:scale(1.12);opacity:.85}}
+.cloud{position:absolute;z-index:1;height:16px;width:66px;border-radius:99px;background:rgba(255,255,255,.26);animation:drift linear infinite}
+.cloud::before{content:"";position:absolute;left:13px;top:-9px;width:28px;height:20px;border-radius:50%;background:inherit}
+@keyframes drift{from{transform:translateX(-100px)}to{transform:translateX(620px)}}
+.scene{position:absolute;left:0;bottom:-1px;width:100%;height:124px;z-index:2}
+.rot{animation:spin linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== tarjetas ===== */
+.card{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:15px;margin-top:14px;box-shadow:var(--sh);backdrop-filter:blur(10px)}
+.card,.res{animation:up .45s ease both}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.form::before{content:"";position:absolute;left:18px;right:18px;top:0;height:3px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,var(--pu),var(--pu2),#ff8fb3)}
+h2{display:flex;align-items:center;gap:9px;font-size:12px;margin:0 0 10px;color:var(--pu);text-transform:uppercase;letter-spacing:.09em;font-weight:800}
+h2::before{content:"📈";display:grid;place-items:center;width:28px;height:28px;border-radius:10px;font-size:14px;background:linear-gradient(135deg,var(--pu),var(--pu2));box-shadow:0 5px 12px rgba(107,47,160,.35)}
+#h-watch::before{content:"⚡"}#h-ask::before{content:"💬"}#h-plan::before{content:"📅"}
+label{display:block;font-size:12px;color:var(--mu);margin:10px 0 5px;font-weight:700}
+select,button,input{font:inherit;border-radius:15px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:12px 13px;width:100%;transition:border-color .2s,box-shadow .2s}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a7aa3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+select:focus,input:focus{border-color:var(--pu2);box-shadow:0 0 0 4px rgba(155,92,240,.2)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ===== botones ===== */
+.btn{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--pu),var(--pu2) 60%,#c76bff);color:#fff;border:0;font-weight:800;margin-top:13px;padding:15px;box-shadow:0 8px 20px rgba(107,47,160,.38);cursor:pointer;transition:transform .15s,box-shadow .15s;letter-spacing:.02em}
+.btn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.8s ease-in-out infinite}
+@keyframes shine{0%,60%{left:-60%}100%{left:130%}}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(107,47,160,.45)}.btn:active{transform:scale(.98)}
+.btn.sec{background:transparent;color:var(--pu);border:1.5px solid var(--pu);box-shadow:none}.btn.sec::after{display:none}
+
+/* ===== semáforo ===== */
+.res{position:relative;overflow:hidden;border-radius:28px;padding:26px 18px 22px;color:#fff;margin-top:16px;text-align:center}
+.res::after{content:"";position:absolute;inset:0;background:radial-gradient(260px 160px at 20% 0%,rgba(255,255,255,.35),transparent 70%);pointer-events:none}
+.res::before{display:inline-block;font-size:46px;margin-bottom:2px;animation:pop 2.4s ease-in-out infinite}
+@keyframes pop{50%{transform:scale(1.14)}}
+.res.g{background:linear-gradient(135deg,#0f7f3f,#2fc276 70%,#6be3a0);box-shadow:0 14px 36px rgba(31,157,85,.5)}.res.g::before{content:"✅"}
+.res.c{background:linear-gradient(135deg,#d98800,#ffb82e 70%,#ffd777);color:#1b1000;box-shadow:0 14px 36px rgba(227,154,0,.5)}.res.c::before{content:"⚠️"}
+.res.s{background:linear-gradient(135deg,#a81a2c,#e84a5a 70%,#ff8590);box-shadow:0 14px 36px rgba(209,47,63,.55);animation:up .45s ease both,shake .5s .45s}.res.s::before{content:"⛔"}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.res b{display:block;font-size:42px;letter-spacing:.07em;margin:2px 0 6px;text-shadow:0 3px 14px rgba(0,0,0,.25);position:relative;z-index:1}
+.res>div,.res small{position:relative;z-index:1;font-weight:600}
+.res .btn.sec{color:inherit;border-color:currentColor;margin-top:14px;font-weight:700;background:rgba(255,255,255,.14)}
+
+/* ===== franja horaria ===== */
+.strip{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin-top:10px}
+.strip div{height:42px;border-radius:9px;font-size:10px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;color:#fff;padding-bottom:4px;transition:transform .15s}
+.strip div:hover{transform:translateY(-4px)}
+.sel{outline:2.5px solid var(--tx);outline-offset:2px;transform:translateY(-3px)}
+.l0{background:linear-gradient(180deg,#46d189,#1f9d55);box-shadow:0 4px 10px rgba(31,157,85,.35)}
+.l1{background:linear-gradient(180deg,#ffc247,#e39a00);box-shadow:0 4px 10px rgba(227,154,0,.35)}
+.l2{background:linear-gradient(180deg,#f2636f,#d12f3f);box-shadow:0 4px 10px rgba(209,47,63,.35)}
+
+.kv{font-size:14px;padding:9px 2px;border-bottom:1px dashed var(--bd)}.kv:last-child{border:0}
+p{margin:6px 0}small,.mu{color:var(--mu)}
+.big{font-size:23px;font-weight:800}
+.chk{display:flex;gap:11px;align-items:center;font-size:14px;margin:7px 0;padding:10px 12px;border:1px solid var(--bd);border-radius:14px;background:rgba(155,92,240,.06)}.chk input{width:auto;accent-color:#8f4fe0}
+.foot{text-align:center;font-size:12px;color:var(--mu);margin:20px 0 6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="w">
+<div class="hero">
+<div class="sun"></div>
+<div class="cloud" style="top:26%;animation-duration:70s;animation-delay:-20s"></div>
+<div class="cloud" style="top:46%;width:48px;animation-duration:95s;animation-delay:-60s"></div>
+<div class="cloud" style="top:14%;width:54px;animation-duration:85s;animation-delay:-5s"></div>
+<div class="hero-top">
+<div><h1>SafeWindow</h1><div class="tag">From forecast to decision, even without coverage</div>
+<div class="chips"><span>⚡ Lightning watch</span><span>📴 Offline-first</span><span>🌍 4 languages</span></div></div>
+<div class="hero-r"><span class="pill" id="net"></span><select id="lg"><option value="en">EN</option><option value="es">ES</option><option value="de">DE</option><option value="da">DA</option></select></div>
+</div>
+<div id="meta" class="mu"></div>
+<svg class="scene" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path d="M0 78C60 58 120 66 190 74C260 82 330 56 400 66V120H0Z" fill="#5a2b93" opacity=".85"/>
+<g stroke="#fff" stroke-linecap="round" opacity=".95"><path d="M95 40V88" stroke-width="2.2"/><path d="M190 52V84" stroke-width="1.8"/><path d="M300 36V82" stroke-width="2.4"/><path d="M352 56V78" stroke-width="1.5"/></g>
+<g fill="#fff" opacity=".97">
+<g class="rot" style="transform-origin:95px 40px;animation-duration:6s"><path d="M95 40L93.2 14L96.8 14Z"/><path d="M95 40L93.2 14L96.8 14Z" transform="rotate(120 95 40)"/><path d="M95 40L93.2 14L96.8 14Z" transform="rotate(240 95 40)"/><circle cx="95" cy="40" r="2.6"/></g>
+<g class="rot" style="transform-origin:190px 52px;animation-duration:8s"><path d="M190 52L188.4 33L191.6 33Z"/><path d="M190 52L188.4 33L191.6 33Z" transform="rotate(120 190 52)"/><path d="M190 52L188.4 33L191.6 33Z" transform="rotate(240 190 52)"/><circle cx="190" cy="52" r="2.2"/></g>
+<g class="rot" style="transform-origin:300px 36px;animation-duration:5s"><path d="M300 36L298 8L302 8Z"/><path d="M300 36L298 8L302 8Z" transform="rotate(120 300 36)"/><path d="M300 36L298 8L302 8Z" transform="rotate(240 300 36)"/><circle cx="300" cy="36" r="2.8"/></g>
+<g class="rot" style="transform-origin:352px 56px;animation-duration:9s"><path d="M352 56L350.8 42L353.2 42Z"/><path d="M352 56L350.8 42L353.2 42Z" transform="rotate(120 352 56)"/><path d="M352 56L350.8 42L353.2 42Z" transform="rotate(240 352 56)"/><circle cx="352" cy="56" r="1.8"/></g>
+</g>
+<path d="M0 98C70 82 150 95 230 97C310 99 360 84 400 90V120H0Z" fill="#241044"/>
+</svg>
+</div>
+<div class="card form">
+<div class="row"><div><label id="l-role"></label><select id="role"></select></div><div><label id="l-task"></label><select id="task"></select></div></div>
+<label id="l-site"></label><select id="site"></select>
+<div class="row"><div><label id="l-day"></label><select id="day"></select></div><div><label id="l-start"></label><select id="start"></select></div></div>
+<button class="btn" id="go"></button><button class="btn sec" id="sync"></button>
+</div>
+<div id="out"></div>
+<div class="card"><h2 id="h-watch"></h2><label id="l-now"></label><input type="time" id="now" value="12:30"><div id="watch" class="big" style="margin-top:10px"></div></div>
+<div class="card"><h2 id="h-ask"></h2><input id="q"><button class="btn" id="askb"></button><p id="ans"></p></div>
+<div class="card"><h2 id="h-plan"></h2><div id="jobs"></div><button class="btn" id="planb"></button><div id="plan"></div></div>
+<div class="foot">SafeWindow · prototype with simulated data · decisions by rules, wording by AI</div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},P=null,LG="en";
+var UN={wind:"m/s",gust:"m/s",light:"%",rain:"mm/h",temp:"°C",hum:"%"};
+var VN={en:{wind:"Mean wind",gust:"Gusts",light:"Lightning",rain:"Rain",temp:"Temperature",hum:"Humidity"},
+es:{wind:"Viento medio",gust:"Rachas",light:"Rayos",rain:"Lluvia",temp:"Temperatura",hum:"Humedad"},
+de:{wind:"Mittlerer Wind",gust:"Böen",light:"Blitz",rain:"Regen",temp:"Temperatur",hum:"Luftfeuchte"},
+da:{wind:"Middelvind",gust:"Vindstød",light:"Lyn",rain:"Regn",temp:"Temperatur",hum:"Luftfugtighed"}};
+var T={en:{role:"Role",task:"Task",site:"Site",day:"Day",start:"Planned start",go:"Assess safety",sync:"Sync offline pack",P:"PROCEED",D:"DELAY",S:"STOP",win:"Safe window",nowin:"No safe window",ok:"All variables stay within limits for the whole task.",bad:"Not safe at the planned time: ",lim:"limit",fit:"The task would run past the forecast period.",need:"consecutive safe hours needed",hourly:"Hourly risk",whatif:"What if I move it?",watch:"Live lightning watch",now:"Now",clear:"No lightning risk in the forecast.",okin:"Lightning limit in {m} min.",wrap:"WRAP UP: lightning limit in {m} min.",stopnow:"STOP: lightning above limit.",ask:"Ask in your language",askph:"Can I repair the blade tomorrow at 10?",askb:"Ask",plan:"Day plan (one crew)",planb:"Plan the day",uns:"Not schedulable today",speak:"Read aloud",offline:"Offline",online:"Online",pack:"Pack",roles:{manager:"Site manager",technician:"Site technician"},days:["Today","Tomorrow","In 2 days"]},
+es:{role:"Rol",task:"Tarea",site:"Parque",day:"Día",start:"Inicio previsto",go:"Evaluar seguridad",sync:"Sincronizar paquete offline",P:"PROCEDER",D:"RETRASAR",S:"PARAR",win:"Ventana segura",nowin:"Sin ventana segura",ok:"Todo dentro de los límites durante la tarea.",bad:"No es seguro a la hora prevista: ",lim:"límite",fit:"La tarea no cabe en el periodo de previsión.",need:"horas seguras consecutivas necesarias",hourly:"Riesgo por hora",whatif:"¿Y si lo muevo?",watch:"Vigilancia de rayos",now:"Ahora",clear:"Sin riesgo de rayos en la previsión.",okin:"Límite de rayos en {m} min.",wrap:"RECOGER: límite de rayos en {m} min.",stopnow:"PARAR: rayos por encima del límite.",ask:"Pregunta en tu idioma",askph:"¿Puedo reparar la pala mañana a las 10?",askb:"Preguntar",plan:"Plan del día (una cuadrilla)",planb:"Planificar el día",uns:"No cabe hoy",speak:"Leer en voz alta",offline:"Sin conexión",online:"Conectado",pack:"Paquete",roles:{manager:"Responsable de sitio",technician:"Técnico de sitio"},days:["Hoy","Mañana","Pasado mañana"]},
+de:{role:"Rolle",task:"Aufgabe",site:"Standort",day:"Tag",start:"Geplanter Start",go:"Sicherheit prüfen",sync:"Offline-Paket laden",P:"FORTFAHREN",D:"VERSCHIEBEN",S:"STOPP",win:"Sicheres Fenster",nowin:"Kein sicheres Fenster",ok:"Alle Werte innerhalb der Grenzen für die ganze Aufgabe.",bad:"Zur geplanten Zeit nicht sicher: ",lim:"Grenze",fit:"Die Aufgabe passt nicht in den Vorhersagezeitraum.",need:"zusammenhängende sichere Stunden nötig",hourly:"Risiko pro Stunde",whatif:"Und wenn ich verschiebe?",watch:"Blitzüberwachung",now:"Jetzt",clear:"Kein Blitzrisiko in der Vorhersage.",okin:"Blitzgrenze in {m} Min.",wrap:"ABBRECHEN: Blitzgrenze in {m} Min.",stopnow:"STOPP: Blitz über der Grenze.",ask:"Frage in deiner Sprache",askph:"Kann ich morgen um 10 das Rotorblatt reparieren?",askb:"Fragen",plan:"Tagesplan (ein Team)",planb:"Tag planen",uns:"Heute nicht planbar",speak:"Vorlesen",offline:"Offline",online:"Online",pack:"Paket",roles:{manager:"Standortleiter",technician:"Servicetechniker"},days:["Heute","Morgen","Übermorgen"]},
+da:{role:"Rolle",task:"Opgave",site:"Sted",day:"Dag",start:"Planlagt start",go:"Vurder sikkerhed",sync:"Hent offline-pakke",P:"FORTSÆT",D:"UDSÆT",S:"STOP",win:"Sikkert vindue",nowin:"Intet sikkert vindue",ok:"Alt inden for grænserne under hele opgaven.",bad:"Ikke sikkert på det planlagte tidspunkt: ",lim:"grænse",fit:"Opgaven passer ikke i prognoseperioden.",need:"sammenhængende sikre timer kræves",hourly:"Risiko pr. time",whatif:"Hvad hvis jeg flytter den?",watch:"Lynovervågning",now:"Nu",clear:"Ingen lynrisiko i prognosen.",okin:"Lyngrænse om {m} min.",wrap:"AFSLUT: lyngrænse om {m} min.",stopnow:"STOP: lyn over grænsen.",ask:"Spørg på dit sprog",askph:"Kan jeg reparere vingen i morgen kl. 10?",askb:"Spørg",plan:"Dagsplan (ét hold)",planb:"Planlæg dagen",uns:"Kan ikke planlægges i dag",speak:"Læs højt",offline:"Offline",online:"Online",pack:"Pakke",roles:{manager:"Stedleder",technician:"Servicetekniker"},days:["I dag","I morgen","I overmorgen"]}};
+var VOICE={en:"en-GB",es:"es-ES",de:"de-DE",da:"da-DK"};
+var t=function(){return T[LG]};
+function hh(h){return (h<10?"0":"")+h+":00"}
+/* ---------- rules engine (same logic as safewindow.py, runs on the phone) ---------- */
+function ratio(v,x){return v=="temp"?(x<=P.limits.temp?1:x<=P.temp_caution?.85:0):x/P.limits[v]}
+function evalH(r,vs){var lv=0,rs=[];vs.forEach(function(v){var q=ratio(v,r[v]),c=P.caution[v]||P.default_caution;
+if(q>=1){lv=2;rs.push([v,r[v]])}else if(q>=c){if(lv<1)lv=1;rs.push([v,r[v]])}});return{lv:lv,rs:rs}}
+function findWin(lv,need,after){for(var s=after;s+need-1<=20;s++){var ok=true;for(var j=s;j<s+need;j++)if(lv[j]>0)ok=false;
+if(ok){var e=s+need;while(e<=20&&lv[e]==0)e++;return[s,Math.max(s+need,Math.min(e,20))]}}return null}
+function assess(rows,task,st){var per={},lv={};rows.forEach(function(r){per[r.hour]=evalH(r,task.vars);lv[r.hour]=per[r.hour].lv});
+var worst=0,why=[];if(st+task.hours-1>20)worst=2;else for(var h=st;h<st+task.hours;h++)if(per[h].lv>worst){worst=per[h].lv;why=per[h].rs}
+var w=findWin(lv,task.hours,6);return{dec:worst==0?"P":w?"D":"S",win:w,why:why,lv:lv,per:per}}
+function watch(rows,now){var L=P.limits.light;now=Math.min(Math.max(now,6),20);
+var v=function(h){return rows[Math.min(Math.max(h,6),20)-6].light},h0=Math.floor(now);
+if(v(h0)+(v(h0+1)-v(h0))*(now-h0)>=L)return{s:"stopnow"};
+for(var h=h0;h<20;h++){var a=v(h),b=v(h+1);if(a<L&&b>=L){var tt=h+(L-a)/(b-a);if(tt>=now){var m=Math.round((tt-now)*60);return{s:m<=P.wrap?"wrap":"okin",m:m}}}}
+return{s:"clear"}}
+function planDay(rows,idx){var jobs=idx.map(function(i){return P.tasks[i]}).sort(function(a,b){return b.hours-a.hours}),cur=6,out=[],left=[];
+jobs.forEach(function(tk){var lv={};rows.forEach(function(r){lv[r.hour]=evalH(r,tk.vars).lv});var w=findWin(lv,tk.hours,cur);
+if(w){out.push([tk.name,w[0],w[0]+tk.hours]);cur=w[0]+tk.hours}else left.push(tk.name)});return{out:out,left:left}}
+/* ---------- UI ---------- */
+function reason(r){var v=r[0];return VN[LG][v]+" "+r[1]+" "+UN[v]+" ("+t().lim+" "+(v=="temp"?"> ":"< ")+P.limits[v]+" "+UN[v]+")"}
+function fw(w){return w?hh(w[0])+"–"+hh(w[1]):t().nowin}
+function cur(){var role=$("role").value,mine=P.tasks.filter(function(x){return x.role==role});
+return{role:role,task:mine[+$("task").value],day:+$("day").value,st:+$("start").value}}
+var LAST_SAY="";
+function run(){if(!P)return;var c=cur(),a=assess(P.days[c.day],c.task,c.st),cls=["g","c","s"][a.dec=="P"?0:a.dec=="D"?1:2];
+var why=a.dec=="P"?t().ok:(a.why.length?t().bad+a.why.map(reason).join("; ")+".":t().fit);
+LAST_SAY=c.task.name+". "+t()[a.dec]+". "+(a.win?t().win+" "+fw(a.win):t().nowin)+". "+why;
+var wi=P.days.map(function(d,k){var b=assess(d,c.task,c.st);return'<div class="kv"><b>'+t().days[k]+"</b>: "+t()[b.dec]+" · "+fw(b.win)+"</div>"}).join("");
+$("out").innerHTML='<div class="res '+cls+'"><small style="color:inherit;opacity:.85">'+c.task.name+" · "+t().days[c.day]+" · "+hh(c.st)+"</small><b>"+t()[a.dec]+"</b><div>"+(a.win?t().win+": "+fw(a.win):t().nowin)+'</div><button class="btn sec" id="spk" style="width:auto;padding:8px 14px">🔊 '+t().speak+"</button></div>"+
+'<div class="card"><p>'+why+'</p><p><small>'+c.task.hours+" "+t().need+"</small></p></div>"+
+'<div class="card"><h2>'+t().hourly+'</h2><div class="strip">'+P.days[c.day].map(function(r){return'<div class="l'+a.lv[r.hour]+(r.hour>=c.st&&r.hour<c.st+c.task.hours?" sel":"")+'">'+r.hour+"</div>"}).join("")+"</div></div>"+
+'<div class="card"><h2>'+t().whatif+"</h2>"+wi+"</div>";
+$("spk").onclick=function(){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(LAST_SAY);u.lang=VOICE[LG];speechSynthesis.speak(u)};doWatch()}
+function doWatch(){if(!P)return;var c=cur(),p=$("now").value.split(":"),r=watch(P.days[c.day],+p[0]+(+p[1]||0)/60),el=$("watch");
+el.textContent=t()[r.s].replace("{m}",r.m);el.style.color=r.s=="clear"||r.s=="okin"?"var(--go)":r.s=="wrap"?"var(--ca)":"var(--st)"}
+function doPlan(){var c=cur(),idx=[];document.querySelectorAll(".jb:checked").forEach(function(x){idx.push(+x.value)});
+var r=planDay(P.days[c.day],idx);$("plan").innerHTML=r.out.map(function(x){return'<div class="kv"><b>'+hh(x[1])+"–"+hh(x[2])+"</b> "+x[0]+"</div>"}).join("")+r.left.map(function(x){return'<div class="kv mu">✗ '+x+" — "+t().uns+"</div>"}).join("")}
+function fill(id,arr,v){var s=$(id);s.innerHTML=arr.map(function(x){return'<option value="'+x[0]+'">'+x[1]+"</option>"}).join("");if(v!=null)s.value=v}
+function labels(){var L=t(),m={"l-role":"role","l-task":"task","l-site":"site","l-day":"day","l-start":"start","go":"go","sync":"sync","h-watch":"watch","l-now":"now","h-ask":"ask","askb":"askb","h-plan":"plan","planb":"planb"};
+for(var k in m)$(k).textContent=L[m[k]];$("q").placeholder=L.askph;document.documentElement.lang=LG;
+if(P){fill("role",[["manager",L.roles.manager],["technician",L.roles.technician]],$("role").value||"technician");fill("day",L.days.map(function(d,i){return[i,d]}),$("day").value||0);tasks()}}
+function tasks(){var mine=P.tasks.filter(function(x){return x.role==$("role").value}),v=$("task").value;fill("task",mine.map(function(x,i){return[i,x.name]}),v&&v<mine.length?v:0)}
+function jobs(){$("jobs").innerHTML=P.tasks.map(function(x,i){return'<label class="chk"><input class="jb" type="checkbox" value="'+i+'"'+(x.role=="technician"?" checked":"")+"> "+x.name+" ("+x.hours+" h)</label>"}).join("")}
+function net(){var e=$("net"),on=navigator.onLine;e.textContent=on?t().online:t().offline;e.className="pill"+(on?"":" off")}
+function meta(){if(P)$("meta").textContent=P.site+" · "+t().pack+": "+P.generated.replace("T"," ")+" ("+P.source+")"}
+function load(){var s=$("site").value||0;return fetch("/api/pack?site="+s).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(p){if(p.error)throw 0;try{localStorage.setItem("sw"+s,JSON.stringify(p))}catch(e){}return p})
+.catch(function(){try{return JSON.parse(localStorage.getItem("sw"+s))}catch(e){return null}}).then(function(p){if(p){P=p;meta();tasks();jobs();run()}else $("out").innerHTML='<div class="card">⚠ No pack. Connect once to sync.</div>'})}
+fetch("/api/sites").then(function(r){return r.json()}).then(function(s){try{localStorage.setItem("swsites",JSON.stringify(s))}catch(e){}return s}).catch(function(){try{return JSON.parse(localStorage.getItem("swsites"))||["Site"]}catch(e){return["Site"]}}).then(function(s){
+fill("site",s.map(function(n,i){return[i,n]}),0);var st=[];for(var h=6;h<=19;h++)st.push([h,hh(h)]);fill("start",st,8);fill("role",[["manager",""],["technician",""]],"technician");fill("day",[[0,""],[1,""],[2,""]],0);
+return load()}).then(function(){labels();net();run()});
+$("go").onclick=run;$("sync").onclick=load;$("site").onchange=load;$("day").onchange=run;$("start").onchange=run;$("task").onchange=run;
+$("role").onchange=function(){tasks();run()};$("now").onchange=doWatch;$("planb").onclick=doPlan;
+$("lg").onchange=function(){LG=this.value;labels();net();meta();run();$("plan").innerHTML=""};
+$("askb").onclick=function(){var c=cur(),mine=P.tasks.filter(function(x){return x.role==c.role});
+fetch("/api/ask?q="+encodeURIComponent($("q").value)+"&site="+$("site").value+"&role="+c.role+"&task="+$("task").value+"&day="+c.day+"&start="+c.st+"&lang="+LG)
+.then(function(r){return r.json()}).then(function(j){$("ans").textContent=j.answer||j.error}).catch(function(){var a=P.days.map(function(d,k){var b=assess(d,c.task,c.st);return t().days[k]+": "+t()[b.dec]+" ("+fw(b.win)+")"});$("ans").textContent=t().offline+" · "+a.join(" | ")})};
+window.addEventListener("online",net);window.addEventListener("offline",net);
+</script></body></html>
