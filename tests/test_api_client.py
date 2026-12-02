@@ -21,11 +21,12 @@ def cases(stride=7):
         for H in (24, 120):
             d = checker.decide(m, horizon_h=H)
             for j, job in enumerate(m.jobs):
-                row = "".join(("1" if S[j, c] else "0") if c < nd else "-" for c in range(S.shape[1]))
+                row = "".join("1" if S[j, c] else "0" for c in range(S.shape[1]))
                 want = ["GO" if d.go[j, c] else "DELAY" if d.delay[j, c] else "NO_GO" if d.no_go[j, c] else "NO_DATA"
                         for c in range(0, S.shape[1], stride)]
                 nxt = [int(d.next_start[j, c]) for c in range(0, S.shape[1], stride)]
-                out.append({"k0": m.k0, "can_start": row, "min_hours": job.min_hours, "H": H, "stride": stride, "want": want, "next": nxt, "id": f"{os.path.basename(path)}:{job.id}:{H}"})
+                out.append({"t0": le.step_time(m.k0).isoformat(), "step_min": 10, "starts": row, "need_steps": job.need,
+                            "min_hours": job.min_hours, "data_until": le.step_time(m.k0 + nd).isoformat(), "H": H, "stride": stride, "want": want, "next": nxt, "id": f"{os.path.basename(path)}:{job.id}:{H}"})
     return out
 
 
