@@ -166,6 +166,16 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .tbar i { position: absolute; top: 0; bottom: 0; background: var(--go); opacity: .85; }
 .tbar b { position: absolute; top: 3px; bottom: 3px; border: 3px solid var(--ink); border-radius: 7px; }
 .tticks { display: flex; justify-content: space-between; font-size: 14px; color: var(--mut); margin-top: 4px; }
+/* condition grid: time = rows (scroll), one column per condition, each cell holds or fails */
+.vg { max-height: 62vh; overflow: auto; border-radius: 10px; margin-top: 10px; -webkit-overflow-scrolling: touch; }
+.vg table { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 13px; }
+.vg th { position: sticky; top: 0; z-index: 1; background: var(--card); font-weight: 700; padding: 4px 2px; text-align: center; line-height: 1.15; }
+.vg th small { display: block; font-weight: 400; color: var(--mut); }
+.vg td { text-align: center; padding: 6px 2px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.vg td.t, .vg th:first-child { position: sticky; left: 0; z-index: 2; background: var(--card); }
+.vg td.t { text-align: left; font-weight: 700; color: var(--mut); white-space: nowrap; background: none; }
+.vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
+.vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 .slots { display: grid; gap: 8px; margin-top: 14px; }
 .slots button { text-align: left; font-size: 19px; }
 
@@ -386,6 +396,7 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
+Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
 Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
@@ -575,10 +586,29 @@ function renderTechHome() {
   }));
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
   $("#details").onclick = () => {
-    $("#dlgBody").innerHTML = `<p class="detail">${esc(d.text)}</p><div class="tl">${svgTimeline(r, task, start)}</div>`;
+    $("#dlgBody").innerHTML = `<p class="detail">${esc(d.text)}</p>${condGrid(task, start, 24, [start, start + hours * H])}`;
     $("#dlg").showModal();
   };
   renderMyOrders();
+}
+/* Why: one row per 10-min step from `from` for `hours`, one column per condition of the task, each cell holds (green)
+   or fails (red, with the value). The last column is "all hold". Rows of the planned job are marked. The values and
+   limits come from the server (reason cache); this view only shows them, the verdict stays the checker's. */
+function condGrid(task, from, hours, plan) {
+  const R = S.api.reasons(task.id), conds = ((R && R.conditions) || task.rules).filter((c) => c.variable !== "work_hours"), W = S.agent.words();
+  const OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
+  const [wa, wb] = S.pack.settings.workday || [8, 17], step = 10 * MIN, a0 = Math.floor(from / step) * step;
+  const unit = (v) => S.pack.units[v] || "";
+  const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+  let h = `<tr><th></th><th>✓</th><th>${esc(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${conds.map((c) => `<th>${esc(W.v[c.variable] || c.variable)}<small>${esc(c.op)} ${fmt(c.limit)} ${esc(unit(c.variable))}</small></th>`).join("")}</tr>`;
+  for (let ts = a0; ts < a0 + hours * H; ts += step) {
+    const v = Engine.valuesAt(S.pack, ts), hr = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(ts));
+    const cells = conds.map((c) => { const x = v[c.variable]; return x == null ? [null, "q", "?"] : OPS[c.op](x, c.limit) ? [true, "y", fmt(x)] : [false, "n", fmt(x)]; });
+    const work = hr >= wa && hr < wb, all = work && cells.every((c) => c[0] === true);
+    const inPlan = plan && ts >= plan[0] && ts < plan[1];
+    h += `<tr class="${inPlan ? "plan" : ""}"><td class="t">${(localMid(ts) === localMid(from) ? "" : wday(ts) + " ") + hm(ts)}</td><td class="${all ? "y" : "n"}">${all ? "✓" : "✕"}</td><td class="${work ? "y" : "n"}">${work ? "✓" : "✕"}</td>${cells.map(([, k, x]) => `<td class="${k}">${x}</td>`).join("")}</tr>`;
+  }
+  return `<div class="vg"><table>${h}</table></div>`;
 }
 function renderCheck() {
   if (isTech()) return renderTechHome();
@@ -613,8 +643,7 @@ function renderCheck() {
       <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
       <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>
-    <div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
-    <div class="legend"><span><i style="background:var(--go)"></i>OK</span><span><i style="background:var(--delay)"></i>&lt;${S.caution}% ${t("caution")}</span><span><i style="background:var(--nogo)"></i>✕</span><span><i style="border:2px solid var(--ink)"></i>plan</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div></div>`;
+    <div class="card">${condGrid(task, start, 24, [start, start + hours * H])}</div>`;
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
   renderMyOrders();
   $("#askWhy").onclick = () => { go("ask"); addMsg("ai", d.text, { status, by: "rules" }); };
