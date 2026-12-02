@@ -1,127 +1,121 @@
-# Architecture — Field Safety Assistant
+# Architecture · Field Safety Assistant
 
-How the code is put together, what talks to what, and where to change things.
-For running the app and the test numbers, see the [README](../README.md).
-For the rule itself, in Spanish, see [MOTOR_CALCULO.md](MOTOR_CALCULO.md).
+**Principle: the model routes, the engine decides, the human confirms.** Every safety number the user sees comes from a deterministic engine that is unit-tested in two languages. AI only maps free text to a tool call and never confirms "I'm down" on its own.
 
-## 1. The idea in one line
+---
 
-**The model routes, the engine decides.** A deterministic threshold engine computes every
-GO / DELAY / NO-GO and every number shown to the user. Language understanding (keyword rules or an
-LLM) only decides *which* question is being asked, and fixed templates turn the engine's result into words.
+## 1. Components
 
-## 2. Components
-
-```
-                    ┌──────────────── build time (laptop, needs internet) ────────────────┐
- organisers' API ──►│ core/weather.py ──► build_pack.py ──► app/pack.json, app/packs/*.json │
- (POST from/to/     │  fetch, tidy,        thresholds CSV +  (forecast in 10-min steps      │
-  coords/variables) │  rename vars         work hours rule    + task rules, one per site)    │
-                    └──────────────────────────────────────────────────────────────────────┘
-                                                    │ served as static files, cached by sw.js
-                                                    ▼
- ┌────────────────────────── phone (PWA, works offline) ───────────────────────────────────┐
- │ index.html  UI: Check · Assistant · Plan (manager) · Settings                           │
- │   ├─ rules.js    keyword understanding EN/ES/DE (normalise → parse → intent)            │
- │   ├─ agent.js    tools, LLM routing (WebLLM on-device → /api/intent cloud → rules),     │
- │   │              answer templates, job watch + tiered alerts + "I'm down" + escalation  │
- │   ├─ engine.js   GO / DELAY / NO-GO, windows, hazards, caution, safest slot, week view  │
- │   ├─ orders.js   work-order CSV import, best slot, crew scheduling, ERP CSV export      │
- │   └─ sw.js       offline cache of app + packs (network first, cache when no signal)     │
- └───────────────┬─────────────────────────────────────────────────────────────────────────┘
-                 │ X-FSA-Key per person; events queued while offline
-                 ▼
- ┌────────────── server.py (stdlib only, demo) ─────────────┐      ground.html (control room)
- │ GET /api/me      who is this key                         │◄──── polls /api/events (manager)
- │ POST /api/event  job start, alerts, I'm down, reports    │      sends "call" events to techs
- │ GET /api/events  manager: all · tech: calls addressed    │
- │ POST /api/intent optional cloud LLM (GROQ_API_KEY)       │
- │ GET /api/pack    rebuild a pack via build_pack.build()   │
- └──────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+  API[(Organisers' weather API<br/>10-min, UTC)] --> W[core/weather.py<br/>client + variable map]
+  W --> BP[build_pack.py<br/>forecast + thresholds + hours]
+  CFG[config/<br/>thresholds.csv · variables.json<br/>scenarios.json · tasks.json] --> BP
+  BP --> PK[(app/packs/*.json<br/>offline packs)]
+  subgraph Phone["Phone · PWA (app/)"]
+    UI[index.html<br/>Check · Assistant · Week · Plan · Settings]
+    AG[agent.js<br/>tools · dialogue card · templates · job watch]
+    RU[rules.js<br/>keyword NLU EN/ES/DE]
+    LLM[WebLLM Qwen 3.5<br/>on-device, optional]
+    EN[engine.js<br/>GO / DELAY / NO-GO]
+    OR[orders.js<br/>work orders · crew plan]
+    SW[sw.js<br/>offline cache]
+    UI --> AG --> RU
+    AG -.unsure.-> LLM
+    AG --> EN
+    UI --> OR --> EN
+  end
+  PK --> EN
+  subgraph Server["server.py (demo, stdlib)"]
+    K[per-person keys]
+    EV[/api/event · /api/events/]
+    IN[/api/intent → Groq/]
+    RP[/api/pack → rebuild from API/]
+  end
+  AG -.signal, unsure.-> IN
+  UI -- events, queued offline --> EV --> G[ground.html<br/>control room]
+  RP --> W
+  PY[core/engine.py<br/>reference engine] <-. parity tests .-> EN
 ```
 
-| Path | Role | Notes |
+| Layer | Files | Responsibility |
 |---|---|---|
-| `core/engine.py` | **Reference engine** (pandas/numpy) | Source of truth for the rule. `assess()` and `week()`. |
-| `app/engine.js` | Phone port of the engine | Must give identical results; `tests/test_parity.py` enforces it. |
-| `core/weather.py` | Organisers' API client | POST `{from, to, coordinates, variables}`; caches in `cache/` (git-ignored); maps API names via `config/variables.json`. |
-| `build_pack.py` | Builds offline packs | One API call per site/period. Adds the 08–17 UTC `work_hours` rule to every task. `--scenarios` builds the 12 official ones. |
-| `app/rules.js` | Keyword understanding | Typo repair (edit distance), date/time/duration parsing, language detection. Always on, < 0.1 ms. |
-| `app/agent.js` | The agent | Tool set (`check_task`, `find_window`, `conditions_now`, `week_overview`, `report_hazard`, `confirm_down`, `acknowledge`, `help` + team tools `worker_plan`, `who_can`, `team_status`), JSON-schema-constrained LLM, templates, job watch. |
-| `app/orders.js` | Manager planning | SAP PM / Maximo-style CSV in, verdict + proposed slot, crew assignment, CSV out. |
-| `app/index.html` | Single-page app | No build step, no framework. |
-| `app/ground.html` | Control room | Live events, escalations, calls to technicians. |
-| `app/eval.html` | LLM benchmark | Compares Qwen3.5 0.8B / 2B / 4B and strategies on the device GPU. |
-| `server.py` | Demo server | Static files + small JSON API, per-person keys, body/event limits. |
-| `config/` | Everything that changes on challenge day | `thresholds.csv`, `variables.json`, `tasks.json` (names, roles, priority), `scenarios.json`. |
-| `tests/` | Parity, engine cases, agent, dialogue, roles, server, stress, blind sets, browser smoke | Run all with `./run_tests.sh`. |
+| **Data** | `core/weather.py`, `build_pack.py`, `config/*` | Calls the API (one call per site and period), maps API codes to our variables (`ws_100m`→`wind_speed`, …), converts units (`tp` ×6 → mm/h), adds thresholds and working hours, writes a self-contained pack |
+| **Decision** | `app/engine.js`, `core/engine.py` | Pure functions over the pack: per-step margins, continuous windows, `assess()` and `week()`. Python is the reference; JS is a line-by-line port that runs on the phone |
+| **Understanding** | `app/rules.js`, `app/agent.js` (LLM part) | Text or voice becomes **one tool call** (`check_task`, `find_window`, `conditions_now`, `week_overview`, `report_hazard`, `confirm_down`, `acknowledge`, `help`, plus team tools for managers) |
+| **Dialogue & answer** | `app/agent.js` | A "card" stores task, day, time and duration in explicit slots, so a follow-up ("and tomorrow?") changes one slot. The card expires after inactivity. Answers are fixed templates filled with engine numbers (EN/ES/DE) |
+| **Watch & alerts** | `app/agent.js`, `index.html` | While a job runs: info → warn ("start coming down") → critical. Then "Got it" or "I'm down". With no confirmation it escalates to ground. Emergency phrases trigger a critical alert and a call-112 prompt |
+| **Planning** | `app/orders.js`, Week/Plan views | ERP work orders (CSV) get a verdict at their planned time, the best slot this week inside working hours, assignment to certified technicians without overlaps, and an ERP export |
+| **UI** | `app/index.html`, `ground.html` | Mobile-first, large buttons, three languages, offline outbox, control-room view |
+| **Transport** | `server.py` | Serves the app. Endpoints: `/api/me`, `/api/event` (phone→ground), `/api/events?since=` (ground polls), `/api/intent` (Groq, key on the server), `/api/pack` (rebuild from API). Keys per technician and manager; the server stamps the sender. 16 KB body limit, keeps the last 500 events |
+| **Offline** | `app/sw.js`, packs, WebLLM cache | Network-first and falls back to the cache. After one visit the app, all 12 packs and the model weights work in airplane mode. Messages queue and are marked *delayed* when they arrive |
 
-## 3. The decision rule (engine)
+## 2. The decision rule (`assess`)
 
-Input: a pack (`t0`, `step_min = 10`, `series[variable] = [...]`) and a task (rules `variable op limit`, `min_hours`).
+Input: the pack, a task (its thresholds and `min_hours`), a planned start, an optional duration, and a horizon (24 h for the technician, 5 days for the manager).
 
-1. Cut the evaluated period (24 h for the technician, 5 days for the manager scenarios).
-2. For each 10-min step and each rule compute a **margin**: > 0 safe, ≤ 0 broken. Missing data counts as broken.
-3. A step is OK only if **all** rules hold at the same time (including working hours 08–17 UTC).
-4. Find runs of consecutive OK steps at least `min_hours` long — windows cannot be split.
-5. Verdict:
-   - **GO**: the planned window is fully OK.
-   - **DELAY**: it is not, but a valid window exists later in the period.
-   - **NO-GO**: no valid window in the period.
-6. Extras (labelled as ours in the UI): **CAUTION** when a value is within 10 % of a limit, **safest window**
-   (largest minimum margin), **latest start**, and the list of hazards (which rule, when, worst value).
+1. **Margins.** For each 10-min step and each rule, compute the normalised distance to the limit. A rule fails if it is negative. Missing data counts as unsafe. Steps outside 08–17 UTC are not workable.
+2. **Step OK** = every rule of the task holds at that step (official rule: all variables at the same time).
+3. **Feasible start** = a run of `min_hours × 6` consecutive OK steps starting there. Windows are continuous and never split.
+4. Verdict:
+   - **GO**: the planned window is fully OK. Returns the window and the *latest start*.
+   - **DELAY**: the plan fails but a feasible start exists later in the horizon. Returns the *earliest start* and that window.
+   - **NO-GO**: no feasible start in the horizon. Returns the main blocking variables.
+   - **NO_DATA**: the pack does not cover the requested span.
+5. **Our additions** (labelled in the app):
+   - The *safest slot* is the feasible start with the largest minimum margin.
+   - A *caution* list of rules within 10 % of their limit (configurable; the team agreed to drop it from the demo).
+   - The *hazards* list each blocking variable with its value against the limit and how many minutes it fails.
 
-Thresholds live in `config/thresholds.csv` (`task,variable,operator,limit,min_window_h`). Changing them needs no code change.
+`week()` runs the same logic per local day and task for the manager view: OK or NONE, the windows, and the main hazard.
 
-## 4. Understanding a message
+**Parity:** `tests/test_parity.py` runs 408 plans plus the week matrix through both engines and requires identical output. `tests/test_official.py` checks the thresholds against the official tables and that Python equals JS on all 12 official scenarios.
+
+## 3. Understanding pipeline (and its guard-rails)
 
 ```
-text ─► safety shortcut? ("I'm down", "I see lightning", emergency words) ─► handled by rules, never by a model
-     └► on-device LLM available? ─► one JSON tool call (schema-constrained, validated)
-        └► else cloud via /api/intent (only with signal and GROQ_API_KEY on the server)
-           └► else / on failure: rules.js
-tool call ─► engine ─► template (EN/ES/DE) with the engine's numbers ─► verifyNumbers() guard
+text ──► rules.js (normalise, repair typos, EN/ES/DE regexes)
+          ├─ safety intent (I'm down, emergency, hazard)? → handled by rules only, never by a model
+          ├─ confident? → tool call
+          └─ unsure → on-device LLM (JSON-schema-constrained, tool list only)  →  (signal) cloud LLM via /api/intent
+                     └─ validIntent(): tool ∈ list, task ∈ known tasks, names must appear in the text, model can't emit confirm_down
+tool call ──► engine ──► template(lang, numbers from engine)  ──► verifyNumbers() would reject any number not computed by the engine
 ```
 
-The assistant knows who is talking (from the access key): a technician only sees their own jobs;
-the site manager gets the team tools.
+- **Why rules first.** On a laptop GPU the 2B model alone scored 57 % and produced one false "I'm down". With rules in front it reached 98.0 % with zero safety errors (see `eval/EVAL.md`).
+- **"I'm down".** It is only accepted from a clear phrase or the button. Doubt ("¿ya estoy abajo?") or a hazard in the same message keeps the watch open.
 
-## 5. Field loop (watch)
+## 4. Data model (pack)
 
-When a job starts, the agent watches the forecast for that job: **info → warn → critical** alerts as limits
-approach, each asking for "Got it". The technician closes the job with "I'm down". If a critical alert is
-not acknowledged, or "I'm down" never comes, the event is escalated to ground control. Without signal,
-events queue on the phone and are sent later, marked as delayed.
+```jsonc
+{ "version": 3, "site": {...}, "scenario": {...}, "now": "...", "t0": "2025-02-22T00:00:00+00:00",
+  "step_min": 10, "n": 721,
+  "series": { "wind_speed": [..], "wind_gust": [..], "lightning": [..], "precipitation": [..],
+              "blade_ice": [..], "temperature": [..], "humidity": [..], "...": [..] },
+  "units": {...}, "tasks": { "<task>": { "min_hours": 4, "rules": [{"variable","op","limit"}], ... } },
+  "settings": { "workday_utc": [8,17], ... }, "source": "Organisers' weather API ..." }
+```
 
-## 6. Offline
+## 5. Deployment concept
 
-- `sw.js` caches the app shell, fonts, icons and all forecast packs on first visit.
-- The LLM weights (WebLLM) are cached separately in the browser's Cache Storage via "Download offline AI".
-- Keyword rules and the engine need nothing else, so the core answer works in airplane mode.
-
-## 7. Security and data
-
-- One key per person (`X-FSA-Key`), from `FSA_KEYS` or `keys.local.json` (git-ignored, generated on first run).
-  The server stamps the sender on every event, so nobody can post as someone else. Only the manager may send `call`.
-- Demo gate only (shared secrets over plain HTTP). Production needs HTTPS and the company's SSO.
-- `GROQ_API_KEY` stays on the server; the phone never sees it.
-- Sample work orders and crew are made up.
-
-## 8. Deployment and scaling concept
-
-- **Cost scales with sites, not people**: one forecast call per site and period builds a pack every phone of that site downloads.
-- The server is stateless except for an in-memory event ring (last 500). For production: put packs behind a CDN,
-  move events to a queue/database, and replace the CSV hand-off with an ERP connector (SAP PM / Maximo API).
-- Phones keep working without the server; the server adds ground visibility, calls and cloud understanding.
-
-## 9. Where to change things
-
-| I want to… | Edit |
+| Today (prototype) | Real deployment |
 |---|---|
-| Change a threshold or task duration | `config/thresholds.csv` |
-| Map a different API variable | `config/variables.json` |
-| Rename a task / change its role | `config/tasks.json` |
-| Add a site or period | `config/scenarios.json`, then `python3 build_pack.py --scenarios` |
-| Change the decision rule | `core/engine.py` **and** `app/engine.js`, then `python3 tests/test_parity.py` |
-| Teach the assistant new phrasing | `app/rules.js`, then `node tests/test_agent.js` and the blind sets |
-| Add an assistant tool | `app/agent.js` (`TOOLS`, schema, handler, templates) |
+| `build_pack.py` run by hand | Scheduled job per wind farm whenever a new forecast is issued. **One API call per site**, whatever the number of technicians |
+| `server.py` on a laptop, shared keys, HTTP | Small container behind HTTPS, company SSO (OIDC), devices enrolled via MDM |
+| Work orders as CSV | Connector to SAP PM / IBM Maximo |
+| Simulated SMS outbox | SMS gateway (e.g. Twilio or the operator's) for critical escalations only |
+| On-device LLM optional (1.3 GB) | Rules work on any phone. The LLM is enabled on capable devices. Cloud LLM is only used with signal, and only weather and task data are sent |
+
+**Cost drivers** (to be quantified with sources in the pitch): one forecast pull per site, a tiny server, free on-device AI, a few cloud LLM calls (cents per site per month), and SMS only for escalations. Scale grows linearly with sites, not with users.
+
+## 6. Tests
+
+| Suite | What it pins |
+|---|---|
+| `test_parity.py`, `test_engine_cases.py`, `reproduce_examples.py`, `test_official.py` | Engine correctness and official setup |
+| `test_agent.js`, `test_dialogue.js`, `test_roles.js`, `test_team_llm.js`, `test_challenge_needs.js` | Understanding, slots, roles, manager/technician needs |
+| `test_bugfixes.js`, `test_review2.js`, `review3/run.js` | Every bug reported in team reviews, with a regression test |
+| `test_server.py`, `smoke_app.py` | Keys, limits, browser smoke test (Playwright) |
+| `eval_rules.js`, `holdout.js`, `score_phrases.js` | 1 M generated sentences, held-out and blind sets |
+
+Run everything with `./run_tests.sh`.

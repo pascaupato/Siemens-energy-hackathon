@@ -1,129 +1,188 @@
-# Field Safety Assistant — HackSTEM 2026 (Team 2)
+# Field Safety Assistant · HackSTEM 2026 · Team 2
 
-**An offline mobile safety agent for wind-farm field work.** You say what you want to do, in your own words and language. The phone answers **GO / DELAY / NO-GO**, gives the safe window and the latest start, and explains why. It works **without signal**. While you are up the tower, it keeps watching. It warns you in steps and waits for your **"I'm down"**. If that confirmation never comes, it tells the ground.
+> **Can I safely perform this task, at this place, at this time?**
+> An offline-first mobile assistant for wind-farm field work. It turns the organisers' weather forecast into a **GO / DELAY / NO-GO** decision with the safest window, the latest start and the reason, for both the **site manager** (5-day planning) and the **site technician** (next 24 h).
 
-```
- technician (voice/text, EN·ES·DE)
-        │
-   UNDERSTAND   on-device LLM (Qwen3.5 via WebLLM, JSON-schema constrained) ── or ── keyword rules (always on, <0.1 ms)
-        │        safety words ("I'm down", "I see lightning") skip the model entirely
-        ▼
-   ACT          deterministic engine: thresholds CSV × 10-min forecast → all limits at once, continuous window
-        │        → GO / DELAY / NO-GO  (+ our labelled extras: caution margin, safest slot, latest start)
-        ▼
-   ANSWER       fixed templates fill in the engine's numbers. The model never writes a number.
-        │
-   WATCH        job running → info / warn / critical alerts → "Got it" / "I'm down" → no answer ⇒ escalate to ground
-                no signal ⇒ messages queue and send when signal returns (ground sees them marked "delayed")
-```
+*Decision support only: final authorisation always stays with a human supervisor.*
 
-**Why this design.** It follows how deployed on-device AI works in the field. Crane AI's EaseHealth is an offline Android assistant for 268 health workers: the model never produces the critical output, and doses are excluded. Kakao Mobility puts Gemini Nano on the phone and uses the cloud only as a backup. Apple's Foundation Models use tool calling to ground answers in app logic. Rule: **the model routes, the engine decides.**
+---
 
-## Documentation
+## Contents
+1. [What it does](#what-it-does)
+2. [Challenge deliverables](#challenge-deliverables)
+3. [Quick start](#quick-start)
+4. [Demo script](#demo-script)
+5. [Architecture in one picture](#architecture-in-one-picture)
+6. [Repository map](#repository-map)
+7. [Official challenge setup](#official-challenge-setup)
+8. [Tests](#tests)
+9. [Known limitations](#known-limitations)
+10. [Team, prior work and AI use](#team-prior-work-and-ai-use)
+11. [Further documentation](#further-documentation)
 
-| Document | What is in it |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, decision rule, offline, security, scaling, where to change things |
-| [docs/MOTOR_CALCULO.md](docs/MOTOR_CALCULO.md) | The GO / DELAY / NO-GO rule step by step, with checked examples (ES) |
-| [docs/RESULTADOS_OFICIALES.md](docs/RESULTADOS_OFICIALES.md) | Engine answers for the 12 official scenarios and assumptions to confirm |
-| [eval/EVAL.md](eval/EVAL.md) | How the understanding layer was measured: stress test, blind tests, on-device LLM |
-| [ejemplos/REFERENCIA_EJEMPLOS.md](ejemplos/REFERENCIA_EJEMPLOS.md) | The real GO / DELAY / NO-GO example outputs and their fields (ES) |
-| [doc/HackSTEM_Proposal_Organized.docx.pdf](https://github.com/pascaupato/Siemens-energy-hackathon/blob/archive/local-wip/doc/HackSTEM_Proposal_Organized.docx.pdf) | The challenge brief (kept on branch `archive/local-wip`) |
+---
 
-## Requirements
+## What it does
 
-- **Python 3.10+** with `pandas` and `numpy` (engine, pack builder, Python tests). `server.py` alone needs only the standard library.
-- **Node 18+** for the JS tests.
-- Optional: `playwright` + Chromium for the browser smoke test; a WebGPU browser (Chrome) for the on-device LLM.
-
-```bash
-python3 -m venv .venv && . .venv/bin/activate && pip install pandas numpy
-```
-
-## For the site manager: work orders in, status out (Plan tab)
-Import maintenance work orders as a CSV export (SAP PM / IBM Maximo shape: order id, turbine, task, duration, planned start, technician).
-Every order gets the engine's GO / DELAY / NO-GO at its planned time. If it does not fit, the app proposes the best slot this week
-inside working hours (re-checked GO for the full duration). The manager can move it with one tap and send it to the technician's phone
-("My work orders" in Check). The technician's job start, alerts and "I'm down" come back to the order, and **Export for ERP** writes
-a CSV with verdict, reason, proposed slot and field status. Sample orders: `ejemplos/work_orders_sample.csv` (made up for the demo).
-Today the hand-off to the ERP is a file; with the customer's API it is a connector.
-
-## Run it
-
-```bash
-python3 server.py                  # http://localhost:8000  app · /ground.html control room · /eval.html agent stress test
-GROQ_API_KEY=... python3 server.py # optional cloud understanding when the phone has signal (key stays on the server)
-python3 build_pack.py --lat 52.27 --lon 8.444 --now "2025-06-04 06:00"   # rebuild the offline forecast pack from the organisers' API
-./run_tests.sh                     # everything below
-```
-
-Open the app on a phone on the same Wi-Fi (`http://<laptop-ip>:8000`) and add it to the home screen. After one visit it works in airplane mode. **Download offline AI** stores the model on the phone: Qwen3.5 2B, ~1.3 GB download, phones with 8 GB RAM. 0.8B is for weaker phones and 4B for laptops.
-
-## Official challenge setup (2 Dec)
-Built from the HackSTEM challenge details: official thresholds (`config/thresholds.csv`, 6 tasks), 100 m wind and `r_100m` (`config/variables.json`), the 12 official scenarios (`config/scenarios.json`: 6 tasks × 2 attempts at Suderdeich, Schonwohld, Natenstedt, Leiferde), working hours 08–17 UTC, 5 days ahead for the site manager and 24 h for the technician.
-
-```bash
-python3 build_pack.py --scenarios      # downloads the 12 periods from the organisers' API → app/packs/*.json
-node tests/official_results.js         # the answer for each scenario → docs/RESULTADOS_OFICIALES.md
-python3 tests/test_official.py         # thresholds = document, scenarios, 08–17 UTC, Python = JS on all 12
-```
-In the app: Settings → **Official scenario** (a technician only sees the technician ones). Header shows site, period and UTC. Results and assumptions to confirm (tp → mm/h, lpi in %): `docs/RESULTADOS_OFICIALES.md`. Logic tests keep using the frozen demo pack (`tests/fixtures/demo_pack.json`) so they do not change with the data.
-
-### Access keys: who is this phone?
-Each person has their own key (header `X-FSA-Key`). On first start `server.py` generates random keys, saves them in `keys.local.json` (git-ignored, never commit it) and prints them. Or set them yourself: `FSA_KEYS="ana=...,ben=...,carla=...,david=...,manager=..." python3 server.py`.
-
-| Key | In the app (Settings → Access key) | On the server |
+| Role | Question | What the app answers |
 |---|---|---|
-| Technician (Ana, Ben, Carla, David) | Check + Assistant; only *their* work orders; no Manager tab | sends own events (the server stamps the sender, so nobody can post as someone else); receives only calls addressed to them |
-| Site manager | everything, incl. Manager tab and ground control | reads every event; only one who can call technicians |
-| No key | login screen; "Demo without server" only if the server is unreachable | 401 on every `/api/*` |
+| **Site technician** (24 h) | "Can I repair the blade tomorrow at 10?" · "Is it safe tomorrow?" · "Main risks?" | GO / DELAY / NO-GO, the blocking variable with value vs. limit, next safe window, latest start |
+| **Site manager** (5 days) | "Which days this week work for the crane lift?" · "Who can do it?" | Week view per task, early risk warnings, best day, work orders checked and re-slotted, crew plan with certified technicians |
 
-The app asks for the key on first open; after that it is remembered and works without signal. "Demo without server" only appears when the server cannot be reached.
+- **Deterministic engine decides.** All the task's thresholds must hold at the same time across a continuous window (official rules). The AI never decides and never writes a number.
+- **Natural language in EN / ES / DE.** Keyword rules always run on the phone. An on-device LLM (Qwen via WebLLM) handles odd phrasing, and a cloud LLM (Groq, optional) is used when there is signal.
+- **Works without signal.** It is a PWA that caches the app and forecast packs, so it runs in airplane mode. Messages queue and send when the signal returns.
+- **Watches the job.** Tiered alerts while the technician is up the tower. If "I'm down" never comes, it escalates to the ground (control room view). Emergency phrases ("me he caído", "help") trigger a critical alert and a call-112 prompt.
+- **Alerting concept.** In-app banner, vibration and voice, a simulated SMS/data outbox, and a ground escalation channel.
 
-**The assistant knows who it talks to.** Technician: greets by name, warns when they ask about a task they are not certified for, answers "What do I have today?" with their own jobs, and does not reveal colleagues' plans. Site manager: team questions — "Who can do the crane lift tomorrow?" (certified people, free or busy, plus the weather verdict), "What is Ben doing today?", "How is the crew?" — and everything a technician can ask. Tested in `tests/test_roles.js`.
+## Challenge deliverables
 
-Limits: bodies over 16 KB → 413, broken JSON → 400, the server keeps the last 500 events (`since`/`next` offsets stay correct). This is a demo gate (shared secrets over plain HTTP), not real authentication: production needs HTTPS and a proper login (e.g. the company's SSO).
-
-## On 3 December
-1. Put the official thresholds file in `config/thresholds.csv`. If its columns differ, adapt `engine.read_rows` (one function).
-2. Confirm which API variables are the heat index and 2 m humidity, and edit `config/variables.json`.
-3. Set the official site and period, then run `build_pack.py`.
-4. Run `./run_tests.sh`.
-
-## Tests and numbers (for the pitch)
-| What | Result |
+| Deliverable (brief §9) | Where |
 |---|---|
-| Engine: Python reference vs phone (JS) port | identical on 408 plans + 7-day matrix |
-| Keyword understanding, **1,000,000 generated sentences** (EN/ES/DE, typos, no accents, speech-to-text slips, fillers, code-switching) | **95.6 %** full match (tool + task + day + time + duration), 97.2 % right tool |
-| Safety phrases (I'm down / hazard reports) | 98.0 % understood · 98.6 % understood or asked back with one-tap buttons |
-| **Blind tests** by independent testers (330 real-style phrases, dialect/slang) | 80.6 % and 84.7 % before tuning → 99.4 % / 98.0 % after; false "I'm down" 4 → 0 |
-| **False "I'm down"** (the app would stop watching someone still up the tower) | **0** in 1,000,000 |
-| Hand-written held-out set (never used for tuning) | 100 % (93 sentences) |
-| Bug regressions (long input, keys per person, body limits, "a las 3" = 15:00, "¿y a las 14?" after "¿cuándo?", conversation expires after 15 min) | 8/8 (`tests/test_bugfixes.js`, `tests/test_server.py`) |
-| On-device LLM | run `eval.html` on a laptop GPU: compares 0.8B / 2B / 4B and 4 strategies |
+| 1. Prototype | `app/` (phone PWA) + `server.py` (demo server and control room) |
+| 2. User journey | Pitch deck · summary in [docs/FIELD_SAFETY_ASSISTANT.md](docs/FIELD_SAFETY_ASSISTANT.md) |
+| 3. Technical approach: API/data, alert generation, use of AI | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 4. Deployment concept: scalability, cost, what it takes to make it real | [docs/ARCHITECTURE.md#deployment-concept](docs/ARCHITECTURE.md#deployment-concept) · business/ (pending: Armando's package) |
+| Safety & business impact | business/ (pending: Armando's package): impact workbook, KPI method, acceptance tests (synthetic data, no savings claimed) |
 
-How it improved: 45 % → 81 % → 86 % → 92 % → 95 % → 96 % on generated sentences, then two blind rounds. The honest number is ~85 % on brand-new human phrasing. That gap is the LLM's job, and `eval.html` measures it. See `eval/EVAL.md`.
+## Quick start
 
-## Files
-`app/` is the phone app (PWA, no build step):
-- `engine.js`: GO/DELAY/NO-GO
-- `rules.js`: keyword understanding
-- `agent.js`: tools, LLM, alerts
-- `index.html`: the app
-- `ground.html`: the control room
-- `eval.html`: the LLM stress test
+Needs **Python 3.10+** (pandas, numpy) and, for the tests, **Node 18+**.
 
-`core/` holds the Python reference engine and the API client. `build_pack.py` builds the offline pack. `server.py` is the demo server, standard library only. `tests/` holds the parity, agent, stress, held-out, blind and browser tests.
+```bash
+pip install pandas numpy
+python3 server.py                 # → http://localhost:8000
+#   prints one access key per person (saved to keys.local.json, git-ignored)
+#   /             the app      /ground.html   control room      /eval.html   on-device LLM stress test
+```
 
-Also:
-- `config/`: what changes on challenge day. `thresholds.csv` (rules per task), `variables.json` (API names → engine names, units, scaling), `tasks.json` (names EN/ES/DE, role, priority), `scenarios.json` (official sites and periods).
-- `app/packs/`: offline forecast packs for the 12 official scenarios. `app/pack.json` is the default pack.
-- `docs/`: architecture and engine documentation (see the table above).
-- `ejemplos/`: reference outputs and sample work orders / crew.
-- `eval/`: stress-test reports.
-- `propuestas/`: proposed patches not yet applied (e.g. missing data reported as a hazard in the Python engine).
+- **On a phone:** open `http://<laptop-ip>:8000` on the same Wi-Fi, enter a key and "Add to home screen". After one visit it works in airplane mode.
+- **Pick an official scenario:** go to Settings → *Official scenario*. Technicians only see technician scenarios.
+- **Optional cloud AI:** `GROQ_API_KEY=... python3 server.py`. The key stays on the server.
+- **Fixed demo keys:** `FSA_KEYS="ana=k-ana,ben=k-ben,carla=k-carla,david=k-david,manager=k-boss" python3 server.py`
 
-## Repository history
-`master` holds the team's code. Earlier content of this repository is kept on two branches: `archive/pre-luis` (the first scaffold commit) and `archive/local-wip` (the early single-file prototype `safewindow.py` + `index.html`, and the challenge brief PDF).
+Rebuild the forecast packs from the organisers' API (needs internet):
+```bash
+python3 build_pack.py --scenarios          # the 12 official periods → app/packs/*.json
+```
 
-*Prototype. Decision support only: final authorisation stays with a human, as the challenge requires.*
+## Demo script
+About 60 s, inside the 3-minute pitch. The details are agreed in the team call.
+1. **Technician, official scenario:** ask *"Can I do the blade repair at 10?"* → verdict, blocking variable (value vs. limit), next safe window.
+2. Change the task or the time ("what if at 14?") → the engine recomputes. The AI only routes the question.
+3. **Start job** → tiered alerts → take the signal away → *"I'm down"* queues → it reaches the ground view marked *delayed*.
+4. **Manager:** week view → early warnings, best day, work orders re-slotted to safe, certified slots.
+
+A backup video is kept only in case the connection fails.
+
+## Architecture in one picture
+
+```
+ Organisers' API ──► core/weather.py ──► build_pack.py ──► app/packs/*.json  (forecast 10-min + thresholds, offline)
+                                                                  │
+ technician / manager (text·voice, EN·ES·DE)                       ▼
+        │                                         ┌──────────── app/ (PWA, runs on the phone) ────────────┐
+        ▼                                         │ rules.js  ─┐                                          │
+   UNDERSTAND ── keyword rules (always) ──────────┤ LLM on-device (WebLLM) / cloud (server /api/intent)   │
+        │                                         │ agent.js: one tool call → engine → template answer    │
+   DECIDE ───── engine.js (= core/engine.py) ─────┤ engine.js: GO / DELAY / NO-GO, window, latest start   │
+   ANSWER ───── fixed templates, engine numbers ──┤ orders.js: work orders, best slot, crew plan          │
+   WATCH ────── alerts → "I'm down" → escalate ───┤ index.html: Check · Assistant · Week · Plan · Settings│
+        │                                         └────────────────────────┬──────────────────────────────┘
+        ▼                                                                  │ events (queued offline)
+   server.py (demo): /api/event · /api/events · /api/pack · /api/intent · per-person keys ──► ground.html
+```
+The full write-up is in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+## Repository map
+
+```
+app/                 the phone app (PWA, no build step)
+  index.html           UI: Check, Assistant, Week, Plan (manager), Settings; alerts; offline outbox
+  engine.js            deterministic engine (port of core/engine.py)
+  rules.js             keyword understanding EN/ES/DE (always on)
+  agent.js             tools, dialogue "card", LLM routing, templates, job watch
+  orders.js            work orders (CSV from SAP PM / Maximo), best slot, crew plan
+  ground.html          control-room view (events from phones)
+  eval.html            on-device LLM benchmark
+  sw.js                service worker (offline cache)
+  packs/               12 official scenario packs + index
+  vendor/web-llm.js    WebLLM runtime (Apache-2.0)
+core/
+  engine.py            reference engine (Python): margins, windows, assess, week
+  weather.py           organisers' API client + variable mapping
+build_pack.py        API → offline pack (one call per site and period)
+server.py            demo server, stdlib only: static files, keys, events, Groq proxy, pack rebuild
+config/
+  thresholds.csv       official thresholds (6 tasks) · thresholds_prechallenge.csv = old provisional ones
+  variables.json       API code → our variable (ws_100m, wg_100m, lpi, tp, ia_bld1, t_2m, r_100m)
+  scenarios.json       official sites × tasks × attempts · tasks.json names (EN/ES/DE)
+tests/               parity, edge cases, agent, dialogue, roles, official setup, server, stress, blind sets
+docs/                ARCHITECTURE · FIELD_SAFETY_ASSISTANT (full product doc) · MOTOR_CALCULO · RESULTADOS_OFICIALES · TEAM_WORKFLOW
+eval/                LLM and rules evaluation rounds + screenshots
+ejemplos/            reference GO / DELAY / NO-GO examples, sample work orders and crew
+business/            business impact, acceptance tests, pitch slide and jury Q&A
+propuestas/          proposed patches not yet applied
+```
+
+## Official challenge setup
+These come from the HackSTEM challenge details of 2 Dec 2026, checked by `tests/test_official.py`:
+- **Variables:** `ws_100m`, `wg_100m` (≤), `lpi`, `tp`, `ia_bld1`, `t_2m`, `r_100m` (<). `tp` is scaled ×6 to mm/h (conservative). *Still to confirm with the mentors: the `tp` step and the `lpi` unit.*
+- **Thresholds:** the document's tables for the 6 tasks → `config/thresholds.csv`.
+- **Scenarios:** 6 tasks × 2 attempts at Suderdeich, Schonwohld, Natenstedt and Leiferde. Manager tasks run +5 days, technician tasks +1 day.
+- **Working hours:** 08–17 UTC, Monday–Sunday. Any step outside them counts as not workable.
+- **Results per scenario:** [docs/RESULTADOS_OFICIALES.md](docs/RESULTADOS_OFICIALES.md).
+
+## Tests
+
+```bash
+./run_tests.sh      # everything; ~1 min (includes a 1,000,000-sentence stress test)
+```
+Last full run (2 Dec 2026): **all green**.
+
+| Area | Result |
+|---|---|
+| Python engine = JS engine | 408/408 plans + week matrix |
+| Hand-checked edge cases · reference examples | 20/20 · 3/3 |
+| Dialogue · roles · work orders · official setup · challenge needs | 10/10 · 20/20 · 13/13 · 5/5 · 5/5 |
+| Team's hard phrases (emergencies, "¿ya estoy abajo?", negations, bad dates) | 55/55 |
+| Server (keys, limits) | 4/4 |
+| 1 M generated sentences | 95.4 % full match · **0 false "I'm down"** |
+| Held-out hand-written · blind sets | 100 % · 99.4 % / 98.0 % |
+
+## Known limitations
+- The demo server uses shared keys over plain HTTP. A real deployment needs HTTPS and company SSO.
+- The Manager tab is hidden in the UI for technicians. The real access control is on the server.
+- Pack age is not checked: the forecast is a fixed 2025 dataset, per the organisers' Q&A.
+- The "Caution" margin (near-limit warning) is our addition and is configurable in Settings. The official states are GO, DELAY and NO-GO.
+- Impact numbers in `business/` come from synthetic work orders. They show the method and are not proven savings.
+
+## Team, prior work and AI use
+**Team 2:** Adrián Fernández López, Aaron Rico Fernández, Alberto Pascau Sáez, Luis Miñano Cerdá, Armando Yahya.
+
+| Who | Main contribution |
+|---|---|
+| Luis | Prototype, engine, agent, app, server, tests (bulk of the code) |
+| Adrián | Questions to the organisers, proposals and team guide, API ↔ pack verification, three QA review rounds |
+| Aaron | First prototype idea, engine edge cases, `docs/MOTOR_CALCULO.md`, reference examples |
+| Armando | Business impact analysis, acceptance tests, pitch impact slide and jury Q&A |
+| Alberto | Repository, integration, coordination, documentation |
+
+- **Prior work (declared, per the T&C):** the prototype was built before the event (27 Nov – 2 Dec) on example thresholds and adapted to the official data on 2 Dec. Its full history is in this repository.
+- **AI used for development:** Claude (Claude Code) for writing and reviewing code and documents. **AI used at runtime:** Qwen 3.5 (0.8B/2B/4B) on-device via WebLLM, and optionally Llama 3.1 8B via Groq. Neither one makes safety decisions.
+
+## Further documentation
+- [docs/GUIA_GIT.md](docs/GUIA_GIT.md): how to clone, commit, add files and open a PR (Spanish, for the team)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, data flow, the decision rule, AI guard-rails, deployment and cost concept
+- [docs/FIELD_SAFETY_ASSISTANT.md](docs/FIELD_SAFETY_ASSISTANT.md): the full product document (Luis's original README)
+- [docs/MOTOR_CALCULO.md](docs/MOTOR_CALCULO.md): how the engine decides (Spanish)
+- [docs/RESULTADOS_OFICIALES.md](docs/RESULTADOS_OFICIALES.md): engine answer for each official scenario
+- [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md): branches, PRs and the freeze for the final day
+- [eval/EVAL.md](eval/EVAL.md): language-understanding evaluation rounds
+- business/README.md (pending: Armando's package): business impact and acceptance tests
+
+## Branches
+- `master`: the team's code and this documentation.
+- `archive/pre-luis`: the repository's first scaffold commit, before the team code was imported.
+- `archive/local-wip`: the early single-file prototype (`safewindow.py`, `index.html`, `config.json`) and the challenge brief PDF (`doc/`).
+- `archive/docs-v1`: an earlier version of this README and `docs/ARCHITECTURE.md`.
