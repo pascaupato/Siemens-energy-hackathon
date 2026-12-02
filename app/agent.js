@@ -313,7 +313,8 @@
       farDate: "I have no forecast for {x}: only the next 7 days. Say today, tomorrow or a weekday.",
       askDown: "Are you down? Confirm with the button — then ground control stops watching you.",
       askHaz: "Is that a warning ({h}) or a question? If you are seeing it up there, tap “It's a warning”.",
-      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", offHours: "outside working hours ({a}–{b}{tz}) from {t}", stillUp: "OK, you are still up: I keep watching. When you are down, say “I'm down”.",
+      noReport: "OK, no {h} warning logged. ", help112: "In an emergency, call 112.", dayRisk: "{d} ({a}–{b}{tz}) for {task}: {verdict}. ", rkBad: "Risks: {list}. ", rkNear: "Close to the limit: {list}. ", rkFine: "No problem: {list}.", rkNone: "Nothing close to the limits.",
+      wkHead: "Next {n} days · {site}. ", wkAlerts: "⚠ Early warnings: {list}. ", wkNoAlerts: "No site-wide weather alerts. ", wkTask: "{task}: {list}. ", wkBest: "Best day for {task}: {d} ({w}).", wkNoBest: "No safe window for {task} in these {n} days.", wkOthers: " Other tasks: {list}.", none: "none", offHours: "outside working hours ({a}–{b}{tz}) from {t}", stillUp: "OK, you are still up: I keep watching. When you are down, say “I'm down”.",
       dateIs: "{x} is {d}. ", outHours: "{t} is outside the working day ({a}:00–{b}:00). Work outside it needs a special permit — ask me for a time within the working day.",
       valOk: "With {what} of {raw}{conv}: within the {task} limit ({op} {lim} m/s). The real forecast decides the rest.", valBad: "With {what} of {raw}{conv}: NO-GO for {task} (limit {op} {lim} m/s).",
       valNoLimit: "{task} has no {what} limit.", valLogged: "{raw}{conv} is above the {task} limit ({op} {lim} m/s): logged as a warning. ", valWithin: "{raw}{conv}: within the {task} limit ({op} {lim} m/s), no warning logged. Tell me if it goes above {lim} m/s.",
@@ -331,7 +332,8 @@
       farDate: "Para {x} no tengo previsión: solo los próximos 7 días. Dime hoy, mañana o un día de la semana.",
       askDown: "¿Estás abajo? Confírmalo con el botón — así tierra deja de vigilarte.",
       askHaz: "¿Es un aviso ({h}) o una pregunta? Si lo estás viendo ahí arriba, pulsa «Es un aviso».",
-      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", offHours: "fuera de jornada ({a}–{b}{tz}) desde las {t}", stillUp: "Vale, sigues arriba: te sigo vigilando. Cuando bajes, di «estoy abajo».",
+      noReport: "Vale, no registro aviso de {h}. ", help112: "En una emergencia, llama al 112.", dayRisk: "{d} ({a}–{b}{tz}) para {task}: {verdict}. ", rkBad: "Riesgos: {list}. ", rkNear: "Cerca del límite: {list}. ", rkFine: "Sin problema: {list}.", rkNone: "Nada cerca de los límites.",
+      wkHead: "Próximos {n} días · {site}. ", wkAlerts: "⚠ Avisos tempranos: {list}. ", wkNoAlerts: "Sin avisos meteorológicos para el parque. ", wkTask: "{task}: {list}. ", wkBest: "Mejor día para {task}: {d} ({w}).", wkNoBest: "Ninguna ventana segura para {task} en estos {n} días.", wkOthers: " Otras tareas: {list}.", none: "ninguna", offHours: "fuera de jornada ({a}–{b}{tz}) desde las {t}", stillUp: "Vale, sigues arriba: te sigo vigilando. Cuando bajes, di «estoy abajo».",
       dateIs: "El {x} es {d}. ", outHours: "Las {t} están fuera de la jornada ({a}:00–{b}:00). Trabajar fuera de jornada necesita autorización especial — pregúntame por una hora dentro de la jornada.",
       valOk: "Con {what} de {raw}{conv}: dentro del límite de {task} ({op} {lim} m/s). El resto lo decide la previsión real.", valBad: "Con {what} de {raw}{conv}: NO-GO para {task} (límite {op} {lim} m/s).",
       valNoLimit: "{task} no tiene límite de {what}.", valLogged: "{raw}{conv} supera el límite de {task} ({op} {lim} m/s): registrado como aviso. ", valWithin: "{raw}{conv}: dentro del límite de {task} ({op} {lim} m/s), no registro aviso. Avísame si pasa de {lim} m/s.",
@@ -349,7 +351,8 @@
       farDate: "Für {x} habe ich keine Prognose: nur die nächsten 7 Tage. Sag heute, morgen oder einen Wochentag.",
       askDown: "Bist du unten? Bestätige mit dem Knopf — dann überwacht dich die Leitstelle nicht mehr.",
       askHaz: "Ist das eine Warnung ({h}) oder eine Frage? Wenn du es oben siehst, tipp auf „Ist eine Warnung“.",
-      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", offHours: "außerhalb der Arbeitszeit ({a}–{b}{tz}) ab {t}", stillUp: "OK, du bist noch oben: ich überwache weiter. Wenn du unten bist, sag „Ich bin unten“.",
+      noReport: "OK, keine Warnung ({h}) eingetragen. ", help112: "Im Notfall 112 anrufen.", dayRisk: "{d} ({a}–{b}{tz}) für {task}: {verdict}. ", rkBad: "Risiken: {list}. ", rkNear: "Nahe am Limit: {list}. ", rkFine: "Kein Problem: {list}.", rkNone: "Nichts nahe an den Limits.",
+      wkHead: "Nächste {n} Tage · {site}. ", wkAlerts: "⚠ Frühwarnungen: {list}. ", wkNoAlerts: "Keine Wetterwarnungen für den Park. ", wkTask: "{task}: {list}. ", wkBest: "Bester Tag für {task}: {d} ({w}).", wkNoBest: "Kein sicheres Fenster für {task} in diesen {n} Tagen.", wkOthers: " Andere Aufgaben: {list}.", none: "keine", offHours: "außerhalb der Arbeitszeit ({a}–{b}{tz}) ab {t}", stillUp: "OK, du bist noch oben: ich überwache weiter. Wenn du unten bist, sag „Ich bin unten“.",
       dateIs: "Der {x} ist {d}. ", outHours: "{t} liegt außerhalb der Arbeitszeit ({a}:00–{b}:00). Dafür braucht es eine Sondergenehmigung — frag mich nach einer Uhrzeit innerhalb der Arbeitszeit.",
       valOk: "Bei {what} von {raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s). Den Rest entscheidet die echte Prognose.", valBad: "Bei {what} von {raw}{conv}: NO-GO für {task} (Limit {op} {lim} m/s).",
       valNoLimit: "{task} hat kein Limit für {what}.", valLogged: "{raw}{conv} liegt über dem Limit für {task} ({op} {lim} m/s): als Warnung eingetragen. ", valWithin: "{raw}{conv}: innerhalb des Limits für {task} ({op} {lim} m/s), keine Warnung. Sag Bescheid, wenn es über {lim} m/s geht.",
@@ -457,6 +460,7 @@
       },
       week_overview(it, now) {
         const wk = E.week(pack, pack.tasks, now, pack.settings.manager_days, tz);
+        if (pack.series && pack.series.work_hours) { const b = weekBrief(now, it.task); return { text: b.text, week: wk, brief: b }; }   // official setup: warnings + best day
         const parts = taskIds.map((tid) => {
           const ok = wk.tasks[tid].map((c, i) => (c.status === "OK" ? i : -1)).filter((i) => i >= 0);
           return shortName(tid) + ": " + (ok.length ? ok.map((i) => dayShort(Date.parse(wk.days[i] + "T12:00:00Z"))).join(" ") : L().weekNone);
@@ -574,12 +578,74 @@
       if (mine) return isMgr() ? { tool: "team_status" } : { tool: "worker_plan", worker: user ? user.id : null, day: kw.day };
       return null;
     }
-    function dayWeather(it, now) {   // "¿qué tiempo hará mañana?": the working day of that day, not now
-      const [a0] = dayRange(it, now), [a, b] = pack.settings.workday || [6, 20], mx = { w: -1, g: -1, r: 0, l: -1 };
+    // ---- the working day of one day, compared with a task's limits: "is tomorrow safe, and what are the main risks?"
+    const OPW = { "<=": "≤", ">=": "≥", "<": "<", ">": ">" };
+    function dayInfo(tid, day0) {   // day0 = local midnight of that day
+      const [wa, wb] = pack.settings.workday || [8, 17], task = pack.tasks[tid], a = day0 + wa * H, b = day0 + wb * H;
+      const r = E.assess(pack, task, a, { planHours: task.min_hours, horizonH: wb - wa, caution: st.settings.caution });
+      const rows = [];
+      for (const rule of task.rules) {
+        if (rule.variable === "work_hours") continue;
+        let worst = null;
+        for (let t = a; t < b; t += 10 * MIN) { const x = E.valuesAt(pack, t)[rule.variable]; if (x == null) continue;
+          if (worst == null || (/</.test(rule.op) ? x > worst : x < worst)) worst = x; }
+        if (worst == null) continue;
+        const ok = { "<": worst < rule.limit, "<=": worst <= rule.limit, ">": worst > rule.limit, ">=": worst >= rule.limit }[rule.op];
+        const margin = (/</.test(rule.op) ? rule.limit - worst : worst - rule.limit) / Math.max(Math.abs(rule.limit), 1);
+        const near = ok && rule.limit !== 0 && margin < st.settings.caution;
+        rows.push({ v: rule.variable, worst, rule, ok, near, txt: `${L().v[rule.variable] || rule.variable} ${fmtNum(worst)}${unit(rule.variable) ? " " + unit(rule.variable) : ""} (${OPW[rule.op]} ${fmtNum(rule.limit)})` });
+      }
+      return { r, rows, a, b };
+    }
+    function riskText(tid, day0, now) {
+      const { r, rows } = dayInfo(tid, day0), [wa, wb] = pack.settings.workday || [8, 17], tl = TL();
+      const vword = L()[r.status] || r.status;   // GO / ESPERAR / NO-GO in the user's language
+      const win = r.status === "GO" || r.status === "DELAY" ? ` (${hm(Date.parse(r.status === "GO" ? r.plan_start : r.earliest_start))}${r.window ? "–" + hm(Date.parse(r.window[1])) : ""})` : "";
+      const d = dayWord(day0, now), bad = rows.filter((x) => !x.ok), near = rows.filter((x) => x.near), fine = rows.filter((x) => x.ok && !x.near);
+      const uniq = (xs) => [...new Set(xs.map((x) => L().v[x.v] || x.v))];
+      return { status: r.status, result: r, text: fill(tl.dayRisk, { d: d.charAt(0).toUpperCase() + d.slice(1), a: String(wa).padStart(2, "0") + ":00", b: String(wb).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", task: shortName(tid), verdict: vword + win })
+        + (bad.length ? fill(tl.rkBad, { list: bad.map((x) => "✗ " + x.txt).join(" · ") }) : "")
+        + (near.length ? fill(tl.rkNear, { list: near.map((x) => "⚠ " + x.txt).join(" · ") }) : "")
+        + (bad.length || near.length ? (fine.length ? fill(tl.rkFine, { list: uniq(fine).join(", ") }) : "") : tl.rkNone) };
+    }
+    function dayWeather(it, now) {   // "¿qué tiempo hará mañana?" / "main risks tomorrow": the working day of that day vs the task's limits
+      const [a0] = dayRange(it, now), tid = it.task || (st.job && st.job.task) || it.ctxTaskId || (pack.scenario && pack.scenario.task) || st.lastTask;
+      if (tid && pack.tasks[tid] && pack.series.work_hours) return riskText(tid, a0, now);
+      const [a, b] = pack.settings.workday || [6, 20], mx = { w: -1, g: -1, r: 0, l: -1 };
       for (let t = a0 + a * H; t < a0 + b * H; t += 10 * MIN) { const v = E.valuesAt(pack, t);
         mx.w = Math.max(mx.w, v.wind_speed ?? -1); mx.g = Math.max(mx.g, v.wind_gust ?? -1); mx.r += (v.precipitation || 0) / 6; mx.l = Math.max(mx.l, v.lightning ?? -1); }
       const d = dayWord(a0, now);
       return { text: fill(TL().dayWx, { d: d.charAt(0).toUpperCase() + d.slice(1), w: fmtNum(mx.w), g: fmtNum(mx.g), r: fmtNum(mx.r), l: fmtNum(mx.l) }) };
+    }
+    // ---- site manager: early weather-risk warnings for the days ahead, the day-by-day picture of a task, and the best day
+    function weekBrief(now, focus) {
+      const tl = TL(), n = pack.settings.manager_days || 5, [y, mo, d] = E.localParts(now, tz), m0 = E.localMidnight(y, mo, d, tz);
+      const general = pack.tasks.site_access ? "site_access" : Object.keys(pack.tasks)[0];
+      const fid = focus && pack.tasks[focus] ? focus : (pack.scenario && pack.scenario.task) || general;
+      const alerts = [], days = [], firstGo = {};
+      for (let i = 0; i < n; i++) {
+        const day0 = E.localMidnight(y, mo, d + i, tz), lab = dayShort(day0 + 12 * H) + " " + new Date(day0 + 12 * H).getUTCDate();
+        const g = dayInfo(general, day0), bad = g.rows.filter((x) => !x.ok);
+        if (bad.length && i < n) alerts.push(lab + " " + [...new Set(bad.map((x) => x.txt))].slice(0, 2).join(", "));
+        const f = i === 0 && general === fid ? g : dayInfo(fid, day0);
+        const st_ = f.r.status, w = f.r.window ? hm(Date.parse(f.r.status === "GO" ? f.r.plan_start : f.r.earliest_start)) + "–" + hm(Date.parse(f.r.window[1])) : "";
+        const why = f.rows.find((x) => !x.ok);
+        days.push(st_ === "GO" || st_ === "DELAY" ? `${lab} ✓ ${w}` : `${lab} ✗ ${why ? L().v[why.v] || why.v : ""}`);
+        if ((st_ === "GO" || st_ === "DELAY") && !firstGo[fid]) firstGo[fid] = { lab, w };
+      }
+      const others = Object.keys(pack.tasks).filter((t) => t !== fid).map((t) => {
+        const ok = []; for (let i = 0; i < n; i++) { const day0 = E.localMidnight(y, mo, d + i, tz), s_ = dayInfo(t, day0).r.status; if (s_ === "GO" || s_ === "DELAY") ok.push(dayShort(day0 + 12 * H)); }
+        return shortName(t) + ": " + (ok.length ? ok.join(" ") : tl.none);
+      });
+      const best = firstGo[fid];
+      const parts = { head: fill(tl.wkHead, { n, site: pack.site.name }).trim(), alertsLabel: tl.wkAlerts.split(":")[0].replace("⚠ ", ""), noAlerts: tl.wkNoAlerts.trim(),
+        task: fill(tl.wkTask, { task: shortName(fid), list: days.join(" · ") }).trim(),
+        best: best ? fill(tl.wkBest, { task: shortName(fid), d: best.lab, w: best.w }) : fill(tl.wkNoBest, { task: shortName(fid), n }),
+        others: fill(tl.wkOthers, { list: others.join(" · ") }).trim() };
+      return { parts, text: fill(tl.wkHead, { n, site: pack.site.name }) + (alerts.length ? fill(tl.wkAlerts, { list: alerts.join(" · ") }) : tl.wkNoAlerts)
+        + fill(tl.wkTask, { task: shortName(fid), list: days.join(" · ") })
+        + (best ? fill(tl.wkBest, { task: shortName(fid), d: best.lab, w: best.w }) : fill(tl.wkNoBest, { task: shortName(fid), n }))
+        + fill(tl.wkOthers, { list: others.join(" · ") }), alerts, days };
     }
     function modelTeamIntent(it, text) {
       const crew = (team() || {}).crew || [];
@@ -799,7 +865,12 @@
         const [a, b] = pack.settings.workday || [6, 20], h = +it.time.split(":")[0] + (+it.time.split(":")[1]) / 60;
         if (h < a || h >= b) return Object.assign({ intent: { ...it, tool: "help" }, by, byLabel: L().by[by] }, { text: fill(TL().outHours, { t: it.time, a: String(a).padStart(2, "0"), b: b }) });
       }
-      const res = it.tool === "conditions_now" && it.day && it.day !== "today" ? dayWeather(it, now) : tools[it.tool](it, now);
+      if (it.tool === "conditions_now" && (!it.day || it.day === "today") && /\b(riesgo|riesgos|risk|risks|risiken|risiko|peligros)\b/.test(R.normalise(text).t)) it.day = "tomorrow";   // "main risks?" = the next working day
+      const res = it.tool === "conditions_now" && it.day && it.day !== "today" ? dayWeather({ ...it, ctxTaskId: ctx.task }, now) : tools[it.tool](it, now);
+      const official = !!(pack.series && pack.series.work_hours);   // official challenge packs (working-hours rule)
+      if (official && it.tool === "check_task" && it.task && pack.tasks[it.task] && it.day && it.day !== "today" && !it.time) {   // "¿es seguro trabajar mañana?": verdict + the main risks of that day
+        const [d0] = dayRange(it, now); res.text += "\n" + riskText(it.task, d0, now).text;
+      }
       if (kw.dateEcho) res.text = kw.dateEcho + res.text;
       if (it.tool === "report_hazard" && it.clarify === "down") res.text += " " + TL().askDown;
       if (it.tool === "help" && it.clarify === "down") res.text = TL().askDown;
@@ -866,6 +937,7 @@
     }
 
     return { ask, tools, tick, startJob, state: st, describe, setLang: (l) => (st.lang = l), setUser: (u) => { user = u || null; st.frame = null; st.pending = null; st.teamFrame = null; st.lastTask = null; }, user: () => user,
+      weekBrief: (now, task) => weekBrief(now, task), dayRisks: (task, day0, now) => riskText(task, day0, now),
       greet: () => (user ? (isMgr() ? TL().hiMgr + TL().helpMgr : fill(TL().hi, { n: user.name }) + L().help + " " + TL().helpTech) : L().help), words: () => L(), teamWords: () => TL(), hm, dayName, taskName, shortName, why };
   }
 

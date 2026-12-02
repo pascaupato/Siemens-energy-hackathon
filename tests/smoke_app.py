@@ -28,6 +28,9 @@ with sync_playwright() as p:
     print("net:", pg.inner_text("#net")); pg.click("#net"); pg.wait_for_timeout(500)
     pg.click("nav button[data-v=plan]"); pg.click("#planSeg button[data-p=week]"); pg.wait_for_timeout(300); pg.screenshot(path="eval/shot_week.png", full_page=True)
     print("week cells:", pg.locator(".wk td").count())
+    wb = pg.inner_text("#weekBrief"); print("week brief:", wb[:110])
+    if not ("⚠" in wb or "No site-wide" in wb or "Sin avisos" in wb) or not ("Best day" in wb or "Mejor día" in wb or "No safe window" in wb or "Ninguna ventana" in wb):
+        errs.append("week brief (early warnings / best day) missing")
     pg.click("nav button[data-v=set]"); pg.wait_for_timeout(200); pg.screenshot(path="eval/shot_set.png", full_page=True)
     gr.wait_for_timeout(2500); print("ground log:", gr.locator(".ev").count(), "events;", gr.inner_text("#techs")[:120].replace("\n", " "))
     gr.screenshot(path="eval/shot_ground.png", full_page=True)
