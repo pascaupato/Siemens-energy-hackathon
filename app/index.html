@@ -37,10 +37,14 @@ header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10p
 .grow { flex: 1; min-width: 0; }
 .clock { text-align: right; font: 700 22px/1 var(--fc); }
 .clock small { display: block; font: 400 12px var(--f); opacity: .7; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 10px; }
-.pill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: #22323D; color: var(--top-ink); display: inline-flex; gap: 6px; align-items: center; }
-.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #3DDC84; }
-.pill.off .dot { background: #FF6B60; } .pill.warn { background: #5A3B00; }
+/* status bubble: signal, data age, demo speed. Right side, light grey, hides while scrolling down */
+#status { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 19; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  background: #E9EDF0; color: #1B262E; border-radius: 16px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .25s, opacity .25s; }
+#status.hide { transform: translateX(120%); opacity: 0; pointer-events: none; }
+.pill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: transparent; color: #1B262E; display: inline-flex; gap: 6px; align-items: center; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #12814B; }
+.pill.off .dot { background: #B3261E; } .pill.warn { color: #8A4B00; font-weight: 700; }
+#status .speed button { color: #1B262E; background: #D5DCE1; } #status .speed button[aria-pressed="true"] { background: #1B262E; color: #fff; }
 
 /* job + alert bar */
 #jobbar { position: sticky; top: var(--hdr, 92px); z-index: 15; }
@@ -176,6 +180,10 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .vg td.t { text-align: left; font-weight: 700; color: var(--mut); white-space: nowrap; background: none; }
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
+.period { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.period label { font-size: 12px; color: var(--mut); display: grid; gap: 2px; }
+.period select, .period input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 6px; font: inherit; }
+#days { display: none; }
 .slots { display: grid; gap: 8px; margin-top: 14px; }
 .slots button { text-align: left; font-size: 19px; }
 
@@ -207,17 +215,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="grow"><div class="brand">Field Safety Assistant</div><div class="site" id="site"></div></div>
     <div class="clock" id="clock">--:--<small id="clockday"></small></div>
   </div>
-  <div class="wrap chips">
-    <button class="pill" id="net" title="Tap to simulate losing signal"><span class="dot"></span><span id="netT"></span></button>
-    <span class="pill" id="age"></span>
-    <span class="speed" id="speed" title="Demo clock speed"></span>
-  </div>
 </header>
+<div id="status" class="chips">
+  <button class="pill" id="net" title="Tap to simulate losing signal"><span class="dot"></span><span id="netT"></span></button>
+  <span class="pill" id="age"></span>
+  <span class="speed" id="speed" title="Demo clock speed"></span>
+</div>
 <div id="jobbar"></div>
 
 <main class="wrap">
   <!-- CHECK -->
   <section id="v-check" class="on">
+    <div class="period" id="period"></div>
     <div id="myOrders"></div>
     <div class="role" data-t="tech"></div>
     <div class="tasks" id="tasksT"></div>
@@ -396,10 +405,11 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
+Object.assign(UI.en, { hoursL: "Hours", siteL: "Site", fromL: "From", toL: "To" }); Object.assign(UI.es, { siteL: "Parque", fromL: "Desde", toL: "Hasta" }); Object.assign(UI.de, { siteL: "Park", fromL: "Von", toL: "Bis" });
 Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
-Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
-Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
-Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
+Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in this period.", noRow: "No data for this time. Connect to update." });
+Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en este periodo.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
+Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in diesem Zeitraum.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
 Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
 Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
 Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
@@ -421,6 +431,10 @@ const IC = {
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* status bubble hides while scrolling down, comes back when scrolling up */
+let lastY = 0;
+addEventListener("scroll", () => { const y = scrollY; $("#status").classList.toggle("hide", y > lastY && y > 40); lastY = y; }, { passive: true });
 
 /* ============================================================ time helpers */
 const tz = () => S.pack.site.tz;
@@ -491,7 +505,7 @@ function onAlert(a) {
 /* ============================================================ top + job bar */
 function renderTop() {
   const sc = S.pack.scenario;
-  $("#site").textContent = sc ? `#${sc.n}.${sc.attempt} · ${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E) · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)} · UTC`
+  $("#site").textContent = S.pack.site.name; if (false) $("#site").textContent = sc ? `#${sc.n}.${sc.attempt} · ${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E) · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)} · UTC`
     : `${S.pack.site.name} · ${S.pack.site.lat.toFixed(3)}, ${S.pack.site.lon.toFixed(3)}`;
   $("#clock").firstChild.nodeValue = hm(S.now);
   $("#clockday").textContent = wday(S.now, true);
@@ -514,7 +528,40 @@ function renderJob() {
 }
 
 /* ============================================================ CHECK view */
+/* Period: site + first and last day, only inside the data we have (the official scenarios' forecasts). Picking a
+   day of another scenario of that site, or another site, loads that scenario's data. */
+const localMidUTC = (ms, z) => Engine.localMidnight(...Engine.localParts(ms, z), z);
+const dayIso = (ms) => new Date(localMid(ms)).toISOString().slice(0, 10);
+const isoMid = (d) => Engine.localMidnight(+d.slice(0, 4), +d.slice(5, 7), +d.slice(8, 10), tz());
+function scenDays(x) { const a = (x.now && x.now < x.date_ini ? x.now : x.date_ini).slice(0, 10), b = new Date(Date.parse(x.date_end) - 864e5).toISOString().slice(0, 10); return [a, b < a ? a : b]; }
+function periodEnd() {   // last day chosen, inside the scenario and the role's horizon
+  const sc = (S.scens || []).find((x) => x.id === S.scen), start = dayIso(localMid(S.now, S.dayOff));
+  const maxD = Math.min(isoMid(sc ? scenDays(sc)[1] : start), isoMid(start) + (isTech() ? 1 : 5) * 24 * H);
+  let e = S.endDay && isoMid(S.endDay) >= isoMid(start) ? isoMid(S.endDay) : isoMid(start) + (isTech() ? 0 : 4) * 24 * H;
+  return Math.min(e, maxD);
+}
+function renderPeriod() {
+  const sc = (S.scens || []).find((x) => x.id === S.scen); if (!sc) { $("#period").innerHTML = ""; return; }
+  const mine = allowedScens(), sites = [...new Set(mine.map((x) => x.site))], here = mine.filter((x) => x.site === sc.site);
+  const days = here.map(scenDays), lo = days.map((d) => d[0]).sort()[0], hi = days.map((d) => d[1]).sort().slice(-1)[0];
+  const start = dayIso(localMid(S.now, S.dayOff)), end = dayIso(periodEnd());
+  $("#period").innerHTML = `<label>${t("siteL")}<select id="pSite">${sites.map((x) => `<option ${x === sc.site ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+    <label>${t("fromL")}<input type="date" id="pFrom" min="${lo}" max="${hi}" value="${start}"></label>
+    <label>${t("toL")}<input type="date" id="pTo" min="${start}" max="${dayIso(Math.min(isoMid(scenDays(sc)[1]), isoMid(start) + (isTech() ? 1 : 5) * 24 * H))}" value="${end}"></label>`;
+  const load = (id, day) => { ls.set("scen", id); ls.set("pendDay", day); location.reload(); };
+  $("#pSite").onchange = (e) => { const x = mine.find((y) => y.site === e.target.value); if (x) load(x.id, x.date_ini.slice(0, 10)); };
+  $("#pFrom").onchange = (e) => {
+    const d = e.target.value; if (!d) return;
+    const x = here.find((y) => { const [a, b] = scenDays(y); return a <= d && d <= b; });
+    if (!x) { e.target.value = start; return; }                       // no data for that day
+    if (x.id !== S.scen) return load(x.id, d);
+    S.dayOff = Math.round((isoMid(d) - localMid(S.now)) / (24 * H)); if (S.dayOff && !S.time) S.time = "08:00";
+    S.endDay = null; renderTasks(); renderCheck();
+  };
+  $("#pTo").onchange = (e) => { S.endDay = e.target.value || null; renderCheck(); };
+}
 function renderTasks() {
+  renderPeriod();
   const mk = (role) => Object.values(S.pack.tasks).filter((x) => x.role === role).map((x) =>
     `<button class="task" data-id="${x.id}" aria-pressed="${x.id === S.task}">${icon(x.id)}<span>${esc((x.short || {})[S.lang] || x.id)}</span></button>`).join("");
   $("#tasksT").innerHTML = mk("technician"); $("#tasksM").innerHTML = isTech() ? "" : mk("manager");
@@ -555,7 +602,8 @@ function renderTechHome() {
   const task = S.pack.tasks[S.task], hours = task.min_hours, start = plannedStart(), W = S.agent.words();
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   freshRow(task.id, renderCheck);
-  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: 24, caution: S.caution / 100 });
+  const horizonH = Math.max(hours, Math.min(24, (periodEnd() + 24 * H - start) / H));
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
   const dayHm = (ms) => (localMid(ms) === localMid(start) ? "" : wday(ms) + " ") + hm(ms);
   const hz = (r.hazards_in_plan || []).find((h) => h.variable !== "work_hours") || (r.hazards_in_plan || [])[0];
@@ -566,10 +614,10 @@ function renderTechHome() {
   // slots: every safe window in the next 24 h where the whole job fits, from its first possible start
   const nowStep = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
   const slots = (r.windows || []).map(([a, b]) => [Math.max(Date.parse(a), nowStep), Date.parse(b)]).filter(([a, b]) => b - a >= hours * H && !(status === "GO" && a <= start && start < b)).slice(0, 3);
-  const span = 24 * H, pct = (x) => Math.max(0, Math.min(100, ((x - start) / span) * 100));
+  const span = horizonH * H, pct = (x) => Math.max(0, Math.min(100, ((x - start) / span) * 100));
   const bar = (r.windows || []).map(([a, b]) => `<i style="left:${pct(Date.parse(a))}%;width:${pct(Date.parse(b)) - pct(Date.parse(a))}%"></i>`).join("")
     + `<b style="left:0;width:${pct(start + hours * H)}%"></b>`;
-  const ticks = [0, 6, 12, 18, 24].map((k) => `<span>${hm(start + k * H)}</span>`).join("");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${hm(start + k * span)}</span>`).join("");
   const off = !online() || !S.key ? `<p class="small">${esc(t("srcStored", { age: ageText().s }))}</p>` : "";
   $("#verdict").innerHTML = `<div class="verdict ${status}">
       <div class="status">${esc(W[status] || status)}</div>
@@ -586,7 +634,7 @@ function renderTechHome() {
   }));
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
   $("#details").onclick = () => {
-    $("#dlgBody").innerHTML = `<p class="detail">${esc(d.text)}</p>${condGrid(task, start, 24, [start, start + hours * H])}`;
+    $("#dlgBody").innerHTML = `<p class="detail">${esc(d.text)}</p>${condGrid(task, start, horizonH, [start, start + hours * H])}`;
     $("#dlg").showModal();
   };
   renderMyOrders();
@@ -630,7 +678,7 @@ function renderCheck() {
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   const horizon = task.role === "manager" ? 24 * S.pack.settings.manager_days : S.pack.settings.tech_horizon_h;
   freshRow(task.id, renderCheck);
-  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: Math.min(horizon, 24), caution: S.caution / 100 });
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: Math.max(hours, Math.min(horizon, (periodEnd() + 24 * H - start) / H)), caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true);
   const W = S.agent.words();
   const status = d.status || r.status;
@@ -1056,6 +1104,11 @@ bc && (bc.onmessage = (e) => onCall(e.data));
       saveOrders(); ls.set("ordersScen", sid || "");
     } catch (e) { /* no sample */ }
   }
+  const pend = ls.get("pendDay", null); ls.set("pendDay", null);
+  // first open of a scenario whose "now" is the evening before (technician scenarios): show its working day
+  if (!pend && pack.scenario && ls.get("seenScen", null) !== sid && Date.parse(pack.scenario.date_ini) > S.now) { S.dayOff = Math.round((Date.parse(pack.scenario.date_ini) - localMidUTC(S.now, pack.site.tz)) / (24 * H)); S.time = "08:00"; }
+  ls.set("seenScen", sid);
+  if (pend) { S.dayOff = Math.max(0, Math.round((Engine.localMidnight(+pend.slice(0, 4), +pend.slice(5, 7), +pend.slice(8, 10), pack.site.tz) - Engine.localMidnight(...Engine.localParts(S.now, pack.site.tz), pack.site.tz)) / (24 * H))); if (S.dayOff) S.time = "08:00"; }
   S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, user: agentUser(), team: teamNow, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();
   addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
