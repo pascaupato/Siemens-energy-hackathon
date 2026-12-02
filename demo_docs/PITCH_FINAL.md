@@ -2,7 +2,7 @@
 
 Versión de `PITCH_AARON.pdf` (sección 4) corregida con `AUDITORIA.md`. Mantiene los seis bloques de la guía oficial, el caso 2.1 como demo y el 5.2 como cierre. Las respuestas al jurado están en `PITCH_FINAL_JURADO.md`.
 
-Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado: **389 palabras** contadas sin marcas ni acotaciones entre paréntesis (61 + 43 + 78 + 94 + 66 + 47 por bloque; recontado con un script que reproduce la cifra anterior de 382); la versión de Aarón era ≈ 375. El bloque técnico crece porque incluye la condición de la escalada, y los bloques 2 y 4 crecen por las correcciones de la segunda auditoría de frases (cambios 15–19).
+Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado: **400 palabras** contadas sin marcas ni acotaciones entre paréntesis (61 + 43 + 78 + 106 + 66 + 46 por bloque, tras reescribir la frase de llamadas y el cierre; recontado con un script que reproduce la cifra anterior de 382); la versión de Aarón era ≈ 375. El bloque técnico crece porque incluye la condición de la escalada, y los bloques 2 y 4 crecen por las correcciones de la segunda auditoría de frases (cambios 15–19).
 
 | Time | Block | On screen |
 |---|---|---|
@@ -29,15 +29,15 @@ Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado
 
 ### 1:45 – 2:20 · Data, AI and technical approach
 
-> Our approach: / one forecast call per site, / loaded on the phone. / A fixed rule engine checks every threshold / across the whole window. / The engine decides. / The AI only routes the question to the engine, / and every answer is a template filled with the engine's numbers: / a hallucinated wind speed / is not an option. // Up the tower, / while the app is open, / it keeps watching. / After a critical warning, / if the technician has not confirmed "I'm down" in fifteen minutes, / it alerts the ground. / No signal? / The message waits / and goes out when signal returns.
+> Our approach: / one forecast call per scenario, / 12 in total. / Technicians read the downloaded pack, / so more users do not mean more calls. / A fixed rule engine checks every threshold / across the whole window. / The engine decides. / The AI only routes the question to the engine, / and every answer is a template filled with the engine's numbers: / a hallucinated wind speed / is not an option. // Up the tower, / while the app is open, / it keeps watching. / After a critical warning, / if the technician has not confirmed "I'm down" in fifteen minutes, / it alerts the ground. / No signal? / The message waits / and goes out when signal returns.
 
 ### 2:20 – 2:45 · Cost, scalability and deployment
 
-> A projection for production, / on our own usage assumptions. / The forecast is shared per site / and the engine runs on the phone. / For a thousand technicians: / about 225 dollars a month, / 23 cents per person, / plus a small server. / Almost all of it is emergency SMS, / which today we only simulate. / Deployment: / today work orders come in as a file; / in production, / from the maintenance system.
+> A projection for production, / on our own usage assumptions. / The forecast is shared across users / and the engine runs on the phone. / For a thousand technicians: / about 225 dollars a month, / 23 cents per person, / plus a small server. / Almost all of it is emergency SMS, / which today we only simulate. / Deployment: / today work orders come in as a file; / in production, / from the maintenance system.
 
 ### 2:45 – 3:00 · Closing
 
-> 28 June 2025. / Up to twenty-six degrees. / No rain. / A perfect day to change a blade. // Our app says NO-GO: / at 11:40 the gusts cross the limit, / and a blade swap needs five hours you cannot split. // That is the risk / we help you avoid. // Thank you.
+> 28 June 2025. / Up to twenty-six degrees. / No rain. / A perfect day to change a blade. // Our app says NO-GO: / at 11:40 the gusts cross the limit, / and a blade swap needs five hours you cannot split. // That is the accident / that never happens. // Thank you.
 
 **Pronunciación** (de Aarón): gusts (gasts) · hub height (jab jait) · metres (MÍ-ters) · hallucinated (ja-LÚ-si-nei-tid) · Suderdeich (ZÚ-der-daij) · Natenstedt (NÁ-ten-shtet).
 
@@ -67,14 +67,14 @@ Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado
 
 | Item | Assumption (ours, not measured) | Per month, 1,000 technicians |
 |---|---|---|
-| Forecast | One download per site, shared; API free per the organisers' Q&A | 0 $ |
+| Forecast | One download per scenario, shared by all technicians; API free of charge, per the organisers' Q&A | 0 $ |
 | AI on the phone | Optional on-device model | 0 $ |
 | Cloud AI (only with signal, when rules are unsure) | 20 questions/technician/month, ≈1,000 tokens in and 150 out; Llama 3.1 8B | ≈ 1.2 $ (upper bound) |
 | Emergency SMS (**planned; simulated today**) | 2 escalations/technician/month; 0.112 $ per SMS to Germany | ≈ 224 $ |
 | Server | One small server for everyone | to be quoted |
 | **Total** | | **≈ 225 $ + server, ≈ 0.23 $ per technician** |
 
-**4. Cierre.** «28 June · NO-GO» y «The risk we help you avoid».
+**4. Cierre.** «28 June · NO-GO» y «The accident that never happens».
 
 ## Cambios respecto a Aarón
 
@@ -90,7 +90,7 @@ Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado
 | 8 | «mean wind 10.6» | «wind 10.6» | Es el valor de las 08:00, no una media (la media 08–17 es 8,4). Un jurado que abra la línea de tiempo lo vería. |
 | 9 | «Read in three seconds» | Quitado | Es una afirmación de UX sin medir; además la propia revisión de Aarón (U2) dice que el veredicto queda bajo las 6 tareas y no se ve sin bajar. |
 | 10 | «Twenty-five degrees» | «Up to twenty-six degrees» | El 28 jun va de 21,2 a 26 °C. |
-| 11 | «That is the accident that never happens» | «That is the risk we help you avoid» | Juicio mío, no de la auditoría: «el accidente que nunca ocurre» promete un resultado que no podemos demostrar. |
+| 11 | «That is the accident that never happens» | ~~«That is the risk we help you avoid»~~ → **revertido por decisión del equipo: se mantiene «That is the accident that never happens»** | Mi juicio original (no de la auditoría) era que «el accidente que nunca ocurre» promete un resultado que no podemos demostrar. El equipo decidió conservar la frase de Aarón. |
 | 12 | «The same check covers all six **official** tasks» | «all six tasks of the challenge» | **N1.** Los umbrales son los del documento, pero la tabla la tecleó el equipo y nadie la ha cotejado con el PDF. |
 | 13 | Diapositiva A: «95,6 % de 1.000.000 de frases», «Funciona sin señal: la app se instala (PWA)» | 95,4 %, «generated by our own generator»; offline solo con HTTPS | **F5, F1.** El 95,41 % es la cifra actual; la PWA no se instala por HTTP/IP. |
 | 14 | Diapositiva B: SMS y costes como hechos | Etiquetados «planned; simulated today», «ours, not measured», «upper bound» | Ver cambio 6. |
@@ -100,6 +100,8 @@ Marcas: `/` pausa corta, `//` pausa larga, **negrita** = acentuar. Texto hablado
 | 18 | «Up the tower, the app keeps watching» | «Up the tower, while the app is open, it keeps watching» | NO PROBADO: la vigilancia es un `setInterval` de la página (`index.html:852`); con la pantalla bloqueada o en segundo plano el navegador lo frena (N4). |
 | 19 | «…about 225 dollars a month, 23 cents per person…» (sin servidor) | Añadido «plus a small server» (la frase de SMS pasa a frase propia) | PROYECCIÓN: la diapositiva 3 deja el servidor «to be quoted»; dicho en voz, 225 $ y 23 céntimos sonaban a total. |
 | 20 | «Technicians install the app once.» | Quitado (ya no se cita como primer recorte; el recorte de emergencia pasa a ser «Deployment…») | NO PROBADO: la instalación PWA necesita HTTPS y no se probó en móvil (F1, N4). Es una promesa de despliegue en presente. |
+| 21 | «one forecast call per site, loaded on the phone» | «one forecast call per scenario, 12 in total. Technicians read the downloaded pack, so more users do not mean more calls» | Comprobado en `build_pack.py` y `core/weather.py`: un POST por pack (6 tareas × 2 intentos = 12), con las 7 variables y toda la ventana (5 días manager, 1 día técnico) en la misma llamada; el técnico lee el pack ya descargado. «With all variables and all days» se quita del texto hablado por duración y se mantiene en `PITCH_FINAL_JURADO.md`. |
+| 22 | «API free per the organisers' Q&A» | «API free of charge, per the organisers' Q&A» | Solo redacción: no se afirma «sin límite»; la fuente es el Q&A de la organización. |
 
 ## Antes de subir al escenario (pendiente, no es redacción)
 
