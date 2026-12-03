@@ -172,3 +172,101 @@ def answer(question: str, ctx: Context, p, lang: str | None, messages: list[dict
                 CACHE.clear()
             CACHE[key] = out
     return {**out, "cached": False}
+
+
+# ---------------------------------------------------------------- streaming (/api/chat/stream, /api/explain/stream)
+_END = re.compile(r"[.!?](?=\s)|\n")
+
+
+def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | None, max_sentences: int = 2):
+    """Text pieces as the model writes them -> whole sentences that pass the guard, one at a time. A sentence with a
+    number the cards do not show, or a verdict they do not show, is dropped. Returns (via StopIteration.value)
+    (text, guard name or None)."""
+    from ai import agent
+    ok = agent.allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
+    shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
+    out, g, buf = [], None, ""
+
+    def judge(sentence):
+        nonlocal g
+        s = sentence.strip().lstrip("#*-•|> ").strip()
+        if not s:
+            return None
+        if not agent.numbers(s) <= ok:
+            g = g or "numbers"
+            return None
+        if not agent.verdicts(s) <= shown:
+            g = "verdict"
+            return None
+        return s
+
+    try:
+        for piece in pieces:
+            buf += piece
+            while len(out) < max_sentences:
+                m = _END.search(buf)
+                if not m:
+                    break
+                sentence, buf = buf[:m.end()], buf[m.end():]
+                s = judge(sentence)
+                if s:
+                    out.append(s)
+                    yield s
+            if len(out) >= max_sentences:
+                break
+    except Exception:  # noqa: BLE001  the model failed mid-way: keep what passed, the cards carry the answer
+        g = g or "model_error"
+    tail = buf.strip()                                   # a finished last sentence counts; an unfinished tail
+    if tail and len(out) < max_sentences and (not out or tail[-1] in ".!?"):   # only when nothing else passed
+        s = judge(buf)
+        if s:
+            out.append(s)
+            yield s
+    if not out:
+        lead = agent.LEAD.get(lang or "en", agent.LEAD["en"])
+        out.append(lead)
+        g = g or "no_answer"
+        yield lead
+    return " ".join(out), g
+
+
+def answer_stream(question: str, ctx: Context, p, lang: str | None, messages: list[dict] | None = None,
+                  intent: dict | None = None):
+    """Events of one mapped answer: ("cards", cards) at once, ("delta", sentence) per guarded sentence,
+    ("done", {text, guard, cards, intent, path}). Yields nothing when the question is not mapped."""
+    if not hasattr(p, "say"):
+        return
+    intent = intent or classify(question, ctx)
+    if not intent:
+        return
+    messages = messages or [{"role": "user", "content": question}]
+    key = (ctx.site, ctx.now, ctx.role, json.dumps(intent, sort_keys=True), lang, p.name, getattr(p, "model", None))
+    with _LOCK:
+        hit = CACHE.get(key)
+    if hit:
+        yield "cards", hit["cards"]
+        yield "delta", hit["text"]
+        yield "done", {"text": hit["text"], "guard": hit["guard"], "intent": intent, "path": "fast", "cached": True}
+        return
+    trace = run(intent, ctx)
+    cards = C.build(trace, ctx)
+    if not cards:
+        return
+    yield "cards", cards
+    system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question"))
+    user = f"Question: {question}\nCards: {compact(cards)}"
+    pieces = p.say_stream(system, user, MAX_TOKENS) if hasattr(p, "say_stream") else iter([p.say(system, user, MAX_TOKENS)])
+    gen = guarded_sentences(pieces, cards, messages, lang)
+    while True:
+        try:
+            yield "delta", next(gen)
+        except StopIteration as stop:
+            text, g = stop.value
+            break
+    out = {"text": text, "cards": cards, "guard": g, "intent": intent, "tool_calls": trace, "path": "fast"}
+    if g != "model_error":
+        with _LOCK:
+            if len(CACHE) > 500:
+                CACHE.clear()
+            CACHE[key] = out
+    yield "done", {"text": text, "guard": g, "intent": intent, "path": "fast", "cached": False}

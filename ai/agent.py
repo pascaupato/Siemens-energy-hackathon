@@ -243,6 +243,44 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS, lan
             "provider": p.name, "model": getattr(p, "model", None), "steps": steps, "text": text, "cards": cards, "path": "agent"}
 
 
+def reply_stream(messages, ctx: Context, provider=None, lang: str | None = None):
+    """/api/chat/stream: the same answer as reply(), as events ("cards", list), ("delta", str)..., ("done", dict).
+    Safety phrases first (no model); mapped questions stream the model's sentences through the guard; anything else
+    runs the agent loop and is sent as one delta. ValueError / NoProvider are raised before the first event."""
+    msgs = _validate(messages)
+    if safety.route(msgs[-1]["content"]) or not FAST:
+        r = reply(msgs, ctx, provider, lang=lang)
+    else:
+        p = provider or providers.get()
+        got = False
+        for ev in fast.answer_stream(msgs[-1]["content"], ctx, p, lang, msgs):
+            got = True
+            yield ev
+        if got:
+            return
+        r = reply(msgs, ctx, p, lang=lang)
+    yield "cards", r["cards"]
+    yield "delta", r["text"]
+    yield "done", {"text": r["text"], "guard": r["guard"], "path": r["path"], "cached": False}
+
+
+def explain_stream(job: str, start: str, lang: str, ctx: Context, provider=None):
+    """/api/explain/stream: explain() as events (see reply_stream)."""
+    lang = lang if lang in LANGS else "en"
+    p = provider or providers.get()
+    got = False
+    if FAST:
+        for ev in fast.answer_stream(f"Why is job {job} at {start} this verdict?", ctx, p, lang,
+                                     intent={"kind": "job", "job": job, "start": start}):
+            got = True
+            yield ev
+    if not got:
+        r = explain(job, start, lang, ctx, p)
+        yield "cards", r["cards"]
+        yield "delta", r["text"]
+        yield "done", {"text": r["text"], "guard": r["guard"], "path": r["path"], "cached": False}
+
+
 # ---------------------------------------------------------------- /api/explain
 EXPLAIN_TOOLS = ["check_job", "job_limits", "can_start", "checker_rows", "window_report", "best_window", "delay_options", "first_failure"]   # read-only
 LANGS = {"en": "English", "es": "Spanish", "de": "German"}

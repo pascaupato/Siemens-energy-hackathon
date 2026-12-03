@@ -144,6 +144,27 @@ class OpenAICompatProvider:
                               "temperature": 0, "max_tokens": max_tokens})
         return (out["choices"][0]["message"].get("content") or "").strip()
 
+    def say_stream(self, system: str, user: str, max_tokens: int = 80):
+        """say() as it is written: yields text pieces (OpenAI-compatible stream=true, server-sent events)."""
+        body = {"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "temperature": 0, "max_tokens": max_tokens, "stream": True}
+        req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            for raw in r:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    piece = (json.loads(data)["choices"][0].get("delta") or {}).get("content")
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if piece:
+                    yield piece
+
     def step(self, st) -> Turn:
         out = self._complete({"messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",
                               "temperature": 0, "max_tokens": 700})
