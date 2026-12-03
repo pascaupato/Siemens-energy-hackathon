@@ -1,4 +1,4 @@
-/* Client for the server checker (contract 2.0, docs/SERVER_API.md: GET /api/checker, POST /api/chat).
+/* Client for the server checker (contract 2.1, docs/SERVER_API.md: GET /api/checker, POST /api/chat).
  * The server owns the solver and the checker. The phone keeps the last rows it received, one per job:
  *   - with signal: every row is refreshed every `refreshMin` minutes, and a job's row is refreshed
  *     (`job=…&refresh=1`) before answering about it;
@@ -155,7 +155,45 @@
       return j;
     }
 
-    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, explain, rows, ageMin, reasons, weather, weatherSeries };
+    /** POST as server-sent events (fetch + ReadableStream; EventSource is GET-only). onEvent(name, data) for
+        "cards" (at once), "delta" (one guarded sentence) and "done". Resolves {cards, text, guard, path}. Throws on an
+        HTTP error, an "error" event or a stream that ends before "done": the caller then uses chat()/explain(). */
+    async function sse(path, body, onEvent) {
+      const r = await fetchFn(path, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+      const type = (r.headers && r.headers.get && r.headers.get("Content-Type")) || "";
+      if (!r.ok || !r.body || !/event-stream/.test(type)) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+      const rd = r.body.getReader(), dec = new TextDecoder(), out = { cards: [], text: "" };
+      let buf = "", done = false;
+      for (;;) {
+        const { value, done: end } = await rd.read();
+        if (end) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, i); buf = buf.slice(i + 2);
+          let ev = "message", data = "";
+          for (const l of block.split("\n")) { if (l.startsWith("event: ")) ev = l.slice(7); else if (l.startsWith("data: ")) data += l.slice(6); }
+          const d = data ? JSON.parse(data) : null;
+          if (ev === "error") throw new Error((d && d.error) || "stream error");
+          if (ev === "cards") out.cards = d || [];
+          if (ev === "delta") out.text += (out.text ? " " : "") + d;
+          if (ev === "done") { Object.assign(out, d); done = true; }
+          if (onEvent) onEvent(ev, d);
+        }
+      }
+      if (!done) throw new Error("stream ended before done");
+      return out;
+    }
+    function chatStream(messages, extra, onEvent) {
+      const q = query();
+      return sse("api/chat/stream", { messages, site: q.site, now: q.now, ...(extra || {}) }, onEvent);
+    }
+    function explainStream(job, startMs, lang, onEvent) {
+      const q = query();
+      return sse("api/explain/stream", { site: q.site, now: q.now, job, start: new Date(startMs).toISOString(), lang }, onEvent);
+    }
+
+    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, chatStream, explain, explainStream, rows, ageMin, reasons, weather, weatherSeries };
   }
 
   return { create, verdict, startWindows, STEP_MS, HOURS, HORIZON };

@@ -130,6 +130,12 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
 .msg .by { display: block; font-size: 12px; color: var(--mut); margin-top: 4px; }
 .msg .st { font: 700 18px var(--fc); margin-right: 6px; }
+.msg .cards { margin-top: 8px; } .msg .cards .card { padding: 10px 12px; margin: 8px 0 0; font-size: 15px; border: 1px solid var(--line); box-shadow: none; }
+.cards .cv .ch { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; } .cards .cst { font: 700 18px var(--fc); }
+.cards .cv.GO { border-color: var(--go); } .cards .cv.GO .cst { color: var(--go); } .cards .cv.DELAY { border-color: var(--delay); } .cards .cv.DELAY .cst { color: var(--delay); }
+.cards .cv.NO_GO, .cards .cv.NO_DATA { border-color: var(--nogo); } .cards .cv.NO_GO .cst, .cards .cv.NO_DATA .cst { color: var(--nogo); }
+.cards .cb { margin-top: 6px; } .cards .vg { overflow: auto; max-height: 40vh; isolation: isolate; } .cards .vg td, .cards .vg th { padding: 2px 6px; text-align: right; } .cards .vg small { display: block; color: var(--mut); }
+.typing::after { content: "…"; display: inline-block; animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: .2; } }
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
 .quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
 .quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 14px; font-size: 16px; min-height: 44px; }
@@ -361,6 +367,7 @@ var Engine = RowEngine.make({
 </script>
 <script src="margin_text.js"></script>
 <script src="details.js"></script>
+<script src="cards.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -747,7 +754,11 @@ function openDetails(task, start) {
   const tok = (S.detTok = task.id + "@" + start + "@" + S.lang);
   const show = (txt, rules) => { if (S.detTok !== tok || !$("#aiExpT")) return; $("#aiExpT").className = ""; $("#aiExpT").innerHTML = esc(txt) + (rules ? `<br><span class="small">${esc(t("explRules"))}</span>` : ""); };
   if (!online() || !S.key || !S.api.explain) return show(d.text, true);
-  S.api.explain(task.id, start, S.lang).then((j) => (j && j.text && !j.guard ? show(j.text, false) : show(d.text, true))).catch(() => show(d.text, true));
+  const plain = () => S.api.explain(task.id, start, S.lang).then((j) => (j && j.text && !j.guard ? show(j.text, false) : show(d.text, true))).catch(() => show(d.text, true));
+  if (!S.api.explainStream) return plain();
+  let typed = "";   // streamed: each guarded sentence appears as it comes; a failed stream -> the plain call -> rules text
+  S.api.explainStream(task.id, start, S.lang, (ev, x) => { if (ev === "delta" && S.detTok === tok && $("#aiExpT")) { typed += (typed ? " " : "") + x; $("#aiExpT").className = ""; $("#aiExpT").textContent = typed; } })
+    .then((j) => (j && j.text && j.guard !== "verdict" && j.guard !== "no_answer" ? show(j.text, false) : show(d.text, true))).catch(plain);
 }
 /* Why: one row per 10-min step from `from` for `hours`, one column per condition of the task, each cell holds (green)
    or fails (red, with the value). The last column is "all hold". Rows of the planned job are marked. The values and
@@ -874,7 +885,8 @@ function addMsg(who, text, o = {}) {
   el.className = "msg " + who;
   let body = esc(text);
   if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${esc(st)}</span>` + esc(text.slice(st.length).replace(/^ — /, "")); }
-  el.innerHTML = body + (who === "ai" && o.by ? `<span class="by">${esc(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  el.innerHTML = body + cardsHtml(o.cards) + (who === "ai" && o.by ? `<span class="by">${esc(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  wireCards(el);
   if (o.buttons) {
     const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "8px";
     o.buttons.forEach(([label, fn]) => { const b = document.createElement("button"); b.className = "big ghost"; b.style.minHeight = "44px"; b.style.padding = "8px 12px"; b.textContent = label; b.onclick = () => { row.remove(); fn(); }; row.appendChild(b); });
@@ -883,6 +895,39 @@ function addMsg(who, text, o = {}) {
   $("#chat").appendChild(el);
   el.scrollIntoView({ block: "end", behavior: "smooth" });
 }
+/* Standard cards (app/cards.js): the same widget whoever answered: server model, rules on the phone, no signal. */
+function cardsHtml(cards) { return cards && cards.length && typeof Cards !== "undefined" ? `<div class="cards">${Cards.html(cards, S.lang)}</div>` : ""; }
+function wireCards(el) {
+  el.querySelectorAll(".cards [data-job][data-at]").forEach((b) => (b.onclick = () => { const t = S.pack.tasks[b.dataset.job]; if (t) openDetails(t, Cards.ms(b.dataset.at)); }));
+}
+/* Cards the rules answer asks for (agent.js r.card), built from the phone's own data: identical to the server's. */
+function localCards(c) {
+  if (!c || typeof Cards === "undefined") return null;
+  try {
+    if (c.kind === "job" && S.pack.tasks[c.task]) return Cards.job(S.pack, c.task, c.start, { now: S.now, horizonH: 24 });
+    if (c.kind === "weather") return [Cards.weather(S.pack, c.from, { now: S.now, variables: c.variables || undefined })];
+  } catch (e) { /* the text answer stays */ }
+  return null;
+}
+/* A server answer as it streams in: typing dots, the cards at once, then each sentence typed in. */
+function liveMsg() {
+  const el = document.createElement("div"); el.className = "msg ai";
+  el.innerHTML = `<span class="txt typing"></span><span class="cbox"></span>`;
+  $("#chat").appendChild(el); el.scrollIntoView({ block: "end", behavior: "smooth" });
+  const txt = el.querySelector(".txt"); let queue = "", timer = null;
+  const pump = () => { if (!queue) { clearInterval(timer); timer = null; return; } txt.textContent += queue[0]; queue = queue.slice(1); };
+  return {
+    el,
+    on(ev, d) {
+      if (ev === "cards") { el.querySelector(".cbox").innerHTML = cardsHtml(d); wireCards(el); }
+      if (ev === "delta") { txt.classList.remove("typing"); queue += (txt.textContent || queue ? " " : "") + d; if (!timer) timer = setInterval(pump, 18); }
+      el.scrollIntoView({ block: "end" });
+    },
+    finish(text, o) { clearInterval(timer); txt.classList.remove("typing"); txt.textContent = text; chat.push({ who: "ai", text, ...o });
+      el.insertAdjacentHTML("beforeend", `<span class="by">${esc(o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>`); },
+    remove() { clearInterval(timer); el.remove(); },
+  };
+}
 function nowLine() { return S.agent.tools.conditions_now({}, S.now).text.replace(/^[^(]*\([^)]*\):\s*/, ""); }
 // replies follow the language the technician just used (the agent detects it), not only the UI setting
 const tA = (k, o) => { const L = UI[S.agent.state.lang] || UI.en; let x = L[k] === undefined ? UI.en[k] : L[k]; return o && typeof x === "string" ? x.replace(/\{(\w+)\}/g, (_, y) => o[y]) : x; };
@@ -890,13 +935,30 @@ async function doAsk(text, fromButton) {
   if (!text.trim()) return;
   if (!fromButton || S.view === "ask") addMsg("me", text);
   const t0 = performance.now();
+  let live = null;
+  // server agent: streamed (cards at once, sentences typed in); if the stream fails, the plain endpoint; if that
+  // fails too, agent.js answers with its rules. Offline nothing changes.
+  const serverChat = async (q) => {
+    const msgs = [...S.conv, { role: "user", content: q }].slice(-40), extra = { now: new Date(S.now).toISOString(), lang: S.lang };
+    if (S.api.chatStream) {
+      live = liveMsg();
+      try { const o = await S.api.chatStream(msgs, extra, live.on); return { ...o, message: { role: "assistant", content: o.text } }; }
+      catch (e) { live.remove(); live = null; }
+    }
+    return S.api.chat(msgs, extra);
+  };
   const r = await S.agent.ask(text, { now: S.now, online: online() && !!S.key, task: S.task,
-    chat: (q) => S.api.chat([...S.conv, { role: "user", content: q }].slice(-40), { now: new Date(S.now).toISOString() }),
+    chat: serverChat,
     prefetch: (job) => (S.key ? S.api.row(job) : null) });
   const ms = Math.round(performance.now() - t0);
   S.conv.push({ role: "user", content: String(text).slice(0, 4000) }, { role: "assistant", content: String(r.text || "").slice(0, 4000) });
   S.conv = S.conv.slice(-40);
-  if (r.intent.tool === "server_chat") { addMsg("ai", r.text, { by: "cloud", byLabel: r.byLabel, ms }); say(r.text); return; }
+  if (r.intent.tool === "server_chat") {
+    if (live) live.finish(r.text, { by: "cloud", byLabel: r.byLabel, ms, cards: r.server && r.server.cards });
+    else addMsg("ai", r.text, { by: "cloud", byLabel: r.byLabel, ms, cards: r.server && r.server.cards });
+    say(r.text); return;
+  }
+  if (live) { live.remove(); live = null; }
   if (r.intent.tool === "emergency") {
     if (r.emergency) beep("crit");
     addMsg("ai", r.text, { status: r.emergency ? "NO_GO" : null, by: r.by, byLabel: r.byLabel, ms, buttons: [[tA("call112"), () => { location.href = "tel:112"; }]] });
@@ -915,7 +977,7 @@ async function doAsk(text, fromButton) {
   } else if (r.intent.tool === "help" && !r.intent.greeting && !r.intent.badTime && !r.intent.date) {   // bad hour/date: show our own explanation
     const q = tA("q");
     addMsg("ai", tA("notUnderstood", { now: nowLine() }), { by: r.by, byLabel: r.byLabel, buttons: [[q[0], () => doAsk(q[0])], [q[2], () => doAsk(q[2])], [q[3], () => doAsk(q[3])]] });
-  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms });
+  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms, cards: localCards(r.card) });
   say(r.text);
   renderJob();
   if (r.intent.task && r.intent.task !== S.task) { S.task = r.intent.task; renderTasks(); }

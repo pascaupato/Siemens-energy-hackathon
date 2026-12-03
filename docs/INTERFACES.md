@@ -1,4 +1,4 @@
-# Interface contracts (v2.0)
+# Interface contracts (v2.1)
 
 Every module has one job and a fixed input/output shape, so any implementation can be swapped as long as it keeps the contract. The machine-readable version is `core/interfaces.py` (`CONTRACT_VERSION`). The tests listed in each section enforce the contract.
 
@@ -126,7 +126,7 @@ It stores S rows (`/api/checker`) and reason rows (`/api/reasons`). With signal 
 
 ## 9. Server endpoints
 
-See `docs/SERVER_API.md`. `server.py` is a `ThreadingHTTPServer` (one thread per request) over one shared `Sites`. `/api/checker` → `Checker.rows` + `go`, `/api/solver` → `Checker.ok_rows`, `/api/reasons` → `LogicSolver.reasons`, `/api/chat` → `ai.agent.reply` (§10). Responses carry `contract` = `CONTRACT_VERSION`. `/api/health` (no key) returns `{ok, contract, uptime_s, agent_providers}`.
+See `docs/SERVER_API.md`. `server.py` is a `ThreadingHTTPServer` (one thread per request) over one shared `Sites`. `/api/checker` → `Checker.rows` + `go`, `/api/solver` → `Checker.ok_rows`, `/api/reasons` → `LogicSolver.reasons`, `/api/chat` → `ai.agent.reply` (§10). Responses carry `contract` = `CONTRACT_VERSION`. `/api/health` (no key) returns `{ok, contract, uptime_s, agent_providers, agent_models}`. `/api/chat/stream` and `/api/explain/stream` send the same answer as server-sent events (`cards`, `delta`, `done`).
 
 ## 10. Server agent (`ai/`)
 
@@ -138,7 +138,7 @@ The agent follows "How to build an agent" (ampcode.com/notes/how-to-build-an-age
 |---|---|
 | Input `messages` | `[{role: "user"\|"assistant", content: str}]`, 1–40 items, ≤ 4000 chars each, last one from the user. The client keeps the conversation and sends all of it every time (stateless server). Only the newest 20 go to the model. Bad input → `ValueError` (HTTP 400) |
 | `ctx` (`tools.Context`) | `sites` (the server's `Sites`), `site` (id), `now` (ISO UTC), `role` (`tech` → horizon 24 h, `manager` → 120 h). Each row a tool reads is refreshed once per request |
-| Output `ChatReply` | `{message: {role: "assistant", content}, guard, tool_calls: [{name, input, output \| error}], provider, model, steps}`. The client appends only `message` |
+| Output `ChatReply` | `{message: {role: "assistant", content}, guard, tool_calls: [{name, input, output \| error}], provider, model, steps, text, cards, path}`. `text` = `message.content` (1–2 sentences). `cards` are built by the server from the tool results (`ai/cards.py`, shapes in `docs/SERVER_API.md`), deterministic, never from the model's text. `path` ∈ `fast` \| `agent` \| `safety`. The client appends only `message` |
 | Order | 1. `safety.route(last user message)`: emergency or anything about being down → fixed text, `guard` = `emergency` / `down`, **no model call**, `provider` = null. 2. Loop ≤ `max_steps`: `provider.step` → run every call with `tools.run_tool` → `provider.add_results`. 3. `guard()` on the final text |
 | Guards | Every number in the answer must appear in a tool output, a user message or `now` (`numbers`). Every verdict word GO / DELAY / NO-GO / NO_DATA must be a `status` that `check_job` returned (`verdict`). Empty answer (`no_answer`), refusal (`refusal`), still calling tools after `max_steps` (`max_steps`). On any of these the text is replaced by a fixed template built from the last `check_job` result |
 
@@ -156,5 +156,6 @@ The agent follows "How to build an agent" (ampcode.com/notes/how-to-build-an-age
 
 **Safety phrases** (`ai/safety.py`) are read from `app/rules.js` (`RX.emergency`, `helpCry`, `helpNot`, `emNeg`, `down`, `notDown`, `stillUp`), so the phone and the server recognise the same phrases. Change them in `rules.js` only.
 
+- **Cards:** same tool results → byte-identical cards; server cards = phone cards (`app/cards.js`) on the 12 packs; outside the data always a `no_data` card. With cards, a sentence whose numbers the cards do not show is removed (`card_guard`).
 - **Invariants:** the model never produces a verdict or a number the tools did not return; it cannot confirm "I'm down" or raise an emergency; tools never write; no model is called for a safety phrase.
-- **Enforced by:** `tests/test_server_agent.py` (fake model: loop, tools, every guard, safety bypass, providers and their message formats, no network), `tests/test_server.py::t_agent_endpoints` (HTTP: health, 401, 400, 503, bypass).
+- **Enforced by:** `tests/test_ai_structured.py` (Ollama provider, order, temperature 0, cards, number guard, fast path = loop cards, read-only tools), `tests/test_cards_parity.py`, `tests/test_stream.py`, `tests/test_server_agent.py` (fake model: loop, tools, every guard, safety bypass, providers and their message formats, no network), `tests/test_server.py::t_agent_endpoints` (HTTP: health, 401, 400, 503, bypass).
