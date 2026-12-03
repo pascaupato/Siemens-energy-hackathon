@@ -58,7 +58,7 @@
       hz: { lightning: "lightning", wind: "strong wind", rain: "rain", ice: "ice", fog: "low visibility", other: "a hazard" },
       v: { wind_speed: "wind", wind_gust: "gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice",
         temperature: "temperature", humidity: "humidity", visibility: "visibility" },
-      why: "{v} {worst} {u} (limit {op} {lim}) from {t}",
+      why: "{v} {worst} {u} (limit {op} {lim}) from {t}", upTo: ", up to {w} {u}",
       alert: {
         info: "Heads-up: {why}. Plan to be down by {down}.",
         warn: "Start coming down now — be down by {down}. Reason: {why}.",
@@ -99,7 +99,7 @@
       hz: { lightning: "rayos", wind: "viento fuerte", rain: "lluvia", ice: "hielo", fog: "poca visibilidad", other: "un peligro" },
       v: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala",
         temperature: "temperatura", humidity: "humedad", visibility: "visibilidad" },
-      why: "{v} {worst} {u} (límite {op} {lim}) desde las {t}",
+      why: "{v} {worst} {u} (límite {op} {lim}) desde las {t}", upTo: ", hasta {w} {u}",
       alert: {
         info: "Atención: {why}. Planifica estar abajo antes de las {down}.",
         warn: "Empieza a bajar ya — abajo antes de las {down}. Motivo: {why}.",
@@ -140,7 +140,7 @@
       hz: { lightning: "Blitze", wind: "starken Wind", rain: "Regen", ice: "Eis", fog: "schlechte Sicht", other: "eine Gefahr" },
       v: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis",
         temperature: "Temperatur", humidity: "Feuchte", visibility: "Sicht" },
-      why: "{v} {worst} {u} (Grenze {op} {lim}) ab {t}",
+      why: "{v} {worst} {u} (Grenze {op} {lim}) ab {t}", upTo: ", bis {w} {u}",
       alert: {
         info: "Hinweis: {why}. Plane, bis {down} unten zu sein.",
         warn: "Jetzt absteigen — unten bis {down}. Grund: {why}.",
@@ -401,7 +401,11 @@
       if (h.variable === "work_hours") { const [a, b] = pack.settings.workday || [8, 17];   // the working-hours condition, said in words
         return fill(TL().offHours, { a: String(a).padStart(2, "0") + ":00", b: String(b).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", t: hm(Date.parse(h.from)) }); }
       if (h.worst === null || h.worst === undefined) return fill(L().noData, { v: L().v[h.variable] || h.variable, t: String(h.from).slice(11, 16) });   // no value to show: never "null"/"0"
-      return fill(L().why, { v: L().v[h.variable] || h.variable, worst: fmtNum(h.worst), u: unit(h.variable), op: h.op, lim: h.limit, t: hm(Date.parse(h.from)) });
+      // the value AT the time named ("from 09:40"); the worst value later in the plan is said apart ("up to 96 %")
+      const xs = pack.series[h.variable] || [], at = xs[Math.ceil((Date.parse(h.from) - Date.parse(pack.t0)) / (pack.step_min * MIN))];
+      const first = at === null || at === undefined || h.worst === null || h.worst === undefined ? h.worst : at;
+      const more = first !== h.worst && h.worst !== null && h.worst !== undefined ? fill(L().upTo || ", up to {w} {u}", { w: fmtNum(h.worst), u: unit(h.variable) }).replace(/ +,/g, ",").replace(/ +$/, "") : "";
+      return fill(L().why, { v: L().v[h.variable] || h.variable, worst: first === null || first === undefined ? "–" : fmtNum(first), u: unit(h.variable), op: h.op, lim: h.limit, t: hm(Date.parse(h.from)) }) + more;
     }
 
     // resolve day/time words → planned start (ms)

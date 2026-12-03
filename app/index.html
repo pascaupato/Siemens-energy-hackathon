@@ -15,13 +15,13 @@
 :root {
   --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
   --go: #12814B; --go-bg: #DDF3E7; --delay: #A15C00; --delay-bg: #FDEBCF; --nogo: #B3261E; --nogo-bg: #FBDDDA;
-  --acc: #0B5CAD; --acc-ink: #fff; --top: #0E1A22; --top-ink: #EAF2F6;
+  --acc: #009999; --acc-ink: #fff; --top: #000028; --top-ink: #EAF2F6;
   --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
   --go: #3DDC84; --go-bg: #0F2E1E; --delay: #FFB547; --delay-bg: #33240D; --nogo: #FF6B60; --nogo-bg: #3A1512;
-  --acc: #5CB8FF; --acc-ink: #04121B; --top: #060B0F; --top-ink: #EAF2F6; color-scheme: dark; } }
+  --acc: #33CCCC; --acc-ink: #04211E; --top: #000028; --top-ink: #EAF2F6; color-scheme: dark; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
 body { min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -33,7 +33,8 @@ button { cursor: pointer; }
 header { background: var(--top); color: var(--top-ink); padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 20; }
 header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10px; }
 .brand { font: 700 20px/1 var(--fc); letter-spacing: .02em; }
-.site { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { stroke: #33CCCC; }   /* turbine icon: light petrol, readable on the dark top bar */
+.site { font-size: 13px; opacity: .75; line-height: 1.3; }   /* may wrap: the period must be read whole */
 .grow { flex: 1; min-width: 0; }
 .clock { text-align: right; font: 700 22px/1 var(--fc); }
 .clock small { display: block; font: 400 12px var(--f); opacity: .7; }
@@ -49,16 +50,25 @@ header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10p
 /* job + alert bar */
 #jobbar { position: sticky; top: var(--hdr, 92px); z-index: 15; }
 .alert { padding: 12px 14px; border-radius: 0 0 var(--r) var(--r); font-weight: 600; display: flex; gap: 10px; align-items: center; }
-.alert.info { background: #DCEBFA; color: #0B3B6E; } .alert.warn { background: #FFE0A8; color: #5A3300; }
+.alert.info { background: #D6F2F2; color: #000028; } .alert.warn { background: #FFE0A8; color: #5A3300; }
 .alert.crit, .alert.esc { background: #B3261E; color: #fff; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { filter: brightness(1.25); } }
 .alert .t { flex: 1; } .alert button { border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; background: rgba(255,255,255,.9); color: #111; }
 .job { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
 .job .t { flex: 1; font-size: 15px; }
-#gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left, 0px)); }
+#gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; align-items: safe center; overflow-y: auto; padding: max(16px, env(safe-area-inset-left, 0px)); }
 #gate[hidden] { display: none; }
 #gate .gbox { width: min(360px, 100%); display: grid; gap: 12px; }
-#gate .gtitle { font-family: var(--fc); font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+#gate .ghero { display: grid; justify-items: center; gap: 10px; text-align: center; margin-bottom: 20px; }
+#gate .gicon { display: block; width: 88px; height: 88px; }
+#gate .gtitle { font-family: var(--fc); font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: .02em; color: #33CCCC; }
+#gate .gtag { margin: 0; font-size: 17px; line-height: 1.35; color: var(--top-ink); opacity: .85; max-width: 30ch; }
+#gate label { margin-top: 4px; font-weight: 600; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--rise, 16px)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #gate .gbox { animation: rise-in .4s cubic-bezier(.2, .7, .2, 1) both; }
+  .verdict { --rise: 8px; animation: rise-in .3s cubic-bezier(.2, .7, .2, 1) both; }   /* replays on every render: the verdict is rebuilt each time */
+}
 #gate input { padding: 14px; border-radius: 12px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 18px; }
 #gate .m { color: #a9bac4; min-height: 1.2em; margin: 0; }
 .big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
@@ -83,16 +93,20 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .stepper span { min-width: 64px; text-align: center; font-weight: 700; }
 
 /* verdict */
-.verdict { border-radius: var(--r); padding: 16px; margin: 12px 0; }
+.verdict { border-radius: var(--r); padding: 16px; margin: 12px 0; border: 2px solid transparent; box-shadow: 0 4px 14px rgba(0,0,40,.12); }
 .verdict.GO { background: var(--go-bg); } .verdict.DELAY { background: var(--delay-bg); } .verdict.NO_GO, .verdict.NO_DATA { background: var(--nogo-bg); }
+.verdict.GO { border-color: var(--go); } .verdict.DELAY { border-color: var(--delay); } .verdict.NO_GO, .verdict.NO_DATA { border-color: var(--nogo); }
 .status { font: 700 46px/1 var(--fc); letter-spacing: .02em; }
 .GO .status { color: var(--go); } .DELAY .status { color: var(--delay); } .NO_GO .status, .NO_DATA .status { color: var(--nogo); }
 .vtext { margin: 8px 0 0; font-size: 18px; }
+.verdict > p.small { font-size: 16px; font-weight: 600; color: var(--ink); opacity: 1 !important; }   /* margin to limit + time at risk: must read from a distance; !important beats the inline opacity:.85 */
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .fact { background: rgba(255,255,255,.55); border-radius: 10px; padding: 8px 10px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fact { background: rgba(0,0,0,.25); } }
 .fact b { display: block; font: 700 24px/1.1 var(--fc); }
 .fact span { font-size: 12px; color: var(--mut); }
+.fact.wide { grid-column: 1 / -1; }   /* NO-GO lines: full width, sentence-sized */
+.fact.wide b { font: 700 19px/1.25 var(--fc); }
 .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--chip); color: var(--mut); margin: 6px 6px 0 0; }
 .human { font-size: 13px; color: var(--mut); margin-top: 10px; }
 
@@ -104,23 +118,34 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 
 /* chat */
 .chat { display: flex; flex-direction: column; gap: 10px; }
-.msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 16px; }
+.msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; font-size: 17px; }
 .msg.me { align-self: flex-end; background: var(--acc); color: var(--acc-ink); border-bottom-right-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
-.msg .by { display: block; font-size: 11px; color: var(--mut); margin-top: 4px; }
+.msg .by { display: block; font-size: 12px; color: var(--mut); margin-top: 4px; }
 .msg .st { font: 700 18px var(--fc); margin-right: 6px; }
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
 .quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
-.quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 12px; font-size: 14px; }
+.quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 14px; font-size: 16px; min-height: 44px; }
 .ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
-.ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 52px; }
-.mic { width: 56px; height: 52px; border: 0; border-radius: 14px; background: var(--chip); }
+.ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 56px; font-size: 17px; }
+.mic { width: 56px; height: 56px; border: 0; border-radius: 14px; background: var(--chip); }
 .mic.rec { background: var(--nogo); color: #fff; animation: pulse 1s infinite; }
 .mic svg, .send svg { width: 24px; height: 24px; }
 .send { width: 56px; border: 0; border-radius: 14px; background: var(--acc); color: var(--acc-ink); }
 .ai-status { font-size: 13px; color: var(--mut); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ai-status button { border: 0; border-radius: 10px; padding: 6px 10px; background: var(--chip); font-weight: 600; font-size: 13px; }
 .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; flex: 1; min-width: 80px; } .bar i { display: block; height: 100%; background: var(--acc); width: 0; }
+/* assistant view: wider centred column, room between blocks, quiet download button, greeting as the invitation */
+main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on) nav .wrap { max-width: calc(760px + 28px); }   /* header and nav follow; other views keep the 560px column */
+#v-ask > * { max-width: 760px; margin-inline: auto; }
+#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; }
+#v-ask .ai-status button { font-size: 12px; font-weight: 600; padding: 4px 10px; min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--mut); opacity: .8; }
+#v-ask .ai-status button:hover { opacity: 1; }
+#v-ask .chat { gap: 14px; margin-bottom: 18px; }
+#chat > .msg.ai:first-child { border: 2px solid color-mix(in srgb, var(--acc) 45%, transparent); border-left: 6px solid var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--card)); padding: 16px 18px; }   /* greeting = the "Try: …" examples */
+#v-ask .quick { gap: 8px; padding: 2px 0 6px; margin-bottom: 4px; }
+@supports not selector(::-webkit-scrollbar) { #v-ask .quick { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }   /* Firefox; Chrome ignores ::-webkit-scrollbar when these are set */
+#v-ask .quick::-webkit-scrollbar { height: 4px; } #v-ask .quick::-webkit-scrollbar-track { background: transparent; } #v-ask .quick::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
 
 /* week */
 .wk { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; }
@@ -134,7 +159,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 /* plan (manager) */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
 .kpi { background: var(--card); border-radius: 12px; padding: 10px; text-align: center; box-shadow: 0 1px 0 var(--line); }
-.kpi b { display: block; font: 700 28px/1 var(--fc); } .kpi span { font-size: 12px; color: var(--mut); }
+.kpi b { display: block; font: 700 28px/1 var(--fc); color: var(--acc); } .kpi span { font-size: 12px; color: var(--mut); }
 .wo { background: var(--card); border-radius: var(--r); padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 0 var(--line); border-left: 6px solid var(--line); }
 .wo.GO { border-left-color: var(--go); } .wo.DELAY { border-left-color: var(--delay); } .wo.NO_GO, .wo.INVALID, .wo.NO_DATA { border-left-color: var(--nogo); }
 .wo .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .wo .st { font: 700 20px var(--fc); }
@@ -143,7 +168,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .wo .acts button { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; background: var(--chip); min-height: 40px; }
 .wo .acts button.pri { background: var(--acc); color: var(--acc-ink); }
 .field { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--chip); }
-.field.up { background: #DCEBFA; color: #0B3B6E; } .field.down { background: var(--go-bg); color: var(--go); } .field.alert { background: var(--nogo-bg); color: var(--nogo); }
+.field.up { background: #D6F2F2; color: #000028; } .field.down { background: var(--go-bg); color: var(--go); } .field.alert { background: var(--nogo-bg); color: var(--nogo); }
 .myorders { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 8px; } .myorders button { flex: 0 0 auto; border: 2px solid var(--acc); background: var(--card); border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: left; }
 
 /* crew plan */
@@ -193,7 +218,8 @@ nav .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
 nav button { border: 0; background: none; padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--mut); min-height: 62px; }
 nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { color: var(--acc); }
 .speed { display: flex; gap: 4px; } .speed button { border: 0; border-radius: 8px; padding: 3px 7px; font-size: 12px; background: #22323D; color: var(--top-ink); }
-.speed button[aria-pressed="true"] { background: #5CB8FF; color: #04121B; }
+.speed button[aria-pressed="true"] { background: #33CCCC; color: #04211E; }
+.speed .spl { font-size: 12px; opacity: .75; align-self: center; margin-right: 2px; }
 dialog { border: 0; border-radius: var(--r); padding: 16px; max-width: 460px; width: calc(100% - 28px); background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 </style>
@@ -201,7 +227,11 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <body>
 <div id="gate" hidden>
   <div class="gbox">
-    <div class="gtitle">Field Safety Assistant</div>
+    <div class="ghero">
+      <svg class="gicon" width="88" height="88" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#33CCCC"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#33CCCC" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#33CCCC"/></svg>
+      <div class="gtitle">Field Safety Assistant</div>
+      <p class="gtag">Decisión de seguridad en campo, con o sin cobertura.</p>
+    </div>
     <label for="gKey" id="gKeyL"></label>
     <input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="big" id="gGo"></button>
@@ -227,6 +257,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <!-- CHECK -->
   <section id="v-check" class="on">
     <div class="period" id="period"></div>
+    <div id="verdictTop"></div>   <!-- verdict first: readable on a phone without scrolling -->
     <div id="myOrders"></div>
     <div class="role" data-t="tech"></div>
     <div class="tasks" id="tasksT"></div>
@@ -235,7 +266,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <h2 data-t="when"></h2>
     <div class="row">
       <div class="seg" id="days"></div>
-      <input type="time" id="time" step="600" aria-label="start time">
+      <select id="time" aria-label="start time"></select>
       <div class="stepper"><button id="hm" aria-label="shorter">−</button><span id="hrs"></span><button id="hp" aria-label="longer">+</button></div>
     </div>
     <div id="verdict"></div>
@@ -310,6 +341,7 @@ var Engine = RowEngine.make({
   },
 });
 </script>
+<script src="margin_text.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -369,38 +401,38 @@ const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : n
 /* ============================================================ words */
 const UI = {
   en: { check: "Check", crewTitle: "Crew plan · next {n} days", crewHint: "Each work order goes to a certified technician at the earliest slot that is GO for the whole job, inside working hours and without overlapping their other jobs. Orange = moved from the planned time.", matrixTitle: "Which tasks fit each day", loadCrew: "Load sample orders and crew", moved: "moved", reassigned: "reassigned", notCert: "{who} is not certified for {task}", busyLater: "{who} busy · earlier with {to}", unplacedT: "Cannot be scheduled this week", rNobody: "nobody in the crew is certified", rWeather: "no safe window in 7 days", rBusy: "certified crew fully booked", certified: "certified", crewNote: "Crew and orders are made up for the demo.", segOrders: "Work orders", segWeek: "Week overview", plan: "Manager", planHint: "Site manager · work orders from the maintenance system (CSV export from SAP PM / IBM Maximo). Each order is checked against the forecast; if it does not fit, the app proposes the best slot this week in working hours.", woImport: "Import orders (CSV)", woSample: "Load sample orders", woExport: "Export for ERP (CSV)", kOrders: "orders", kGo: "GO as planned", kResched: "to reschedule", kNone: "no slot this week", woAssign: "Send to {t}", woAssigned: "Sent to {t}", woAccept: "Move to {s}", woBest: "Best slot", woNoSlot: "No slot in the next 7 days", woOpen: "Open in Check", fOpen: "open", fAssigned: "assigned", fUp: "on tower", fAlert: "alert", fDown: "down", myOrders: "My work orders", woExported: "CSV ready: {n} orders", woSampleNote: "Sample orders are made up for the demo.", ask: "Assistant", week: "Week", set: "Settings", tech: "Technician tasks · next 24 h", mgr: "Site-manager tasks", when: "Start · duration",
-    today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast {age}", fOld: "Forecast {age} — update when you have signal",
+    today: "Today", tomorrow: "Tomorrow", now: "Now", online: "Signal", offline: "No signal (cached)", fAge: "Forecast updated {age}", fOld: "Forecast updated {age} — update when you have signal",
     window: "Safe window", latest: "Latest start", safest: "Safest slot", next: "Next window", start: "Start job", why: "Ask why", caution: "close to limit",
     human: "Decision support. Final authorisation stays with the supervisor.", ours: "our addition", onTower: "On the tower", until: "until", gotIt: "Got it", down: "I'm down",
     weekHint: "Site manager · 7 days · working hours 06–20. Each cell: is there a continuous safe window for the task that day? Tap for details.", lgOk: "window in working hours (first start)", lgNight: "only outside working hours", lgNone: "no window (main reason)", night: "night only",
     thr: "Thresholds in use", thrNote: "Loaded from the thresholds CSV (organisers' format). Every condition must hold at the same time for the whole window.", about: "About this prototype",
     aiOff: "Offline AI not downloaded — answering with on-device rules.", aiLoad: "Download offline AI", aiLoading: "Downloading offline AI… {p}%", aiReady: "Offline AI ready: {m}", aiNo: "This browser has no WebGPU — on-device rules only.",
     ph: "Ask: “Can I do the inspection at 10?”", lang: "Language", voice: "Read answers aloud", cloudL: "Use cloud AI when there is signal", model: "Offline AI model", descent: "Descent time (min)", esc: "Escalate to ground after (min)", cautionL: "Caution margin (%)",
-    sim: "Simulate no signal", reset: "Reset demo", ground: "Open ground / control-room view", queued: "{n} message(s) waiting for signal", hrs: "{h} h",
+    sim: "Simulate no signal", reset: "Reset demo", ground: "Open ground / control-room view", queued: "{n} message(s) waiting for signal", spL: "Demo clock", spT: "Speed of the demo clock: the forecast is a fixed dataset, so time can be fast-forwarded to watch alerts happen.", sp1: "Real time", sp60: "60× faster: 1 second = 1 minute", sp600: "600× faster: 1 second = 10 minutes", ageT: "How old the forecast stored on this phone is. It keeps working without signal; update it when you have signal.", lgAllOk: "Within limit", lgNear: "Within limit, but less than {c} % away from it", lgFail: "Breaks the limit", lgPlan: "Your planned job", lgNote: "Each square is 10 minutes. ALL = every limit of the task at the same time.", hrs: "{h} h", fails: "Fails", longest: "Longest safe stretch", needs: "needs {h} h", at: "at", upTo: "up to", none: "none", workH: "Working hours {a}–{b} {tz}",
     q: ["Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "Week plan", "I'm down", "I see lightning"],
     signs: "A cloud on its own isn't a limit, but it can announce a storm. Right now: {now} Report it to ground?", repStorm: "Report storm coming", seeNow: "Next hours", notUnderstood: "I didn't get that. Right now: {now} You can ask about a task, the weather or the week:", askDown: "Did you mean you are down?", yesDown: "Yes, I'm down", no: "No", askHaz: "Are you reporting {h}?", yesHaz: "Yes, report it", modelAuto: "auto",
     hzIn: "Breaks in your plan", none: "none" },
   es: { check: "Comprobar", crewTitle: "Plan del equipo · próximos {n} días", crewHint: "Cada orden va a un técnico certificado en el primer hueco que es GO durante todo el trabajo, en horario laboral y sin solaparse con sus otros trabajos. Naranja = movida de su hora prevista.", matrixTitle: "Qué tareas caben cada día", loadCrew: "Cargar órdenes y equipo de ejemplo", moved: "movida", reassigned: "reasignada", notCert: "{who} no está certificado para {task}", busyLater: "{who} ocupado · antes con {to}", unplacedT: "No se puede programar esta semana", rNobody: "nadie del equipo está certificado", rWeather: "sin ventana segura en 7 días", rBusy: "el equipo certificado está completo", certified: "certificado", crewNote: "El equipo y las órdenes son inventados para la demo.", segOrders: "Órdenes de trabajo", segWeek: "Vista semanal", plan: "Jefe de parque", planHint: "Jefe de parque · órdenes de trabajo del sistema de mantenimiento (CSV exportado de SAP PM / IBM Maximo). Cada orden se comprueba con la previsión; si no cabe, la app propone el mejor hueco de la semana en horario laboral.", woImport: "Importar órdenes (CSV)", woSample: "Cargar órdenes de ejemplo", woExport: "Exportar para el ERP (CSV)", kOrders: "órdenes", kGo: "GO como estaba", kResched: "a reprogramar", kNone: "sin hueco esta semana", woAssign: "Enviar a {t}", woAssigned: "Enviada a {t}", woAccept: "Mover a {s}", woBest: "Mejor hueco", woNoSlot: "Sin hueco en 7 días", woOpen: "Abrir en Comprobar", fOpen: "abierta", fAssigned: "asignada", fUp: "en torre", fAlert: "aviso", fDown: "abajo", myOrders: "Mis órdenes de trabajo", woExported: "CSV listo: {n} órdenes", woSampleNote: "Las órdenes de ejemplo son inventadas para la demo.", ask: "Asistente", week: "Semana", set: "Ajustes", tech: "Tareas de técnico · próximas 24 h", mgr: "Tareas de jefe de parque", when: "Inicio · duración",
-    today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión {age}", fOld: "Previsión {age} — actualiza cuando tengas cobertura",
+    today: "Hoy", tomorrow: "Mañana", now: "Ahora", online: "Con cobertura", offline: "Sin cobertura (guardado)", fAge: "Previsión actualizada {age}", fOld: "Previsión actualizada {age} — actualiza cuando tengas cobertura",
     window: "Ventana segura", latest: "Empezar como tarde", safest: "Hueco más seguro", next: "Próxima ventana", start: "Empezar trabajo", why: "Preguntar por qué", caution: "cerca del límite",
     human: "Ayuda a decidir. La autorización final la da el supervisor.", ours: "añadido nuestro", onTower: "En la torre", until: "hasta", gotIt: "Entendido", down: "Estoy abajo",
     weekHint: "Jefe de parque · 7 días · horario 06–20. Cada celda: ¿hay una ventana segura continua para la tarea ese día? Toca para ver detalles.", lgOk: "ventana en horario laboral (primera hora)", lgNight: "solo fuera de horario", lgNone: "sin ventana (motivo principal)", night: "solo noche",
     thr: "Umbrales en uso", thrNote: "Cargados del CSV de umbrales (formato de la organización). Todas las condiciones a la vez durante toda la ventana.", about: "Sobre este prototipo",
     aiOff: "IA sin conexión no descargada — respondo con reglas en el móvil.", aiLoad: "Descargar IA sin conexión", aiLoading: "Descargando IA sin conexión… {p}%", aiReady: "IA sin conexión lista: {m}", aiNo: "Este navegador no tiene WebGPU — solo reglas en el móvil.",
     ph: "Pregunta: «¿Puedo hacer la inspección a las 10?»", lang: "Idioma", voice: "Leer respuestas en voz alta", cloudL: "Usar IA en la nube si hay cobertura", model: "Modelo de IA sin conexión", descent: "Tiempo de bajada (min)", esc: "Avisar a tierra tras (min)", cautionL: "Margen de precaución (%)",
-    sim: "Simular sin cobertura", reset: "Reiniciar demo", ground: "Abrir vista de tierra / centro de control", queued: "{n} mensaje(s) esperando cobertura", hrs: "{h} h",
+    sim: "Simular sin cobertura", reset: "Reiniciar demo", ground: "Abrir vista de tierra / centro de control", queued: "{n} mensaje(s) esperando cobertura", spL: "Reloj de la demo", spT: "Velocidad del reloj de la demo: la previsión es un conjunto de datos fijo, así que el tiempo se puede adelantar para ver saltar los avisos.", sp1: "Tiempo real", sp60: "60 veces más rápido: 1 segundo = 1 minuto", sp600: "600 veces más rápido: 1 segundo = 10 minutos", ageT: "Antigüedad de la previsión guardada en el móvil. Funciona sin cobertura; actualízala cuando tengas cobertura.", lgAllOk: "Dentro del límite", lgNear: "Dentro del límite, pero a menos de un {c} % de él", lgFail: "Incumple el límite", lgPlan: "Tu trabajo previsto", lgNote: "Cada casilla son 10 minutos. ALL = todos los límites de la tarea a la vez.", hrs: "{h} h", fails: "Falla", longest: "Tramo seguro más largo", needs: "hacen falta {h} h", at: "a las", upTo: "hasta", none: "ninguno", workH: "Horario {a}–{b} {tz}",
     q: ["¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Plan de la semana", "Estoy abajo", "Veo rayos"],
     signs: "Una nube sola no es un límite, pero puede anunciar tormenta. Ahora: {now} ¿Aviso a tierra?", repStorm: "Avisar de tormenta", seeNow: "Próximas horas", notUnderstood: "No te he entendido del todo. Ahora mismo: {now} Puedes preguntarme por una tarea, el tiempo o la semana:", askDown: "¿Quieres decir que estás abajo?", yesDown: "Sí, estoy abajo", no: "No", askHaz: "¿Estás avisando de {h}?", yesHaz: "Sí, avisar", modelAuto: "auto",
     hzIn: "Falla en tu plan", none: "nada" },
   de: { check: "Prüfen", crewTitle: "Teamplan · nächste {n} Tage", crewHint: "Jeder Auftrag geht an einen zertifizierten Techniker zum frühesten Termin, der für die ganze Arbeit GO ist, in der Arbeitszeit und ohne Überschneidung. Orange = vom geplanten Termin verschoben.", matrixTitle: "Welche Aufgaben an welchem Tag passen", loadCrew: "Beispielaufträge und Team laden", moved: "verschoben", reassigned: "umbesetzt", notCert: "{who} ist für {task} nicht zertifiziert", busyLater: "{who} belegt · früher mit {to}", unplacedT: "Diese Woche nicht planbar", rNobody: "niemand im Team ist zertifiziert", rWeather: "kein sicheres Fenster in 7 Tagen", rBusy: "zertifiziertes Team ausgebucht", certified: "zertifiziert", crewNote: "Team und Aufträge sind für die Demo erfunden.", segOrders: "Arbeitsaufträge", segWeek: "Wochenübersicht", plan: "Parkleitung", planHint: "Parkleitung · Arbeitsaufträge aus dem Instandhaltungssystem (CSV-Export aus SAP PM / IBM Maximo). Jeder Auftrag wird gegen die Prognose geprüft; passt er nicht, schlägt die App das beste Fenster der Woche in der Arbeitszeit vor.", woImport: "Aufträge importieren (CSV)", woSample: "Beispielaufträge laden", woExport: "Für ERP exportieren (CSV)", kOrders: "Aufträge", kGo: "GO wie geplant", kResched: "umzuplanen", kNone: "kein Fenster diese Woche", woAssign: "An {t} senden", woAssigned: "An {t} gesendet", woAccept: "Verschieben auf {s}", woBest: "Bestes Fenster", woNoSlot: "Kein Fenster in 7 Tagen", woOpen: "In Prüfen öffnen", fOpen: "offen", fAssigned: "zugewiesen", fUp: "auf der Anlage", fAlert: "Warnung", fDown: "unten", myOrders: "Meine Arbeitsaufträge", woExported: "CSV bereit: {n} Aufträge", woSampleNote: "Die Beispielaufträge sind für die Demo erfunden.", ask: "Assistent", week: "Woche", set: "Einstellungen", tech: "Techniker-Aufgaben · nächste 24 h", mgr: "Parkleitungs-Aufgaben", when: "Beginn · Dauer",
-    today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose {age}", fOld: "Prognose {age} — bei Netz aktualisieren",
+    today: "Heute", tomorrow: "Morgen", now: "Jetzt", online: "Netz", offline: "Kein Netz (gespeichert)", fAge: "Prognose aktualisiert {age}", fOld: "Prognose aktualisiert {age} — bei Netz aktualisieren",
     window: "Sicheres Fenster", latest: "Spätester Beginn", safest: "Sicherstes Fenster", next: "Nächstes Fenster", start: "Auftrag starten", why: "Warum?", caution: "nahe Grenzwert",
     human: "Entscheidungshilfe. Die endgültige Freigabe gibt der Vorgesetzte.", ours: "unsere Ergänzung", onTower: "Auf der Anlage", until: "bis", gotIt: "Verstanden", down: "Ich bin unten",
     weekHint: "Parkleitung · 7 Tage · Arbeitszeit 06–20. Jede Zelle: gibt es ein durchgehendes sicheres Fenster für die Aufgabe an dem Tag? Tippen für Details.", lgOk: "Fenster in der Arbeitszeit (erster Beginn)", lgNight: "nur außerhalb der Arbeitszeit", lgNone: "kein Fenster (Hauptgrund)", night: "nur nachts",
     thr: "Verwendete Grenzwerte", thrNote: "Aus der Grenzwert-CSV (Format der Veranstalter). Alle Bedingungen gleichzeitig über das ganze Fenster.", about: "Über diesen Prototyp",
     aiOff: "Offline-KI nicht geladen — Antwort mit Regeln auf dem Handy.", aiLoad: "Offline-KI laden", aiLoading: "Offline-KI wird geladen… {p}%", aiReady: "Offline-KI bereit: {m}", aiNo: "Kein WebGPU in diesem Browser — nur Regeln.",
     ph: "Frag: „Kann ich die Inspektion um 10 machen?“", lang: "Sprache", voice: "Antworten vorlesen", cloudL: "Cloud-KI nutzen, wenn Netz da ist", model: "Offline-KI-Modell", descent: "Abstiegszeit (min)", esc: "Boden alarmieren nach (min)", cautionL: "Vorsichtsmarge (%)",
-    sim: "Kein Netz simulieren", reset: "Demo zurücksetzen", ground: "Boden-/Leitstellenansicht öffnen", queued: "{n} Nachricht(en) warten auf Netz", hrs: "{h} h",
+    sim: "Kein Netz simulieren", reset: "Demo zurücksetzen", ground: "Boden-/Leitstellenansicht öffnen", queued: "{n} Nachricht(en) warten auf Netz", spL: "Demo-Uhr", spT: "Geschwindigkeit der Demo-Uhr: Die Prognose ist ein fester Datensatz, daher kann die Zeit vorgespult werden, um Warnungen zu sehen.", sp1: "Echtzeit", sp60: "60× schneller: 1 Sekunde = 1 Minute", sp600: "600× schneller: 1 Sekunde = 10 Minuten", ageT: "Alter der auf dem Handy gespeicherten Prognose. Funktioniert ohne Netz; bei Netz aktualisieren.", lgAllOk: "Innerhalb des Grenzwerts", lgNear: "Innerhalb, aber weniger als {c} % entfernt", lgFail: "Grenzwert verletzt", lgPlan: "Dein geplanter Auftrag", lgNote: "Jedes Kästchen = 10 Minuten. ALL = alle Grenzwerte der Aufgabe gleichzeitig.", hrs: "{h} h", fails: "Verletzt", longest: "Längster sicherer Abschnitt", needs: "nötig: {h} h", at: "um", upTo: "bis", none: "keiner", workH: "Arbeitszeit {a}–{b} {tz}",
     q: ["Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Wochenplan", "Ich bin unten", "Ich sehe Blitze"],
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
@@ -447,6 +479,14 @@ function plannedStart() {
   if (!S.time) return Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
   const [h, m] = S.time.split(":").map(Number);
   return Math.max(base + h * H + m * MIN, Math.floor(S.now / (10 * MIN)) * 10 * MIN);
+}
+/* "22–26 Feb 2025" / "28 Jun 2025": the scenario period, end exclusive at midnight, short and never cut */
+function periodTxt(a, b) {
+  const A = new Date(a), B0 = new Date(b), B = new Date(B0.getTime() - (B0.getUTCHours() === 0 && B0.getUTCMinutes() === 0 ? 864e5 : 0));
+  const f = (d, o) => new Intl.DateTimeFormat(locale(), { timeZone: "UTC", ...o }).format(d);
+  if (B <= A || f(A, { dateStyle: "medium" }) === f(B, { dateStyle: "medium" })) return f(A, { day: "numeric", month: "short", year: "numeric" });
+  if (A.getUTCFullYear() === B.getUTCFullYear() && A.getUTCMonth() === B.getUTCMonth()) return `${A.getUTCDate()}–${f(B, { day: "numeric", month: "short", year: "numeric" })}`;
+  return `${f(A, { day: "numeric", month: "short" })} – ${f(B, { day: "numeric", month: "short", year: "numeric" })}`;
 }
 function ageText() {
   const m = S.api.ageMin(), a = (m == null ? Infinity : m) / 60;
@@ -508,6 +548,7 @@ function renderTop() {
   const sc = S.pack.scenario;
   $("#site").textContent = S.pack.site.name; if (false) $("#site").textContent = sc ? `#${sc.n}.${sc.attempt} · ${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E) · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)} · UTC`
     : `${S.pack.site.name} · ${S.pack.site.lat.toFixed(3)}, ${S.pack.site.lon.toFixed(3)}`;
+  $("#site").title = `${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E)` + (sc ? ` · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)}` : "");
   $("#clock").firstChild.nodeValue = hm(S.now);
   $("#clockday").textContent = wday(S.now, true);
   const on = online();
@@ -515,6 +556,7 @@ function renderTop() {
   $("#netT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
   const a = ageText();
   $("#age").textContent = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#age").title = t("ageT");
   $("#age").classList.toggle("warn", a.h > 1 || !online());
   document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
 }
@@ -572,7 +614,7 @@ function renderTasks() {
   document.querySelectorAll("#days button").forEach((b) => (b.onclick = () => { S.dayOff = +b.dataset.d; if (S.dayOff && !S.time) S.time = "08:00"; renderTasks(); renderCheck(); }));
 }
 function svgTimeline(r, task, a0) {
-  const pack = S.pack, n = 24 * 6, W = 720, rowH = 16, lab = 120, rules = task.rules, Hh = 30 + (rules.length + 1) * (rowH + 4) + 18;
+  const pack = S.pack, n = 24 * 6, W = 720, rowH = 16, lab = 152, rules = task.rules, Hh = 30 + (rules.length + 1) * (rowH + 4) + 18;
   const T0 = Date.parse(pack.t0), step = pack.step_min * MIN, i0 = Math.ceil((a0 - T0) / step);
   const x = (i) => lab + (i / n) * (W - lab - 6);
   let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="24 hour timeline" font-family="Barlow, system-ui" font-size="12">`;
@@ -580,7 +622,7 @@ function svgTimeline(r, task, a0) {
   const all = new Array(n).fill(2);
   rules.forEach((ru, k) => {
     const y = 26 + (k + 1) * (rowH + 4), xs = pack.series[ru.variable] || [], sc = Math.max(Math.abs(ru.limit), 1);
-    s += `<text x="${lab - 6}" y="${y + 12}" text-anchor="end" fill="var(--mut)">${esc(S.agent.words().v[ru.variable] || ru.variable)} ${esc(ru.op)} ${ru.limit}</text>`;
+    s += `<text x="${lab - 6}" y="${y + 12}" text-anchor="end" fill="var(--mut)">${esc(ruleLabel(ru))}</text>`;
     for (let i = 0; i < n; i++) {
       const v = xs[i0 + i]; let c = 2;
       if (v === null || v === undefined) c = 0;
@@ -601,6 +643,7 @@ function svgTimeline(r, task, a0) {
    The bar is the next 24 h from the planned start: green = all limits hold, outlined = the job. Details on demand. */
 function renderTechHome() {
   const task = S.pack.tasks[S.task], hours = task.min_hours, start = plannedStart(), W = S.agent.words();
+  fillTimes();   // <select> options first, then the value
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   freshRow(task.id, renderCheck);
   const horizonH = Math.max(hours, Math.min(24, (periodEnd() + 24 * H - start) / H));
@@ -670,16 +713,51 @@ function condGrid(task, from, hours, plan) {
   }
   return `<div class="vg"><table>${h}</table></div>`;
 }
+function ruleLabel(ru) {   // "gusts <= 12"; the working-hours rule in words, never the internal "work_hours > 0.5"
+  if (ru.variable === "work_hours") { const [a, b] = S.pack.settings.workday || [8, 17], p = (x) => String(x).padStart(2, "0"); return t("workH", { a: p(a), b: p(b), tz: tz() }); }
+  return `${S.agent.words().v[ru.variable] || ru.variable} ${ru.op} ${ru.limit}`;
+}
+const durTxt = (ms) => { const m = Math.round(ms / MIN), h = Math.floor(m / 60); return [h ? h + " h" : "", m % 60 ? (m % 60) + " min" : ""].filter(Boolean).join(" ") || "0 min"; };
+/* Longest run of 10-minute steps where EVERY rule of the task holds (same test as the engine: no data = not safe) */
+function longestSafe(task, a, b) {
+  const p = S.pack, T0 = Date.parse(p.t0), st = p.step_min * MIN, OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
+  const i0 = Math.max(0, Math.ceil((a - T0) / st)), i1 = Math.min(p.n, Math.ceil((b - T0) / st));
+  let best = null, s0 = null;
+  for (let i = i0; i <= i1; i++) {
+    const ok = i < i1 && task.rules.every((r) => { const x = (p.series[r.variable] || [])[i]; return x !== null && x !== undefined && !Number.isNaN(x) && OPS[r.op](x, r.limit); });
+    if (ok && s0 === null) s0 = i;
+    if (!ok && s0 !== null) { if (!best || i - s0 > best[1] - best[0]) best = [s0, i]; s0 = null; }
+  }
+  return best && { a: T0 + best[0] * st, b: T0 + best[1] * st };
+}
+/* "gusts <= 12: 12.1 m/s at 11:40 (up to 13.3)": the value AT the time named, the worst one apart */
+function failLine(h) {
+  if (h.variable === "work_hours") return S.agent.why(h);
+  const p = S.pack, T0 = Date.parse(p.t0), st = p.step_min * MIN, from = Date.parse(h.from);
+  const first = (p.series[h.variable] || [])[Math.ceil((from - T0) / st)], u = (p.units || {})[h.variable] ? " " + p.units[h.variable] : "";
+  const v = first === null || first === undefined ? "–" : first;
+  return `${ruleLabel(h)}: ${v}${u} ${t("at")} ${hm(from)}` + (h.worst !== null && h.worst !== undefined && h.worst !== first ? ` (${t("upTo")} ${h.worst}${u})` : "");
+}
+/* Start-time picker: 24 h in 10-minute steps with the time zone in each label ("08:00 UTC").
+   A native <input type="time"> follows the phone's locale and can show "08:00 AM". */
+function fillTimes() {
+  const z = tz();
+  if ($("#time").dataset.tz === z) return;
+  $("#time").innerHTML = Array.from({ length: 144 }, (_, i) => { const v = String(Math.floor(i / 6)).padStart(2, "0") + ":" + String((i % 6) * 10).padStart(2, "0"); return `<option value="${v}">${v} ${esc(z)}</option>`; }).join("");
+  $("#time").dataset.tz = z;
+}
 function renderCheck() {
   if (isTech()) return renderTechHome();
   const task = S.pack.tasks[S.task];
   const hours = Math.max(S.hours || task.min_hours, task.min_hours);
   $("#hrs").textContent = t("hrs", { h: hours });
   const start = plannedStart();
+  fillTimes();   // options first, then the value
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   const horizon = task.role === "manager" ? 24 * S.pack.settings.manager_days : S.pack.settings.tech_horizon_h;
   freshRow(task.id, renderCheck);
-  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: Math.max(hours, Math.min(horizon, (periodEnd() + 24 * H - start) / H)), caution: S.caution / 100 });
+  const hzH = Math.max(hours, Math.min(horizon, (periodEnd() + 24 * H - start) / H));
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: hzH, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true);
   const W = S.agent.words();
   const status = d.status || r.status;
@@ -693,16 +771,28 @@ function renderCheck() {
   if (r.latest_start) facts.push([t("latest"), dayHm(Date.parse(r.latest_start))]);
   if (r.safest) facts.push([t("safest") + ` <span class="tag">${t("ours")}</span>`, `${hm(Date.parse(r.safest.start))}–${hm(Date.parse(r.safest.end))}`]);
   if (d.next) { const x = Date.parse(d.next.status === "GO" ? d.next.plan_start : d.next.earliest_start); facts.push([t("next"), `${wday(x)} ${hm(x)}`]); }
-  const hz = (r.hazards_in_plan || []).map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(S.agent.why(h))}</span>`).join("");
+  let hzList = r.hazards_in_plan || [];
+  if (status === "NO_GO") {   // a NO-GO says which rule fails and how long the best safe stretch is, against what the task needs
+    const main = hzList.find((h) => h.variable !== "work_hours") || hzList[0];
+    if (main) { facts.unshift([t("fails"), esc(failLine(main)), "wide"]); hzList = hzList.filter((h) => h !== main); }
+    const ls = longestSafe(task, start, start + hzH * H);
+    facts.push([t("longest"), ls ? `${dayHm(ls.a)}–${localMid(ls.a) === localMid(ls.b) ? hm(ls.b) : dayHm(ls.b)} (${durTxt(ls.b - ls.a)}) · ${t("needs", { h: hours })}` : `${t("none")} · ${t("needs", { h: hours })}`, "wide"]);
+  }
+  const marginHtml = r.status === "NO_DATA" ? "" : `<p class="small" style="margin:6px 0 0;opacity:.85">${MarginText.lines(r, { pack: S.pack, task }).filter((l) => !(r.status === "GO" && r.plan_margin === undefined && /: none$/.test(l) && /^Margin/.test(l))).map(esc).join("<br>")}</p>`;   // margin + time at risk, from the same assess() result
+  const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(failLine(h))}</span>`).join("");
   const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${esc(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
-  $("#verdict").innerHTML = `<div class="verdict ${status}">
+  $("#verdictTop").innerHTML = `<div class="verdict ${status}">
       <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
       <p class="vtext">${esc(txt)}</p>
-      ${facts.length ? `<div class="facts">${facts.map(([a, b]) => `<div class="fact"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
+      ${marginHtml}
+      ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
       <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
       <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
-      <div class="human">${t("human")}</div></div>
+      <div class="human">${t("human")}</div></div>`;
+  $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
+    <div class="legend"><span><i style="background:var(--go)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
+    <p class="small" style="margin:6px 0 0">${t("lgNote")}</p></div>
     <div class="card">${condGrid(task, start, 24, [start, start + hours * H])}</div>`;
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
   renderMyOrders();
@@ -1058,7 +1148,8 @@ function renderNav() {
   if (isTech() && S.view === "plan") S.view = "check";   // the manager view is not for technicians
   $("#nav").innerHTML = ["check", "ask", ...(isTech() ? [] : ["plan"]), "set"].map((v) => `<button data-v="${v}" ${v === S.view ? 'aria-current="page"' : ""}>${icon(v)}<span>${t(v)}</span></button>`).join("");
   document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
-  $("#speed").innerHTML = [[1, "1×"], [60, "60×"], [600, "600×"]].map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === S.speed}">${l}</button>`).join("");
+  $("#speed").title = t("spT");
+  $("#speed").innerHTML = `<span class="spl">${t("spL")}</span>` + [[1, "1×", "sp1"], [60, "60×", "sp60"], [600, "600×", "sp600"]].map(([v, l, k]) => `<button data-s="${v}" aria-pressed="${v === S.speed}" title="${esc(t(k))}" aria-label="${esc(t(k))}">${l}</button>`).join("");
   document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => { S.speed = +b.dataset.s; renderNav(); }));
 }
 function renderAll() {
