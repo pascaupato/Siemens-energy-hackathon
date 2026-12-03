@@ -52,10 +52,19 @@ header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { strok
 .alert .t { flex: 1; } .alert button { border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; background: rgba(255,255,255,.9); color: #111; }
 .job { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
 .job .t { flex: 1; font-size: 15px; }
-#gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left, 0px)); }
+#gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; align-items: safe center; overflow-y: auto; padding: max(16px, env(safe-area-inset-left, 0px)); }
 #gate[hidden] { display: none; }
 #gate .gbox { width: min(360px, 100%); display: grid; gap: 12px; }
-#gate .gtitle { font-family: var(--fc); font-size: 30px; font-weight: 700; letter-spacing: .02em; color: #33CCCC; }
+#gate .ghero { display: grid; justify-items: center; gap: 10px; text-align: center; margin-bottom: 20px; }
+#gate .gicon { display: block; width: 88px; height: 88px; }
+#gate .gtitle { font-family: var(--fc); font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: .02em; color: #33CCCC; }
+#gate .gtag { margin: 0; font-size: 17px; line-height: 1.35; color: var(--top-ink); opacity: .85; max-width: 30ch; }
+#gate label { margin-top: 4px; font-weight: 600; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--rise, 16px)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #gate .gbox { animation: rise-in .4s cubic-bezier(.2, .7, .2, 1) both; }
+  .verdict { --rise: 8px; animation: rise-in .3s cubic-bezier(.2, .7, .2, 1) both; }   /* replays on every render: the verdict is rebuilt each time */
+}
 #gate input { padding: 14px; border-radius: 12px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 18px; }
 #gate .m { color: #a9bac4; min-height: 1.2em; margin: 0; }
 .big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
@@ -180,7 +189,11 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <body>
 <div id="gate" hidden>
   <div class="gbox">
-    <div class="gtitle">Field Safety Assistant</div>
+    <div class="ghero">
+      <svg class="gicon" width="88" height="88" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#33CCCC"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#33CCCC" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#33CCCC"/></svg>
+      <div class="gtitle">Field Safety Assistant</div>
+      <p class="gtag">Decisión de seguridad en campo, con o sin cobertura.</p>
+    </div>
     <label for="gKey" id="gKeyL"></label>
     <input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="big" id="gGo"></button>
