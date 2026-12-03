@@ -41,6 +41,13 @@ header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { strok
 .grow { flex: 1; min-width: 0; }
 .clock { text-align: right; font: 700 22px/1 var(--fc); }
 .clock small { display: block; font: 400 12px var(--f); opacity: .7; }
+/* who is signed in: round face with a 1 px hairline ring, no shadow */
+.avatar { display: block; flex: none; border-radius: 50%; border: 1px solid rgba(127, 140, 150, .55); box-sizing: border-box; }
+.who { display: flex; align-items: center; gap: 8px; padding: 2px 2px 2px 4px; margin-left: 2px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; min-height: 44px; }
+.who .nm { display: grid; line-height: 1.15; font-size: 13px; } .who .nm b { font-size: 14px; } .who .nm .rest { opacity: .75; white-space: nowrap; }
+.who .avatar { border-color: rgba(255, 255, 255, .45); }
+@media (max-width: 520px) { .who .nm .rest { display: none; } .who .nm b { font-size: 13px; } .who { gap: 6px; }
+  header .wrap { gap: 8px; } body:has(#who:not([hidden])) .brand { font-size: 17px; white-space: nowrap; } body:has(#who:not([hidden])) .clock { font-size: 19px; } }
 /* status bubble: signal, data age, demo speed. Right side, light grey, hides while scrolling down */
 #status { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 19; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
   background: #E9EDF0; color: #1B262E; border-radius: 16px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .25s, opacity .25s; }
@@ -352,6 +359,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 /* demo user switch: one tap per user (gate and Settings) */
 .gusers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .gusers .ubtn { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 52px; border-radius: 6px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 16px; }
+.gusers .ubtn { grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; } .gusers .ubtn > span { display: grid; gap: 2px; }
 .gusers .ubtn small { opacity: .75; font-size: 12px; } .gusers .ubtn[aria-pressed="true"] { border-color: #33CCCC; }
 .gusers.set { grid-column: 1 / -1; } .gusers.set .ubtn { background: var(--card); color: var(--ink); border-color: var(--line); }
 .gusers.set .ubtn[aria-pressed="true"] { border-color: var(--ink); }
@@ -378,6 +386,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#5CB8FF"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#EAF2F6" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#EAF2F6"/></svg>
     <div class="grow"><div class="brand">Field Safety Assistant</div><div class="site" id="site"></div></div>
     <div class="clock" id="clock">--:--<small id="clockday"></small></div>
+    <button class="who" id="who" type="button" hidden></button>
   </div>
 </header>
 <div id="status" class="chips">
@@ -490,6 +499,7 @@ var Engine = RowEngine.make({
 <script src="cards.js"></script>
 <script src="refine.js"></script>
 <script src="tower.js"></script>
+<script src="avatars.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -733,6 +743,7 @@ function renderTop() {
   $("#age").classList.toggle("warn", a.h > 1 || !online());
   document.body.classList.toggle("vcheck", S.view === "check");
   renderVstat();
+  renderWho();
   document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
   document.documentElement.style.setProperty("--jb", $("#jobbar").offsetHeight + "px");
   document.documentElement.style.setProperty("--navh", $("nav").offsetHeight + "px");
@@ -1715,7 +1726,17 @@ function showGate() {
 }
 /* Demo user switch (server FSA_DEMO_LOGIN, on in start.sh): once the site manager has signed in on this device,
    /api/demo-users gives every user's key; switching user is then one tap here and in Settings. Off: 404, keys as before. */
-const userButtons = (users) => users.map((u) => `<button class="ubtn" data-k="${esc(u.key)}" aria-pressed="${!!(S.me && S.me.id === u.id)}"><b>${esc(u.name)}</b><small>${esc(t(u.role === "manager" ? "roleMgr" : "roleTech"))}</small></button>`).join("");
+const userButtons = (users) => users.map((u) => `<button class="ubtn" data-k="${esc(u.key)}" aria-pressed="${!!(S.me && S.me.id === u.id)}">${Avatars.svg(u.id, 36)}<span><b>${esc(u.name)}</b><small>${esc(t(u.role === "manager" ? "roleMgr" : "roleTech"))}</small></span></button>`).join("");
+/* header, top right next to the clock: who is signed in (face + "Ana · Technician"; on a phone face + first name).
+   Tapping it opens Settings at "Switch user". */
+function renderWho() {
+  const el = $("#who"); if (!el) return;
+  if (!S.me) { el.hidden = true; el.innerHTML = ""; return; }
+  const role = S.me.role === "manager" ? "" : t("roleTech"), cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  el.hidden = false;
+  el.innerHTML = `${Avatars.svg(S.me.id, 28)}<span class="nm"><b>${esc(String(S.me.name).split(" ")[0])}</b><span class="rest">${esc(String(S.me.name).split(" ").slice(1).join(" "))}${role ? " · " + esc(cap(role)) : ""}</span></span>`;
+  el.setAttribute("aria-label", `${S.me.name}${role ? ", " + role : ""}. ${t("switchU")}`);
+}
 function wireUsers(box) { box.querySelectorAll(".ubtn").forEach((b) => (b.onclick = () => login(b.dataset.k))); }
 async function loadDemoUsers(key) {
   try {
@@ -1823,6 +1844,7 @@ setInterval(() => {
 }, 1000);
 $("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); if (S.view === "check") renderCheck(); if (S.view === "ask") renderAI(); if (online() && S.key) syncServer().then(renderTop); };
 $("#time").onchange = (e) => { S.time = e.target.value; renderCheck(); };
+$("#who").onclick = () => { go("set"); const u = $("#sUsers"); if (u) u.scrollIntoView({ block: "center" }); };   // the header face opens "Switch user"
 $("#hm").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.max(task.min_hours, (S.hours || task.min_hours) - 1); renderCheck(); };
 $("#hp").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.min(24, (S.hours || task.min_hours) + 1); renderCheck(); };
 bc && (bc.onmessage = (e) => onCall(e.data));
