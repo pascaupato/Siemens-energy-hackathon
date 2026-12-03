@@ -56,12 +56,14 @@ def run(pieces, lang="en"):
 
 out, (text, g) = run(["DEL", "AY: wait ", "until 08:", "30 UTC.", " Gusts hit 3", "0.5 m/s. Then"])
 check(out == ["DELAY: wait until 08:30 UTC."] and g == "numbers", "a split sentence is joined; one with a new number is dropped")
-out, (text, g) = run(["Wind is fine. ", "Start at 08:30 UTC.", "\nThird sentence is cut."])
-check(out == ["Wind is fine.", "Start at 08:30 UTC."] and g is None, "at most 2 sentences, newline ends a sentence")
+out, (text, g) = run(["Gusts are too high. ", "Start at 08:30 UTC.", "\nThird sentence is cut."])
+check(out == ["Gusts are too high.", "Start at 08:30 UTC."] and g is None, "at most 2 sentences, newline ends a sentence")
+out, (text, g) = run(["The rain ", "stops soon. Start at ", "08:30 UTC."])
+check(out == ["Start at 08:30 UTC."] and g == "cause", "cause guard per sentence in the stream (rain is not the cause)")
 out, (text, g) = run(["It is GO now."])
-check(out == [agent.LEAD["en"]] and g == "verdict", "a verdict the cards do not show -> fixed lead")
+check(out == [agent.fallback_text(cards, "en")] and g == "verdict", "a verdict the cards do not show -> fixed lead")
 out, (text, g) = run(["Check the ", "gusts at 9.3"])
-check(out == [agent.LEAD["en"]] and g == "numbers", "the unfinished last piece is judged too (9.3 not in the cards)")
+check(out == [agent.fallback_text(cards, "en")] and g == "numbers", "the unfinished last piece is judged too (9.3 not in the cards)")
 
 # ---- 2. HTTP: event order and content
 srv = server.Server(("127.0.0.1", 0), server.H)

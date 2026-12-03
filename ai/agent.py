@@ -21,7 +21,7 @@ import json
 import os
 import re
 
-from ai import cards as C, fast, providers, safety
+from ai import cards as C, cause, fast, providers, safety
 from ai.tools import TOOLS, Context, ToolError, run_tool
 
 MAX_STEPS = 6                 # model rounds per request
@@ -184,21 +184,47 @@ def allowed_numbers(cards: list, extra: str = "") -> set[str]:
     return out
 
 
+def fallback_text(cards: list, lang: str | None) -> str:
+    """When no model sentence survives: the fixed sentence of the verdict (ai/cause.template), else a short lead."""
+    return cause.template(cards, lang) or LEAD.get(lang or "en", LEAD["en"])
+
+
+class SentenceGuard:
+    """Judges one sentence of the text that goes with the cards. Returns None (keep) or the guard name:
+    numbers  a number the cards (or the user) do not show;  verdict  a verdict word the cards do not show;
+    cause    a weather variable the cards do not give as the cause (ai/cause.py; GO: none may be named)."""
+
+    def __init__(self, cards: list, messages: list[dict]):
+        self.ok = allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
+        self.shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
+        self.causes = cause.allowed(cards)
+
+    def __call__(self, sentence: str) -> str | None:
+        if not numbers(sentence) <= self.ok:
+            return "numbers"
+        if not verdicts(sentence) <= self.shown:
+            return "verdict"
+        if not cause.named(sentence) <= self.causes:
+            return "cause"
+        return None
+
+
 def card_guard(text: str | None, cards: list, messages: list[dict], lang: str | None) -> tuple[str, str | None]:
-    """The text that goes with cards: every sentence with a number that is not in the cards (or in what the user
-    wrote) is removed, and any verdict word must be a verdict the cards show. Nothing left -> a fixed short lead."""
-    lead = LEAD.get(lang or "en", LEAD["en"])
+    """The text that goes with cards, sentence by sentence through SentenceGuard; a failing sentence is removed.
+    Nothing left -> the fixed sentence of the verdict (fallback_text)."""
     if not text:
-        return lead, "no_answer"
-    shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
-    if not verdicts(text) <= shown:
-        return lead, "verdict"
-    ok = allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
-    keep = [x for x in _SENT.split(text.strip()) if numbers(x) <= ok]
+        return fallback_text(cards, lang), "no_answer"
+    judge, keep, g = SentenceGuard(cards, messages), [], None
+    for x in _SENT.split(text.strip()):
+        why = judge(x)
+        if why:
+            g = g or why
+        else:
+            keep.append(x)
     out = " ".join(keep).strip()
     if not out:
-        return lead, "numbers"
-    return out, ("numbers" if out != text.strip() else None)
+        return fallback_text(cards, lang), g or "no_answer"
+    return out, g
 
 
 def _finish(text, g, trace, ctx: Context, lang: str | None, msgs: list[dict] | None = None):
@@ -206,7 +232,7 @@ def _finish(text, g, trace, ctx: Context, lang: str | None, msgs: list[dict] | N
     when it was already replaced (g), a short lead instead of the long English template (the cards carry the data)."""
     cards = C.build(trace, ctx)
     if cards and g:
-        text = LEAD.get(lang or "en", LEAD["en"])
+        text = fallback_text(cards, lang)
     elif cards:
         text, g = card_guard(text, cards, msgs or [], lang)
     return text, g, cards

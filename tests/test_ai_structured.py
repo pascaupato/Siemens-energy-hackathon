@@ -77,8 +77,32 @@ txt = "Wait until 08:30 UTC before lifting. Gusts will hit 17.9 m/s at noon."
 g_text, g = agent.card_guard(txt, cards, [{"role": "user", "content": "crane now?"}], "en")
 check(g_text == "Wait until 08:30 UTC before lifting." and g == "numbers", "a sentence with a number not in the cards is removed")
 check(agent.card_guard("Wait until 08:30 UTC.", cards, [], "en") == ("Wait until 08:30 UTC.", None), "card numbers pass")
-check(agent.card_guard("It is GO, lift now.", cards, [], "es") == (agent.LEAD["es"], "verdict"), "another verdict -> fixed lead")
-check(agent.card_guard("Gusts 99 m/s.", cards, [], "de") == (agent.LEAD["de"], "numbers"), "nothing left -> fixed lead (DE)")
+check(agent.card_guard("It is GO, lift now.", cards, [], "es") == (agent.fallback_text(cards, "es"), "verdict"), "another verdict -> fixed sentence")
+check(agent.card_guard("Gusts 99 m/s.", cards, [], "de") == (agent.fallback_text(cards, "de"), "numbers"), "nothing left -> fixed sentence (DE)")
+
+# ---- 3b. cause guard: the text may name only the cause the cards give (crane at 08:00: DELAY, cause wind_gust)
+cg = lambda t, l="en", cs=cards: agent.card_guard(t, cs, [], l)
+check(cg("Rain is the problem. Wait until 08:30 UTC.") == ("Wait until 08:30 UTC.", "cause"), "wrong cause (rain) dropped")
+check(cg("The wind is too strong.")[1] == "cause", "wind is not gusts: dropped")
+check(cg("Lightning risk. Visibility is poor.") == (agent.fallback_text(cards, "en"), "cause"), "all wrong -> template")
+for t, l in (("Gusts are over the limit until 08:30 UTC.", "en"), ("Las rachas de viento superan el límite hasta las 08:30 UTC.", "es"),
+             ("Die Böen liegen bis 08:30 UTC über dem Grenzwert.", "de"), ("Windböen bis 08:30 UTC.", "de"), ("Las ráfagas bajan a las 08:30 UTC.", "es")):
+    check(cg(t, l) == (t, None), f"the right cause passes ({l}): {t}")
+for t, l in (("Mañana llueve.", "es"), ("Es gibt Regen.", "de"), ("Hay riesgo de tormenta.", "es"), ("Kein Eis.", "de")):
+    check(cg(t, l)[1] == "cause", f"wrong cause dropped ({l}): {t}")
+go = next(C.job_cards("inspection", T.step_time(T.step_index(NOW) + k).isoformat(), ctx()) for k in range(0, 60)
+          if C.job_cards("inspection", T.step_time(T.step_index(NOW) + k).isoformat(), ctx())[0]["status"] == "GO")
+check(cg("Wind is low, go ahead.", "en", go)[1] == "cause" and cg("Sin problemas con la lluvia.", "es", go)[1] == "cause",
+      "GO: naming any weather variable is dropped")
+check(cg("You can start now, all limits hold.", "en", go) == ("You can start now, all limits hold.", None), "GO without a variable passes")
+check(agent.fallback_text(go, "en").startswith("GO: all limits hold for the whole window") and "UTC" in agent.fallback_text(go, "de"),
+      "GO template from the card window")
+check(agent.fallback_text(cards, "es") == "ESPERAR: las rachas por encima del límite. Primer inicio a las 08:30 UTC.", "DELAY template (ES)")
+check(agent.fallback_text(far, "de") == "KEINE DATEN: für diese Zeit gibt es keine Vorhersage.", "NO_DATA template (DE)")
+wcard = C.build([{"name": "weather", "output": T.weather({"variables": ["precipitation"]}, ctx())}], ctx())
+check(cg("Rain stays low.", "en", wcard) == ("Rain stays low.", None) and cg("Gusts too.", "en", wcard)[1] == "cause",
+      "weather card: the variables asked about may be named, others not")
+check("the cause is wind_gust" in fast.cause.hint(cards) and "Do not name any weather variable" in fast.cause.hint(go), "the prompt names the cause")
 worst = [r for r in cards[1]["rows"] if r["variable"] == "wind_gust"][0]["worst"]
 check(agent.card_guard(f"Gusts reach {round(worst, 1)} m/s.", cards, [], "en")[1] is None, "the shown (rounded) worst value passes")
 

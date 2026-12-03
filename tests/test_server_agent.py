@@ -67,8 +67,8 @@ check("2025-02-22T06:00:00" in p.system, "system prompt carries now")
 p = Scripted([[("check_job", {"job": "crane", "start": "2025-02-22T08:00:00Z"})], "DELAY, wind will be 9.3 m/s."])
 r = agent.reply(ASK, ctx, p)
 check(r["guard"] == "numbers" and "9.3" not in r["message"]["content"], "invented number replaced")
-check(r["message"]["content"] == agent.LEAD["en"] and r["cards"][0]["status"] == "DELAY" and r["cards"][0]["earliest_start"] == "2025-02-22T08:30Z",
-      "replaced text -> short lead; the verdict card carries DELAY + earliest start")
+check(r["message"]["content"] == agent.fallback_text(r["cards"], "en") == "DELAY: gusts over the limit. Earliest start 08:30 UTC." and r["cards"][0]["status"] == "DELAY" and r["cards"][0]["earliest_start"] == "2025-02-22T08:30Z",
+      "replaced text -> the fixed DELAY sentence from the card; the verdict card carries DELAY + earliest start")
 
 # 3. a verdict the checker did not give -> template
 p = Scripted([[("check_job", {"job": "crane", "start": "2025-02-22T08:00:00Z"})], "GO, go ahead."])

@@ -18,7 +18,7 @@ import re
 import threading
 import unicodedata
 
-from ai import cards as C
+from ai import cards as C, cause
 from ai.tools import Context, ToolError, _specs, iso, run_tool, step_index, step_time
 
 MAX_TOKENS = 80
@@ -30,7 +30,8 @@ NARRATE = """You write for a wind-farm field technician (not a computer expert).
 below: the safety verdict, the limits table, other windows or the weather. The verdict comes from the checker and is \
 final; you never decide or change it. Safety first.
 Write 1 or 2 short, plain sentences in {lang}: what the verdict means for the job and the next step. No lists, no \
-tables, no markdown. Use ONLY numbers and times that appear in the cards (times as HH:MM UTC). Do not add numbers."""
+tables, no markdown. Use ONLY numbers and times that appear in the cards (times as HH:MM UTC). Do not add numbers. \
+Name only the cause given below; never name another weather variable."""
 
 SYN = {   # extra words per job (the names in config/jobs/ are matched too)
     "crane": ["crane", "grua", "kran"],
@@ -139,11 +140,11 @@ def narrate(p, cards: list, question: str, lang: str | None, messages: list[dict
     """One short model call over the cards, then agent.card_guard. A model error -> the fixed lead (cards stay)."""
     from ai import agent
     system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question"))
-    user = f"Question: {question}\nCards: {compact(cards)}"
+    user = f"Question: {question}\n{cause.hint(cards)}\nCards: {compact(cards)}"
     try:
         text = p.say(system, user, MAX_TOKENS)
     except Exception:  # noqa: BLE001  the cards carry the answer; the sentence is only wording
-        return agent.LEAD.get(lang or "en", agent.LEAD["en"]), "model_error"
+        return agent.fallback_text(cards, lang), "model_error"
     return agent.card_guard(agent.short(text), cards, messages, lang)
 
 
@@ -183,20 +184,16 @@ def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | Non
     number the cards do not show, or a verdict they do not show, is dropped. Returns (via StopIteration.value)
     (text, guard name or None)."""
     from ai import agent
-    ok = agent.allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
-    shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
-    out, g, buf = [], None, ""
+    sentence_guard, out, g, buf = agent.SentenceGuard(cards, messages), [], None, ""
 
     def judge(sentence):
         nonlocal g
         s = sentence.strip().lstrip("#*-•|> ").strip()
         if not s:
             return None
-        if not agent.numbers(s) <= ok:
-            g = g or "numbers"
-            return None
-        if not agent.verdicts(s) <= shown:
-            g = "verdict"
+        why = sentence_guard(s)
+        if why:
+            g = g or why
             return None
         return s
 
@@ -223,7 +220,7 @@ def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | Non
             out.append(s)
             yield s
     if not out:
-        lead = agent.LEAD.get(lang or "en", agent.LEAD["en"])
+        lead = agent.fallback_text(cards, lang)
         out.append(lead)
         g = g or "no_answer"
         yield lead
@@ -254,7 +251,7 @@ def answer_stream(question: str, ctx: Context, p, lang: str | None, messages: li
         return
     yield "cards", cards
     system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question"))
-    user = f"Question: {question}\nCards: {compact(cards)}"
+    user = f"Question: {question}\n{cause.hint(cards)}\nCards: {compact(cards)}"
     pieces = p.say_stream(system, user, MAX_TOKENS) if hasattr(p, "say_stream") else iter([p.say(system, user, MAX_TOKENS)])
     gen = guarded_sentences(pieces, cards, messages, lang)
     while True:
