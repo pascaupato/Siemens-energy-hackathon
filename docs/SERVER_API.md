@@ -105,6 +105,10 @@ Times in cards are `YYYY-MM-DDTHH:MMZ` (UTC).
 
 `FSA_FAST=0` turns the fast path off.
 
+### `POST /api/refine/stream`: rules → AI (server-sent events)
+
+Body `{question, rules_text, card, cards, now, site, lang}`. `card` is the phone's card request: `{kind: "job", task, start}` or `{kind: "weather", from, hours?, variables?, task?}` (`task` = the job whose limits apply to a weather answer); `cards` are the cards the phone already shows. The server rebuilds the cards with its own checker; if they differ from the phone's, **the server's win** (event `cards` carries `{cards, mismatch: true}`) and the difference is logged. Then the model writes 2–4 short sentences to the worker's actual concern (`delta` events), with the same guards as chat plus the limit-claim guard ("over / within the limit" and "wait" / "you can work" must match the data, clause by clause). `done` = `{text, guard, mismatch, path: "rules+ai", provider, model}`. No model → 503 JSON, and the phone keeps its rules answer; the phone gives up after 20 s.
+
 ### `POST /api/chat/stream`, `POST /api/explain/stream` (server-sent events)
 
 Same bodies as `/api/chat` and `/api/explain`. The answer is `text/event-stream`:

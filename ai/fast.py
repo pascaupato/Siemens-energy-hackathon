@@ -184,12 +184,13 @@ def answer(question: str, ctx: Context, p, lang: str | None, messages: list[dict
 _END = re.compile(r"[.!?](?=\s)|\n")
 
 
-def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | None, max_sentences: int = 2):
+def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | None, max_sentences: int = 2,
+                      facts: dict | None = None):
     """Text pieces as the model writes them -> whole sentences that pass the guard, one at a time. A sentence with a
     number the cards do not show, or a verdict they do not show, is dropped. Returns (via StopIteration.value)
     (text, guard name or None)."""
     from ai import agent
-    sentence_guard, out, g, buf = agent.SentenceGuard(cards, messages), [], None, ""
+    sentence_guard, out, g, buf = agent.SentenceGuard(cards, messages, facts), [], None, ""
 
     def judge(sentence):
         nonlocal g
@@ -272,3 +273,103 @@ def answer_stream(question: str, ctx: Context, p, lang: str | None, messages: li
                 CACHE.clear()
             CACHE[key] = out
     yield "done", {"text": text, "guard": g, "intent": intent, "path": "fast", "cached": False}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Rules -> AI (POST /api/refine/stream). The phone's rules answered at once with their cards; with signal the phone
+# sends that answer here. The server rebuilds the cards with its own checker (for safety the server's cards win; a
+# difference is logged), then the model writes a fuller answer (2-4 sentences) to the worker's actual concern.
+# The same guards: numbers and verdicts only from the cards, only the cards' cause, never working hours.
+REFINE = """You write for a wind-farm field technician (not a computer expert) who asked the question below. The app \
+already shows the cards: the safety verdict, the limits table or the weather table. The verdict comes from the checker \
+and is final; you never decide or change it. Safety first.
+Write 2 to 4 short, plain, friendly sentences in {lang} that answer the worker's actual concern (for example "am I \
+imagining it?" or "can I work today?"): say whether the data backs it, what it means for the job, and the next step. \
+No lists, no tables, no markdown, no greeting. Use ONLY numbers and times that appear in the cards (times as HH:MM \
+UTC); do not add or round numbers. Name only the cause given below; never name working hours."""
+REFINE_TOKENS, REFINE_SENTENCES = 160, 4
+LOG: list = []                                            # card mismatches (phone vs server), newest last
+
+
+def intent_of(req: dict) -> dict:
+    """The phone's card request -> a server intent. job: {kind, task, start}; weather: {kind, from, hours, variables}."""
+    k = (req or {}).get("kind")
+    if k == "job" and req.get("task") and req.get("start") is not None:
+        return {"kind": "job", "job": req["task"], "start": _ms_iso(req["start"])}
+    if k == "weather" and req.get("from") is not None:
+        a = _ms_iso(req["from"])
+        out = {"kind": "weather", "from": a, "step": "10m" if req.get("step") in ("10m", "10min") else "1h",
+               "variables": req.get("variables") or None}
+        if req.get("hours"):
+            out["to"] = iso(step_time(step_index(a) + int(round(float(req["hours"]) * 6))))
+        return out
+    raise ValueError("card: {kind: 'job', task, start} or {kind: 'weather', from, hours?, variables?}")
+
+
+def _ms_iso(x) -> str:
+    if isinstance(x, (int, float)):
+        return iso(dt.datetime.fromtimestamp(x / 1000, dt.timezone.utc))
+    return iso(step_time(step_index(str(x))))
+
+
+def _run_refine(intent: dict, ctx: Context) -> list[dict]:
+    if intent["kind"] == "job":
+        return run(intent, ctx)
+    args = {k: intent[k] for k in ("from", "to", "step") if intent.get(k)}
+    if intent.get("variables"):
+        args["variables"] = intent["variables"]
+    try:
+        return [{"name": "weather", "input": args, "output": run_tool("weather", args, ctx)}]
+    except ToolError as e:
+        return [{"name": "weather", "input": args, "error": str(e)}]
+
+
+def refine_stream(question: str, rules_text: str, req: dict, phone_cards, ctx: Context, p, lang: str | None,
+                  messages: list[dict] | None = None):
+    """Events: ("cards", {cards, mismatch}) at once, ("delta", sentence)..., ("done", {text, guard, mismatch, path})."""
+    intent = intent_of(req)
+    if intent["kind"] == "job" and intent["job"] not in _specs(ctx):
+        raise ValueError(f"unknown job {intent['job']!r}")
+    cards = C.build(_run_refine(intent, ctx), ctx)
+    if not cards:
+        raise ValueError("no cards for that request")
+    mismatch = phone_cards is not None and json.dumps(phone_cards, sort_keys=True) != json.dumps(cards, sort_keys=True)
+    if mismatch:                                          # the server's cards win; keep a trace of the difference
+        with _LOCK:
+            LOG.append({"site": ctx.site, "now": ctx.now, "intent": intent, "phone": phone_cards, "server": cards})
+            del LOG[:-50]
+        import sys
+        sys.stderr.write(f"refine: phone cards != server cards for {json.dumps(intent)}; sending the server's\n")
+    yield "cards", {"cards": cards, "mismatch": mismatch}
+    messages = messages or [{"role": "user", "content": question}]
+    job = req.get("task") if req.get("task") in _specs(ctx) else None
+    facts = cause.limit_facts(cards, _specs(ctx)[job]["conditions"] if job else None)
+    fact_txt = "; ".join(f"{v}: {'WITHIN' if ok else 'OVER'} the {job or 'job'} limit" for v, ok in facts.items())
+    key = ("refine", ctx.site, ctx.now, ctx.role, json.dumps(intent, sort_keys=True), question.strip().lower(), lang,
+           p.name, getattr(p, "model", None))
+    with _LOCK:
+        hit = CACHE.get(key)
+    if hit and not mismatch:
+        yield "delta", hit["text"]
+        yield "done", {"text": hit["text"], "guard": hit["guard"], "mismatch": False, "path": "rules+ai", "cached": True,
+                       "provider": p.name, "model": getattr(p, "model", None)}
+        return
+    system = REFINE.format(lang=LANG_NAMES.get(lang or "", "the language of the question")) + GLOSSARY.get(lang or "", "")
+    user = (f"Question: {question}\nThe phone's quick answer (rules): {rules_text}\n{cause.hint(cards)}\n"
+            + (f"Facts from the data (do not contradict them): {fact_txt}.\n" if fact_txt else "")
+            + f"Cards: {compact(cards)}")
+    pieces = p.say_stream(system, user, REFINE_TOKENS) if hasattr(p, "say_stream") else iter([p.say(system, user, REFINE_TOKENS)])
+    gen = guarded_sentences(pieces, cards, messages, lang, REFINE_SENTENCES, facts or None)
+    while True:
+        try:
+            yield "delta", next(gen)
+        except StopIteration as stop:
+            text, g = stop.value
+            break
+    if g != "model_error":
+        with _LOCK:
+            if len(CACHE) > 500:
+                CACHE.clear()
+            CACHE[key] = {"text": text, "guard": g}
+    yield "done", {"text": text, "guard": g, "mismatch": mismatch, "path": "rules+ai", "cached": False,
+                   "provider": p.name, "model": getattr(p, "model", None)}

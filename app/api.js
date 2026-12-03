@@ -158,8 +158,13 @@
     /** POST as server-sent events (fetch + ReadableStream; EventSource is GET-only). onEvent(name, data) for
         "cards" (at once), "delta" (one guarded sentence) and "done". Resolves {cards, text, guard, path}. Throws on an
         HTTP error, an "error" event or a stream that ends before "done": the caller then uses chat()/explain(). */
-    async function sse(path, body, onEvent) {
-      const r = await fetchFn(path, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+    async function sse(path, body, onEvent, timeoutMs) {
+      const ac = timeoutMs && typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;   // too slow: the caller keeps what it has
+      try { return await sseRun(path, body, onEvent, ac); } finally { if (timer) clearTimeout(timer); }
+    }
+    async function sseRun(path, body, onEvent, ac) {
+      const r = await fetchFn(path, { method: "POST", headers: headers(), body: JSON.stringify(body), ...(ac ? { signal: ac.signal } : {}) });
       const type = (r.headers && r.headers.get && r.headers.get("Content-Type")) || "";
       if (!r.ok || !r.body || !/event-stream/.test(type)) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
       const rd = r.body.getReader(), dec = new TextDecoder(), out = { cards: [], text: "" };
@@ -193,7 +198,14 @@
       return sse("api/explain/stream", { site: q.site, now: q.now, job, start: new Date(startMs).toISOString(), lang }, onEvent);
     }
 
-    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, chatStream, explain, explainStream, rows, ageMin, reasons, weather, weatherSeries };
+    /** Rules -> AI: the phone's rules answer (text + the card request + its cards) for the server model to make fuller.
+        Events as sse(); "cards" carries {cards, mismatch} (the server's cards win). 20 s, then it throws. */
+    function refineStream(question, rulesText, card, cards, extra, onEvent, timeoutMs = 20000) {
+      const q = query();
+      return sse("api/refine/stream", { site: q.site, now: q.now, question, rules_text: rulesText, card, cards, ...(extra || {}) }, onEvent, timeoutMs);
+    }
+
+    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, chatStream, explain, explainStream, refineStream, rows, ageMin, reasons, weather, weatherSeries };
   }
 
   return { create, verdict, startWindows, STEP_MS, HOURS, HORIZON };

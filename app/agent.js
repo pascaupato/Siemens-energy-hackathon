@@ -519,7 +519,12 @@
     // conditions_now also says which weather card to show (app/cards.js): the variable asked about, or all of them
     { const cn = tools.conditions_now; tools.conditions_now = (it, now) => {
       const o = cn(it, now), VAR = { temperature: "temperature", wind: "wind_gust", rain: "precipitation", lightning: "lightning", humidity: "humidity" }[it.topic];
-      return Object.assign(o, { card: { kind: "weather", from: now, variables: VAR === "wind_gust" ? ["wind_speed", "wind_gust"] : VAR ? [VAR] : null } });
+      // rows: "today" asked outside working hours (the eve at 17:00) = the next working block; otherwise the next 12 h
+      const [wa, wb] = E.workday(pack), [y, m, d] = E.localParts(now, tz), mid = E.localMidnight(y, m, d, tz);
+      const today = it.day === "today" || /\b(today|hoy|heute)\b/.test(String(it.norm || it.raw || "").toLowerCase());
+      let from = now, hours = 12;
+      if (today && wb - wa < 24 && (now < mid + wa * H || now >= mid + wb * H)) { from = now < mid + wa * H ? mid + wa * H : mid + 24 * H + wa * H; hours = wb - wa; }
+      return Object.assign(o, { card: { kind: "weather", from, hours, variables: VAR === "wind_gust" ? ["wind_speed", "wind_gust"] : VAR ? [VAR] : null } });
     }; }
     const dayShort = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "short" }).format(new Date(ms));
 

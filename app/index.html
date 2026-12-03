@@ -299,6 +299,13 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .op { font-family: "JetBrains Mono", ui-monospace, monospace; font-feature-settings: "calt" 1, "liga" 1; font-variant-ligatures: contextual common-ligatures; font-size: .92em; letter-spacing: 0; }
 .unit { color: var(--mut); font-weight: inherit; }
 .status .unit, .cst .unit, .st .unit, .badge .unit { color: inherit; }
+.msg.refining .txt { opacity: .75; } .msg .by .rf { color: var(--mut); }
+/* chat weather table: header stays above the rows it scrolls over; time column compact and left, values right */
+.cards .vg { border-radius: 6px; }
+.cards .vg table { width: 100%; border-spacing: 0; }
+.cards .vg th { position: sticky; top: 0; z-index: 3; background: var(--card); box-shadow: inset 0 -1px 0 var(--line); vertical-align: bottom; padding: 6px 8px; }
+.cards .vg th:first-child, .cards .vg td.t { text-align: left; width: 1%; white-space: nowrap; left: 0; z-index: 4; }
+.cards .vg td { padding: 4px 8px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -431,6 +438,7 @@ var Engine = RowEngine.make({
 <script src="fmt.js"></script>
 <script src="details.js"></script>
 <script src="cards.js"></script>
+<script src="refine.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -538,9 +546,9 @@ Object.assign(UI.de, { abTitle: "Plan A / B des Teams · nächste {n} Tage", abH
 Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
-Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
-Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
-Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
+Object.assign(UI.en, { refining: "refining with AI…", byRulesAI: "rules + AI ({m})", srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
+Object.assign(UI.es, { refining: "afinando con IA…", byRulesAI: "reglas + IA ({m})", srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
+Object.assign(UI.de, { refining: "KI verfeinert…", byRulesAI: "Regeln + KI ({m})", srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
 Object.assign(UI.en, { scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
 Object.assign(UI.es, { scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
 Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
@@ -982,7 +990,7 @@ function addMsg(who, text, o = {}) {
   el.className = "msg " + who;
   let body = fx(text);
   if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${fx(st)}</span>` + fx(text.slice(st.length).replace(/^ — /, "")); }
-  el.innerHTML = body + cardsHtml(o.cards) + (who === "ai" && o.by ? `<span class="by">${fx(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  el.innerHTML = `<span class="txt">${body}</span>` + `<span class="cbox">${cardsHtml(o.cards)}</span>` + (who === "ai" && o.by ? `<span class="by">${fx(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
   wireCards(el);
   if (o.buttons) {
     const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "8px";
@@ -991,6 +999,29 @@ function addMsg(who, text, o = {}) {
   }
   $("#chat").appendChild(el);
   el.scrollIntoView({ block: "end", behavior: "smooth" });
+  return el;
+}
+/* Rules -> AI: with signal, the rules answer (shown at once, with its cards) goes to the server model, which writes a
+   fuller answer over the server's own cards (they win if they differ). Offline, 503, an error or 20 s: the rules
+   answer stays exactly as it is. */
+async function refine(el, q, r, cards, t0) {
+  if (!el || !r.card || !cards || !online() || !S.key || !S.api || !S.api.refineStream || typeof Refine === "undefined") return null;
+  const by = el.querySelector(".by"), txt = el.querySelector(".txt"), st = txt.querySelector(".st"), badge = st ? st.outerHTML : "", before = txt.innerHTML;
+  el.classList.add("refining"); if (by) by.insertAdjacentHTML("beforeend", `<span class="rf"> · ${esc(tA("refining"))}</span>`);
+  const card = { ...r.card, task: r.card.task || (r.intent && r.intent.task) || S.task };   // weather: the job whose limits apply
+  try {
+    const o = await Refine.run({ online: online(), key: S.key, api: S.api, q, rulesText: r.text, card, cards,
+      extra: { now: new Date(S.now).toISOString(), lang: S.agent.state.lang || S.lang },
+      onCards: (c) => { el.querySelector(".cbox").innerHTML = cardsHtml(c); wireCards(el); },   // the server's cards win
+      onText: (x) => { txt.innerHTML = badge + fx(x); } });
+    if (!o) { txt.innerHTML = before; return null; }                                           // the rules answer stays
+    txt.innerHTML = badge + fx(o.text);
+    if (by) by.innerHTML = fx(tA("byRulesAI", { m: o.provider || "AI" }) + " · " + ((performance.now() - t0) / 1000).toFixed(1) + " s");
+    const last = chat[chat.length - 1]; if (last && last.text === r.text) last.text = o.text;
+    return o;
+  } finally {
+    el.classList.remove("refining"); const rf = el.querySelector(".rf"); if (rf) rf.remove();
+  }
 }
 /* Standard cards (app/cards.js): the same widget whoever answered: server model, rules on the phone, no signal. */
 function cardsHtml(cards) { return cards && cards.length && typeof Cards !== "undefined" ? `<div class="cards">${Cards.html(cards, S.lang)}</div>` : ""; }
@@ -1002,7 +1033,7 @@ function localCards(c) {
   if (!c || typeof Cards === "undefined") return null;
   try {
     if (c.kind === "job" && S.pack.tasks[c.task]) return Cards.job(S.pack, c.task, c.start, { now: S.now, horizonH: 24 });
-    if (c.kind === "weather") return [Cards.weather(S.pack, c.from, { now: S.now, variables: c.variables || undefined })];
+    if (c.kind === "weather") return [Cards.weather(S.pack, c.from, { now: S.now, variables: c.variables || undefined, hours: c.hours || undefined })];
   } catch (e) { /* the text answer stays */ }
   return null;
 }
@@ -1074,7 +1105,10 @@ async function doAsk(text, fromButton) {
   } else if (r.intent.tool === "help" && !r.intent.greeting && !r.intent.badTime && !r.intent.date) {   // bad hour/date: show our own explanation
     const q = tA("q");
     addMsg("ai", tA("notUnderstood", { now: nowLine() }), { by: r.by, byLabel: r.byLabel, buttons: [[q[0], () => doAsk(q[0])], [q[2], () => doAsk(q[2])], [q[3], () => doAsk(q[3])]] });
-  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms, cards: localCards(r.card) });
+  } else {
+    const cards = localCards(r.card), el = addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms, cards });
+    refine(el, text, r, cards, t0);   // with signal the model makes it fuller; the cards stay
+  }
   say(r.text);
   renderJob();
   if (r.intent.task && r.intent.task !== S.task) { S.task = r.intent.task; renderTasks(); }
