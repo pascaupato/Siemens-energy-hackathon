@@ -37,7 +37,7 @@ header { background: var(--top); color: var(--top-ink); padding-top: env(safe-ar
 header .wrap { display: flex; align-items: center; gap: 10px; padding-block: 10px; }
 .brand { font: 700 20px/1 var(--fc); letter-spacing: .02em; }
 header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { stroke: #33CCCC; }   /* turbine icon: light petrol, readable on the dark top bar */
-.site { font-size: 13px; opacity: .75; line-height: 1.3; }   /* may wrap: the period must be read whole */
+.site { display: none; }   /* the scenario is in the right-edge signal panel (and the tab title) */   /* may wrap: the period must be read whole */
 .grow { flex: 1; min-width: 0; }
 .clock { text-align: right; font: 700 22px/1 var(--fc); }
 .clock small { display: block; font: 400 12px var(--f); opacity: .7; }
@@ -103,6 +103,7 @@ h2 { font: 700 15px var(--f); text-transform: uppercase; letter-spacing: .06em; 
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .seg { display: flex; background: var(--chip); border-radius: 12px; padding: 3px; }
 .seg button { border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; font-weight: 600; min-height: 44px; }
+.seg button { display: grid; justify-items: center; line-height: 1.15; } .seg button .ddate { font-size: 11px; font-weight: 400; color: var(--mut); }
 .seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
 input[type=time], select, .num { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 9px 10px; min-height: 48px; font-weight: 600; }
 .stepper { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -239,6 +240,11 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .tbar i { position: absolute; top: 0; bottom: 0; background: var(--nogo); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .45); }
 .tbar i.ok { background: var(--go); } .tbar i.nd { background: var(--chip); }
 .tbar b { position: absolute; top: 3px; bottom: 3px; border: 3px solid var(--ink); border-left-width: 6px; border-radius: 7px; }
+body.tech .tbar { touch-action: none; cursor: pointer; } body.tech .tbar b { cursor: grab; } body.tech .tbar b:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+body.tech #time { display: none; }   /* the technician picks the start on the bar (the job box) */
+.tbarw { position: relative; padding-top: 22px; margin-top: 6px; }
+.tbarw .tbar { margin-top: 0; }
+.tlab { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .tticks { display: flex; justify-content: space-between; font-size: 14px; color: var(--mut); margin-top: 4px; }
 /* condition grid: time = rows (scroll), one column per condition, each cell holds or fails */
 .vg { max-height: 62vh; overflow: auto; border-radius: 10px; margin-top: 10px; -webkit-overflow-scrolling: touch; }
@@ -282,6 +288,15 @@ body.vcheck #jobbar .job { display: none; }   /* on Check the verdict card carri
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 /* the scenario in use (chosen in Settings): one line, tap to change it */
 .period:empty { display: none; }
+/* technician: one screen. No bottom tabs; the chat sits under the verdict and the tower panel; Settings is a sheet
+   (signal panel > All settings) with a Back button */
+body.tech nav { display: none; }
+body.tech { padding-bottom: env(safe-area-inset-bottom); }
+body.tech:not(.vset) main section#v-ask { display: block; min-height: 0; padding-top: 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+body.tech #v-ask .chat { flex: none; }
+body.tech #v-ask .ask { bottom: env(safe-area-inset-bottom); }
+.setback { display: none; margin: 0 0 10px; } body.tech .setback { display: block; }
+#sigPanel .sigmore { display: flex; gap: 8px; margin-top: 8px; align-items: center; } #sigPanel .sigmore select { padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 13px; }
 /* on the tower (a div: main section is the view switch): the main block of Check while a job runs (hairline, no shadow; colour only on the countdown and badge) */
 .tower { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 14px; margin: 12px 0 10px; text-align: center; }
 .tower .tw-job { font: 700 24px/1.15 var(--fc); }
@@ -394,7 +409,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <span class="pill" id="age"></span>
   <span class="speed" id="speed" title="Demo clock speed"></span>
 </div>
-<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><div id="sigScen"></div><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button></div></div>
+<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><div id="sigScen"></div><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button><div class="sigmore"><select id="sigLang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select><button class="sim" id="sigSet" type="button"></button></div></div></div>
 <div id="jobbar"></div>
 
 <main class="wrap">
@@ -464,6 +479,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 
   <!-- SETTINGS -->
   <section id="v-set">
+    <p class="setback"><button class="big ghost" id="setBack" type="button" data-t="back"></button></p>
     <div class="card set" id="setCard"></div>
     <h2 data-t="thr"></h2>
     <div class="card"><table class="th" id="thr"></table><p class="small" data-t="thrNote"></p></div>
@@ -499,6 +515,7 @@ var Engine = RowEngine.make({
 <script src="cards.js"></script>
 <script src="refine.js"></script>
 <script src="tower.js"></script>
+<script src="slider.js"></script>
 <script src="avatars.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
@@ -611,9 +628,9 @@ Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No slot
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco en 24 h", offDay: "Fuera de jornada", fromT: "{v} desde las {t}", whyHi: "{v} por encima del límite desde las {t} (llega a {x}, límite {l})", whyLo: "{v} por debajo del límite desde las {t} (baja a {x}, límite {l})", moreWhy: "+{n} más en Detalles", noRow: "Sin datos para esa hora. Conéctate para actualizar.", startBy: "Empezar antes de las {t}", nextWin: "Próxima ventana: {w}" });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein Fenster in 24 h", offDay: "Außerhalb der Arbeitszeit", fromT: "{v} ab {t}", whyHi: "{v} über dem Grenzwert ab {t} (bis {x}, Grenze {l})", whyLo: "{v} unter dem Grenzwert ab {t} (bis {x}, Grenze {l})", moreWhy: "+{n} weitere in Details", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren.", startBy: "Vor {t} beginnen", nextWin: "Nächstes Fenster: {w}" });
 Object.assign(UI.en, { limTxt: "limit {l}" });
-Object.assign(UI.en, { finished: "Finished job", twSince: "On the tower since {t}", twBy: "Come down by {t}", twNoGo: "NO-GO during the job: {c}" });
-Object.assign(UI.es, { finished: "Trabajo terminado", twSince: "En la torre desde las {t}", twBy: "Bajar antes de las {t}", twNoGo: "NO-GO durante el trabajo: {c}" });
-Object.assign(UI.de, { finished: "Arbeit beendet", twSince: "Auf der Anlage seit {t}", twBy: "Abstieg bis {t}", twNoGo: "NO-GO während der Arbeit: {c}" });
+Object.assign(UI.en, { timeL: "Job start time", back: "← Back", allSet: "All settings", finished: "Finished job", twSince: "On the tower since {t}", twBy: "Come down by {t}", twNoGo: "NO-GO during the job: {c}" });
+Object.assign(UI.es, { timeL: "Hora de inicio del trabajo", back: "← Volver", allSet: "Todos los ajustes", finished: "Trabajo terminado", twSince: "En la torre desde las {t}", twBy: "Bajar antes de las {t}", twNoGo: "NO-GO durante el trabajo: {c}" });
+Object.assign(UI.de, { timeL: "Arbeitsbeginn", back: "← Zurück", allSet: "Alle Einstellungen", finished: "Arbeit beendet", twSince: "Auf der Anlage seit {t}", twBy: "Abstieg bis {t}", twNoGo: "NO-GO während der Arbeit: {c}" });
 Object.assign(UI.es, { limTxt: "límite {l}" });
 Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { refining: "refining with AI…", byRulesAI: "rules + AI ({m})", srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
@@ -765,6 +782,7 @@ function renderSig() {
   $("#sigBar").setAttribute("aria-label", $("#sigT").textContent + ". " + age);
   $("#sigBar").setAttribute("aria-expanded", el.classList.contains("open") ? "true" : "false");
   $("#sigSim").textContent = (SIG_W[S.lang] || SIG_W.en)[S.simOffline ? 1 : 0];
+  $("#sigSet").textContent = t("allSet"); if (document.activeElement !== $("#sigLang")) $("#sigLang").value = S.lang;
 }
 (function wireSig() {
   const el = document.getElementById("sig"); if (!el) return;
@@ -774,6 +792,9 @@ function renderSig() {
   el.addEventListener("mouseleave", () => open(false));
   document.getElementById("sigBar").addEventListener("click", (e) => { e.stopPropagation(); open(!el.classList.contains("open"), true); });
   document.getElementById("sigSim").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("net").click(); open(true, true); });
+  document.getElementById("sigLang").addEventListener("click", (e) => e.stopPropagation());
+  document.getElementById("sigLang").addEventListener("change", (e) => { S.lang = e.target.value; ls.set("lang", S.lang); S.agent.setLang(S.lang); renderAll(); });
+  document.getElementById("sigSet").addEventListener("click", (e) => { e.stopPropagation(); el.classList.remove("open"); go("set"); });
   const sp = document.getElementById("speed"); if (sp) document.getElementById("sigClock").appendChild(sp);   // the demo clock moves into the panel
 })();
 function renderVstat() {
@@ -818,8 +839,41 @@ function towerHtml() {
 function renderTower() { const b = $("#towerBox"); if (b) b.innerHTML = towerHtml(); }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#jobDone")) doAsk(t("down"), true); });
 
+/* ---- the job box on the technician's bar: pointer drag (mouse and touch), tap to move, keyboard. The pointer is
+   captured by #verdict, which stays while the card is re-rendered under the finger, so the verdict updates live. */
+function sliderOpts(d0, d1, hours) { return { d0, d1, dur: Math.round(hours * 60) / 10 * 10 * MIN, min: Math.floor(S.now / (10 * MIN)) * 10 * MIN }; }
+const fmtHM = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+function setStart(ms, keepFocus) {
+  if (fmtHM(ms) === S.time) return;
+  S.time = fmtHM(ms); renderCheck();
+  if (keepFocus) { const b = document.querySelector("#verdict .tbar b"); if (b) b.focus(); }
+}
+(function wireSlider() {
+  const host = document.getElementById("verdict"); let drag = null;
+  const opts = (bar) => sliderOpts(+bar.dataset.d0, +bar.dataset.d1, +bar.dataset.h);
+  host.addEventListener("pointerdown", (e) => {
+    const bar = e.target.closest && e.target.closest(".tbar"); if (!bar || !isTech()) return;
+    const r = bar.getBoundingClientRect(), o = opts(bar), box = bar.querySelector("b"), now = +box.getAttribute("aria-valuenow");
+    e.preventDefault(); host.setPointerCapture(e.pointerId);
+    if (e.target === box) drag = { id: e.pointerId, x0: e.clientX, t0: now, w: r.width, o };          // grab the box: keep the offset
+    else { drag = { id: e.pointerId, x0: e.clientX, t0: JobSlider.fromX(e.clientX - r.left, r.width, o, true), w: r.width, o }; setStart(drag.t0); }   // tap: box there
+  });
+  host.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    setStart(JobSlider.snap(drag.t0 + ((e.clientX - drag.x0) / drag.w) * (drag.o.d1 - drag.o.d0), drag.o));
+  });
+  const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; try { host.releasePointerCapture(e.pointerId); } catch (x) { /* */ } } };
+  host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
+  host.addEventListener("keydown", (e) => {
+    const box = e.target.closest && e.target.closest(".tbar b"); if (!box) return;
+    const v = JobSlider.key(e.key, +box.getAttribute("aria-valuenow"), opts(box.parentNode));
+    if (v === null) return;
+    e.preventDefault(); setStart(v, true);
+  });
+})();
+
 // the newest message and the input bar stay in sight: scroll the page to its end (only when the Assistant is open)
-function chatEnd(smooth) { if (S.view === "ask") scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }
+function chatEnd(smooth) { if (S.view === "ask" || (isTech() && S.view === "check")) scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }
 
 /* ============================================================ CHECK view */
 /* Period: site + first and last day, only inside the data we have (the official scenarios' forecasts). Picking a
@@ -848,7 +902,9 @@ function renderTasks() {
   $("#tasksT").innerHTML = mk("technician"); $("#tasksM").innerHTML = isTech() ? "" : mk("manager");
   if (isTech() && S.pack.tasks[S.task] && S.pack.tasks[S.task].role !== "technician") { S.task = Object.values(S.pack.tasks).find((x) => x.role === "technician").id; ls.set("task", S.task); return renderTasks(); }
   document.querySelectorAll(".task").forEach((b) => (b.onclick = () => { S.task = b.dataset.id; S.openOrder = null; ls.set("task", S.task); S.hours = null; renderTasks(); renderCheck(); }));
-  $("#days").innerHTML = (isTech() ? [0, 1] : [0, 1, 2]).map((d) => `<button data-d="${d}" aria-pressed="${d === S.dayOff}">${d === 0 ? t("today") : d === 1 ? t("tomorrow") : wday(localMid(S.now, 2))}</button>`).join("");
+  // each day button says its date under it, small: "Sat 15 Mar" / "sáb 15 mar" / "Sa., 15. März" (the scenario's days)
+  const dayDate = (d) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), weekday: "short", day: "numeric", month: "short" }).format(new Date(localMid(S.now, d) + 12 * H));
+  $("#days").innerHTML = (isTech() ? [0, 1] : [0, 1, 2]).map((d) => `<button data-d="${d}" aria-pressed="${d === S.dayOff}"><span>${d === 0 ? t("today") : d === 1 ? t("tomorrow") : wday(localMid(S.now, 2))}</span><small class="ddate">${esc(dayDate(d))}</small></button>`).join("");
   document.querySelectorAll("#days button").forEach((b) => (b.onclick = () => { S.dayOff = +b.dataset.d; if (S.dayOff && !S.time) S.time = "08:00"; renderTasks(); renderCheck(); }));
 }
 function svgTimeline(r, task, a0) {
@@ -894,9 +950,10 @@ function techTimes(hours) {
   return out;
 }
 function renderTechHome() {
+  $("#verdictTop").innerHTML = "";   // the manager's card, if a manager was signed in before on this phone
   const task = S.pack.tasks[S.task], hours = task.min_hours, W = S.agent.words();
   const opts = techTimes(hours), sel = $("#time"), key = ["tech", tz(), S.dayOff, opts.join(",")].join("|");
-  if (opts.length && !opts.includes(S.time)) S.time = opts[0];   // the hour must be one the picker offers
+  if (!S.time && opts.length) S.time = opts[0];   // first open: the first start inside working hours; then the box on the bar decides
   const start = plannedStart();
   if (sel.dataset.tz !== key) {   // <select> options first, then the value (fillTimes keeps the manager's 24 h list)
     sel.innerHTML = opts.length ? opts.map((v) => `<option value="${v}">${v} ${esc(tz())}</option>`).join("") : `<option value="" disabled>—</option>`;
@@ -986,7 +1043,10 @@ function renderTechHome() {
     const cls = a >= b ? "no" : dayR.status === "NO_DATA" || noFc(a, b) ? "nd" : fits ? (old ? "nd" : "ok") : "no";
     bar += `<i class="${cls}" style="left:${pct(x)}%;width:${pct(Math.min(x + H, d1)) - pct(x)}%"></i>`;
   }
-  bar += `<b style="left:${pct(start)}%;width:${Math.max(pct(start + hours * H) - pct(start), 1)}%"></b>`;
+  // the job box: drag it, tap the bar, or arrows / PageUp / PageDown (JobSlider: 10-min steps, the whole job inside the bar)
+  const so = sliderOpts(d0, d1, hours), [slo, shi] = JobSlider.bounds(so), lab = hm(start);
+  bar += `<b role="slider" tabindex="0" aria-label="${esc(t("timeL"))}" aria-valuemin="${slo}" aria-valuemax="${shi}" aria-valuenow="${start}" aria-valuetext="${esc(lab)}" style="left:${pct(start)}%;width:${Math.max(pct(start + hours * H) - pct(start), 1)}%"></b>`;
+  const tlab = `<span class="tlab" style="left:${Math.min(88, Math.max(12, pct(start + hours * H / 2)))}%">${fx(lab)}</span>`;
   const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h === 24 ? "24:00" + (tz() === "UTC" ? " UTC" : "") : hm(d0 + h * H)}</span>`).join("");
   const off = !online() || !S.key ? `<p class="small">${fx(t("srcStored", { age: ageText().s }))}</p>` : "";
   const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${fx(stale)}</p>` : "";
@@ -1008,7 +1068,7 @@ function renderTechHome() {
       ${staleHtml}
       ${slots.length ? `<div class="slots">${slots.map(([a]) => `<button class="big ghost" data-at="${a}">${t("moveTo")} ${dayHm(a)}</button>`).join("")}</div>` : ""}
       ${others.length ? `<div class="chips minor"><small>${fx(t("otherW"))}</small>${others.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("")}</div>` : ""}
-      <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
+      <div class="tbarw">${tlab}<div class="tbar" aria-label="next 24 h" data-d0="${d0}" data-d1="${d1}" data-h="${hours}">${bar}</div></div><div class="tticks">${ticks}</div>
       <div class="vrow">${jobBtn(status)}<button class="big ghost" id="details">${t("details")}</button>${camBtn()}<button class="big ghost" id="whatIf">${fx(t("whatIf"))}</button>${vstatHtml()}</div>
       ${photoHtml()}
       ${off}</div><div id="towerBox">${towerHtml()}</div>`;
@@ -1809,12 +1869,18 @@ setInterval(() => { if (isTech()) pollCalls(); }, 5000);
 function go(v) {
   if (v === "week") { S.planSeg = "week"; v = "plan"; }
   if (v === "plan" && isTech()) v = "check";
+  // technician: ONE screen (jobs, verdict, tower panel, chat below); "ask" scrolls down to the chat, "set" is a sheet
+  // reached from the signal panel, with a Back button
+  const toChat = isTech() && v === "ask";
+  if (toChat) v = "check";
   S.view = v;
   document.body.classList.toggle("vcheck", v === "check");
+  document.body.classList.toggle("vset", v === "set");
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (v === "check") renderCheck(); if (v === "week") { S.planSeg = "week"; v = "plan"; } if (v === "plan") renderPlanTab(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
-  if (v === "ask") chatEnd(false); else scrollTo(0, 0);   // the chat opens at its newest message
+  if (isTech() && v === "check") renderAI();
+  if (v === "ask") chatEnd(false); else if (toChat) chatEnd(true); else scrollTo(0, 0);   // the chat opens at its newest message
 }
 function renderNav() {
   if (isTech() && S.view === "plan") S.view = "check";   // the manager view is not for technicians
@@ -1844,7 +1910,17 @@ setInterval(() => {
 }, 1000);
 $("#net").onclick = () => { S.simOffline = !S.simOffline; ls.set("simOffline", S.simOffline); flush(); renderTop(); if (S.view === "check") renderCheck(); if (S.view === "ask") renderAI(); if (online() && S.key) syncServer().then(renderTop); };
 $("#time").onchange = (e) => { S.time = e.target.value; renderCheck(); };
-$("#who").onclick = () => { go("set"); const u = $("#sUsers"); if (u) u.scrollIntoView({ block: "center" }); };   // the header face opens "Switch user"
+$("#setBack").onclick = () => go("check");
+$("#who").onclick = openUsers;   // the header face opens "Switch user" directly (a sheet, not Settings)
+function openUsers() {
+  const users = ls.get("demoUsers", null), who = S.me ? t(S.me.role === "manager" ? "asMgr" : "asTech", { n: esc(S.me.name) }) : "";
+  $("#dlgBody").innerHTML = `<h3 style="margin:0 0 6px">${esc(t("switchU"))}</h3><p class="small" style="margin:0 0 10px">${who}</p>
+    ${users ? `<div class="gusers set" id="dUsers">${userButtons(users)}</div>` : ""}
+    <p style="margin:12px 0 0"><button class="big ghost" id="dLogout" type="button">${esc(t("logout"))}</button></p>`;
+  if ($("#dUsers")) $("#dUsers").querySelectorAll(".ubtn").forEach((b) => (b.onclick = () => { $("#dlg").close(); login(b.dataset.k); }));
+  $("#dLogout").onclick = () => { $("#dlg").close(); logout(); };
+  if (!$("#dlg").open) $("#dlg").showModal();
+}
 $("#hm").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.max(task.min_hours, (S.hours || task.min_hours) - 1); renderCheck(); };
 $("#hp").onclick = () => { const task = S.pack.tasks[S.task]; S.hours = Math.min(24, (S.hours || task.min_hours) + 1); renderCheck(); };
 bc && (bc.onmessage = (e) => onCall(e.data));
