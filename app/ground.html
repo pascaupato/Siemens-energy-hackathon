@@ -63,6 +63,22 @@ h2 { font: 700 22px var(--fc); margin: 0 0 4px; letter-spacing: .02em; }
 .ev .k { font-weight: 600; } .ev.alert .k { color: var(--delay); } .ev.escalate .k, .ev.report .k, .ev.conditions .k, .ev.emergency .k { color: var(--nogo); } .ev.down .k { color: var(--go); }
 .tag { font-size: 12px; color: var(--delay); }
 .banner { background: var(--nogo-solid); color: var(--on-solid); padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 12px; }
+/* minimal pass: reports as compact rows (small thumbnail, tap to enlarge), hairlines, no shadows, radius <= 6 px,
+   colour only for state */
+:root { --r: 6px; }
+.card { box-shadow: none; border: 1px solid var(--line); }
+button { border-radius: 6px; }
+.rep { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 10px 12px; margin-top: 8px; align-items: start; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--nogo-solid); }
+.rep.ground { background: var(--card); border-left-color: var(--delay); } .rep.done { background: var(--card); border-left-color: var(--line); opacity: .8; }
+.rep .h { font: 600 16px/1.25 var(--f); color: var(--ink) !important; display: flex; align-items: center; gap: 8px; }
+.rep .sev { width: 10px; height: 10px; border-radius: 50%; background: var(--nogo-solid); flex: none; } .rep.ground .sev { background: var(--delay); } .rep.done .sev { background: var(--mut); }
+.rep .who, .rep .m { font-size: 13px; } .rep .who { font-weight: 400; color: var(--mut); } .rep .note { font-size: 14px; margin-top: 4px; }
+.rep .acts { margin-top: 0; flex-direction: column; align-items: stretch; } .rep .acts button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.rep img, .rep .nophoto { width: 56px; height: 56px; max-width: none; max-height: none; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.rep .nophoto { display: block; background: var(--chip); }
+.rep img.big { grid-column: 1 / -1; grid-row: 2; width: min(720px, 100%); height: auto; max-height: none; }
+@media (max-width: 640px) { .rep { grid-template-columns: 56px minmax(0, 1fr); } .rep .acts { grid-column: 1 / -1; flex-direction: row; } .rep img { width: 56px; max-width: none; } }
+.banner { border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -185,13 +201,14 @@ function renderReports() {
     const fc = window.FSAPhoto && r.wx ? FSAPhoto.forecastCheck(r.hazard, r.wx, LANG) : "";
     const el = document.createElement("div");
     el.className = "rep" + (r.decision ? " done" : r.risk === "high" ? "" : " ground");
-    el.innerHTML = `<div><div class="h">⚠ ${esc(t("repFrom", { n }))} · ${esc(what)}</div>
+    // one compact row: small photo | who, what, when, forecast check, analysis, decision | actions. No warning icons:
+    // the state is the coloured dot and the row's left rule.
+    el.innerHTML = `${r.photo ? `<img alt="" src="${esc(r.photo)}">` : `<span class="nophoto" aria-hidden="true"></span>`}<div><div class="h"><i class="sev"></i>${esc(t("repFrom", { n }))} · ${esc(what)}</div>
       <div class="who">${r.task ? esc(r.task) + " · " : ""}${r.order ? "WO " + esc(r.order) + " · " : ""}${hm(r.at)}${r.delayed ? ` <span class="tag">${esc(t("delayed"))}</span>` : ""}</div>
       ${fc ? `<div class="m">${esc(fc[0].toUpperCase() + fc.slice(1))}</div>` : ""}
       <div class="m">${r.photo || r.photo_dropped ? (r.confidence != null ? esc(t("analysis", { c: Math.round(r.confidence * 100) })) : "") : esc(t("noPhoto"))}</div>
       <div class="note">${r.decision ? esc(t("decided", { d: t(r.decision === "down" ? "down" : "cont"), t: hm(r.decidedAt) })) : esc(r.risk === "high" ? t("high", { n }) : t("wait"))}</div>
-      ${r.decision ? "" : `<div class="acts"><button class="b-nogo" data-k="down">${esc(t("down"))}</button><button class="b-go" data-k="continue">${esc(t("cont"))}</button><button class="b-ghost" data-k="call">${esc(t("call"))}</button></div>`}</div>
-      ${r.photo ? `<img alt="" src="${esc(r.photo)}">` : ""}`;
+      </div>${r.decision ? "" : `<div class="acts"><button class="b-nogo" data-k="down">${esc(t("down"))}</button><button class="b-go" data-k="continue">${esc(t("cont"))}</button><button class="b-ghost" data-k="call">${esc(t("call"))}</button></div>`}`;
     el.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => decide(r, b.dataset.k)));
     const img = el.querySelector("img"); if (img) img.onclick = () => img.classList.toggle("big");
     $("#reps").appendChild(el);
