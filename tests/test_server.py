@@ -170,7 +170,7 @@ def t_matrix_endpoints():
     s, _ = req("GET", "/api/checker?job=crane")
     assert s == 401, f"checker without key → {s}"
     s, j = req("GET", "/api/checker?job=crane&site=suderdeich&now=2025-02-22T08:00:00Z&refresh=1", key="k-ana")
-    assert s == 200 and j["site"] == "suderdeich" and j["contract"] == "2.0" and len(j["rows"]) == 1, (s, j)
+    assert s == 200 and j["site"] == "suderdeich" and j["contract"] == "2.1" and len(j["rows"]) == 1, (s, j)
     r = j["rows"][0]
     assert r["job"] == "crane" and r["kind"] == "can_start" and r["go"] is False and r["updated"], r
     t = (8 * 60 + 30) // 10           # 08:30 from the day's 00:00 (window starts at the day)

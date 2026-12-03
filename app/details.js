@@ -95,7 +95,7 @@
     const all = [];
     for (const v of [...new Set(weather(task).map((r) => r.variable))]) {
       const rules = weather(task).filter((r) => r.variable === v);
-      const n = idx.filter((i) => { const x = (pack.series[v] || [])[i]; return bad(x) || !rules.every((r) => OPS[r.op](x, r.limit)); }).length;
+      const n = idx.filter((i) => { const x = (pack.series[v] || [])[i]; return !bad(x) && !rules.every((r) => OPS[r.op](x, r.limit)); }).length;   // a real break, not missing data
       if (n) all.push({ variable: v, failSteps: n });
     }
     all.sort((p, q) => q.failSteps - p.failSteps);                        // stable: ties keep the task's rule order
@@ -104,5 +104,20 @@
     return w && !w.ok ? { variable: "work_hours", failSteps: w.failSteps, all: [{ variable: "work_hours", failSteps: w.failSteps }] } : null;
   }
 
-  return { windowStats, minMargin, bestWindow, delayOptions, blocker, BETTER_BY };
+  /** First 10-min step in [start, start + hours h) where the job is not safe: no data, a weather limit (in the task's
+      rule order) or outside working hours. {at (ms), variable, op, limit, value} or null. Same as ai/report.py. */
+  function firstFailure(pack, task, start, hours) {
+    const t0 = Date.parse(pack.t0), st = stepOf(pack);
+    for (const i of steps(pack, start, start + hours * H)) {
+      for (const r of weather(task)) {
+        const x = (pack.series[r.variable] || [])[i];
+        if (bad(x) || !OPS[r.op](x, r.limit)) return { at: t0 + i * st, variable: r.variable, op: r.op, limit: r.limit, value: bad(x) ? null : x };
+      }
+      const w = (pack.series.work_hours || [])[i];
+      if (!bad(w) && w <= 0.5) return { at: t0 + i * st, variable: "work_hours", op: ">", limit: 0.5, value: w };
+    }
+    return null;
+  }
+
+  return { windowStats, minMargin, bestWindow, delayOptions, blocker, firstFailure, BETTER_BY };
 });
