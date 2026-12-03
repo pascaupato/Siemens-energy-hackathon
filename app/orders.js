@@ -101,6 +101,58 @@
     return { plan, unplaced };
   }
 
+  // Plan A / Plan B for one technician: each day, Plan A if the weather allows the whole job inside working hours;
+  // if not, Plan B; if neither, no outdoor job. The engine decides every slot (findSlot = same windows as Check);
+  // this only picks which job goes first. Both plans are checked every day, so the backup is known even on an A day.
+  // `why` = the first limit broken in working hours that day (+ how many more).
+  function planAB(pack, taskA, taskB, now, days = 5) {
+    const tz = pack.site.tz, [w0, w1] = pack.settings.workday, step = 10 * MIN;
+    const dataEnd = Date.parse(pack.t0) + (pack.n || (pack.series.wind_speed || []).length) * pack.step_min * MIN;
+    const [y, m, d] = E.localParts(now, tz), out = [];
+    const tryTask = (id, a, b) => {
+      const task = pack.tasks[id]; if (!task) return { ok: false, why: { code: "unknown" } };
+      const need = task.min_hours * H;
+      if (a >= dataEnd) return { ok: false, why: { code: "no_data" } };
+      if (a + need > b) return { ok: false, why: { code: "too_late" } };
+      const s = findSlot(pack, task, a, task.min_hours, [], 1);
+      if (s && s.end <= b) return { ok: true, start: s.start, end: s.end };
+      const r = E.assess(pack, task, a, { planHours: (b - a) / H, horizonH: 24 });
+      if (r.status === "NO_DATA") return { ok: false, why: { code: "no_data" } };
+      const hs = (r.hazards_in_plan || []).filter((h) => h.variable !== "work_hours"), hz = hs[0];   // earliest breach: what stops a job started that morning
+      return { ok: false, why: hz ? (hz.worst === null ? { code: "no_data" } : { code: "hazard", hazard: hz, more: hs.length - 1 }) : { code: "short", hours: task.min_hours } };
+    };
+    for (let k = 0; k < days; k++) {
+      const mid = E.localMidnight(y, m, d + k, tz), b = mid + w1 * H;
+      const a = Math.ceil(Math.max(now, mid + w0 * H) / step) * step;
+      const A = tryTask(taskA, a, b), B = taskB && taskB !== taskA ? tryTask(taskB, a, b) : null;
+      const P = A.ok ? A : B && B.ok ? B : null, pick = A.ok ? "A" : P ? "B" : null;
+      out.push({ day: mid, pick, task: pick === "A" ? taskA : pick === "B" ? taskB : null, start: P ? P.start : null, end: P ? P.end : null, A, B });
+    }
+    return out;
+  }
+
+  // Default plans for a person from the thresholds alone: B = the job the weather allows most often (highest gust limit,
+  // then shortest), A = the most demanding of the others (lowest gust limit, then longest). Ana: major repair / inspection.
+  function defaultAB(pack, skills) {
+    const lim = (id) => { const r = (pack.tasks[id].rules || []).find((x) => x.variable === "wind_gust") || (pack.tasks[id].rules || []).find((x) => x.variable === "wind_speed"); return r ? +r.limit : 0; };
+    const sk = Object.keys(pack.tasks).filter((k) => (skills || []).includes(k));
+    if (!sk.length) return { a: null, b: null };
+    const b = sk.slice().sort((x, y) => lim(y) - lim(x) || pack.tasks[x].min_hours - pack.tasks[y].min_hours)[0];
+    const rest = sk.filter((k) => k !== b);
+    if (!rest.length) return { a: b, b: null };
+    const a = rest.sort((x, y) => lim(x) - lim(y) || pack.tasks[y].min_hours - pack.tasks[x].min_hours)[0];
+    return { a, b };
+  }
+
+  // the whole crew: one row per person, their own A/B (cfg[id] if valid for their certifications, else the default)
+  function planTeam(pack, crew, cfg, now, days = 5) {
+    return crew.map((w) => {
+      const c = (cfg || {})[w.id], ok = (id) => id && pack.tasks[id] && w.skills.includes(id);
+      const ab = c && ok(c.a) && (!c.b || ok(c.b)) && c.a !== c.b ? { a: c.a, b: c.b || null } : defaultAB(pack, w.skills);
+      return { worker: w, a: ab.a, b: ab.b, days: ab.a ? planAB(pack, ab.a, ab.b, now, days) : [] };
+    });
+  }
+
   function evaluate(pack, o, now) {
     if (!o.task || !pack.tasks[o.task] || !isFinite(o.planned)) return { status: "INVALID" };
     const task = pack.tasks[o.task], hours = Math.max(o.hours, task.min_hours);
@@ -134,5 +186,5 @@
     return head.join(",") + "\n" + rows.join("\n") + "\n";
   }
 
-  return { parseCSV, load, evaluate, bestSlot, findSlot, scheduleCrew, toCSV, localToMs, noDataReason };
+  return { parseCSV, load, evaluate, bestSlot, findSlot, scheduleCrew, planAB, defaultAB, planTeam, toCSV, localToMs, noDataReason };
 });
