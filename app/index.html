@@ -270,11 +270,22 @@ details.every { margin-top: 12px; } details.every summary { min-height: 44px; di
 .verdict .chips.minor { margin-top: 12px; gap: 6px; } .chips.minor small { font-size: 13px; }
 .chips.minor button { min-height: 36px; padding: 0 10px; font-size: 14px; border-radius: 18px; }
 .linkb { border: 0; background: none; padding: 0 2px; min-height: 32px; color: var(--acc); font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer; }
-body.vcheck #jbDown { display: none; }   /* on Check the verdict card carries "I'm down": one button, not two */
+body.vcheck #jobbar .job { display: none; }   /* on Check the verdict card carries "I'm down": one button, not two */
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 /* the scenario in use (chosen in Settings): one line, tap to change it */
 .period:empty { display: none; }
+/* on the tower (a div: main section is the view switch): the main block of Check while a job runs (hairline, no shadow; colour only on the countdown and badge) */
+.tower { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 14px; margin: 12px 0 10px; text-align: center; }
+.tower .tw-job { font: 700 24px/1.15 var(--fc); }
+.tower .tw-row { font-size: 17px; margin-top: 6px; }
+.tower .tw-left { font: 700 30px/1.1 var(--fc); margin-top: 12px; font-variant-numeric: tabular-nums; }
+.tower .tw-left.warn { color: var(--delay); } .tower .tw-left.over { color: var(--nogo); }
+.tower .tw-nogo { display: inline-block; margin-top: 12px; padding: 6px 12px; border-radius: 4px; background: var(--nogo-bg); color: var(--nogo); font-weight: 700; font-size: 16px; }
+.big.tw-done { display: block; width: 100%; min-height: 56px; margin: 0 0 14px; border-radius: 6px; background: #14171A; color: #fff; font-size: 19px; }
+.big.tw-done.red { background: var(--nogo-solid); color: #fff; }
+/* the reminder on the other tabs: one thin line */
+#jobbar .job { padding: 6px 14px; } #jobbar .job .t { font-size: 14px; } #jobbar .job .big { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 6px; background: #14171A; color: #fff; }
 .period { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .period .sc { flex: 1; min-width: 0; line-height: 1.3; } .period .sc small { display: block; color: var(--mut); font-size: 12px; }
 .period button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; }
@@ -478,6 +489,7 @@ var Engine = RowEngine.make({
 <script src="details.js"></script>
 <script src="cards.js"></script>
 <script src="refine.js"></script>
+<script src="tower.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -589,6 +601,9 @@ Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No slot
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco en 24 h", offDay: "Fuera de jornada", fromT: "{v} desde las {t}", whyHi: "{v} por encima del límite desde las {t} (llega a {x}, límite {l})", whyLo: "{v} por debajo del límite desde las {t} (baja a {x}, límite {l})", moreWhy: "+{n} más en Detalles", noRow: "Sin datos para esa hora. Conéctate para actualizar.", startBy: "Empezar antes de las {t}", nextWin: "Próxima ventana: {w}" });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein Fenster in 24 h", offDay: "Außerhalb der Arbeitszeit", fromT: "{v} ab {t}", whyHi: "{v} über dem Grenzwert ab {t} (bis {x}, Grenze {l})", whyLo: "{v} unter dem Grenzwert ab {t} (bis {x}, Grenze {l})", moreWhy: "+{n} weitere in Details", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren.", startBy: "Vor {t} beginnen", nextWin: "Nächstes Fenster: {w}" });
 Object.assign(UI.en, { limTxt: "limit {l}" });
+Object.assign(UI.en, { finished: "Finished job", twSince: "On the tower since {t}", twBy: "Come down by {t}", twNoGo: "NO-GO during the job: {c}" });
+Object.assign(UI.es, { finished: "Trabajo terminado", twSince: "En la torre desde las {t}", twBy: "Bajar antes de las {t}", twNoGo: "NO-GO durante el trabajo: {c}" });
+Object.assign(UI.de, { finished: "Arbeit beendet", twSince: "Auf der Anlage seit {t}", twBy: "Abstieg bis {t}", twNoGo: "NO-GO während der Arbeit: {c}" });
 Object.assign(UI.es, { limTxt: "límite {l}" });
 Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { refining: "refining with AI…", byRulesAI: "rules + AI ({m})", srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
@@ -759,12 +774,38 @@ function renderJob() {
   const st = S.agent.state, job = st.job, el = $("#jobbar");
   if (!job) { el.innerHTML = ""; document.documentElement.style.setProperty("--jb", "0px"); return; }
   const a = st.alerts.find((x) => !x.closed && !x.acked) || null;
-  el.innerHTML = `<div class="job wrap"><div class="t"><b>${t("onTower")}:</b> ${esc(S.pack.tasks[job.task].short[S.lang] || job.task)} · ${t("until")} ${hm(job.end)}</div><button class="big down" id="jbDown">${t("down")}</button></div>` +
+  el.innerHTML = `<div class="job wrap"><div class="t"><b>${t("onTower")}:</b> ${esc(S.pack.tasks[job.task].short[S.lang] || job.task)} · ${t("until")} ${hm(job.end)}</div><button class="big down" id="jbDown">${t("finished")}</button></div>` +
     (a ? `<div class="alert ${a.level} wrap" role="alert"><div class="t">${esc(a.text)}</div>${a.level !== "info" ? "" : ""}<button id="jbAck">${t("gotIt")}</button></div>` : "");
   $("#jbDown").onclick = () => doAsk(t("down"), true);
   if ($("#jbAck")) $("#jbAck").onclick = () => { S.agent.tools.acknowledge({}, S.now); renderJob(); };
   document.documentElement.style.setProperty("--jb", el.offsetHeight + "px");
 }
+
+/* While a job runs: the main thing on Check, right under the verdict card. Job, since when, come down by, a live
+   countdown (amber in the last 15 min, red once over) and a weather NO-GO during the job, with its cause. Then one big
+   "Finished job" button: the same safe-down event as "I'm down" in the chat (confirmed, logged, queued offline). */
+function towerHtml() {
+  const job = S.agent.state.job; if (!job || !S.pack) return "";
+  const task = S.pack.tasks[job.task] || {}, name = (task.name || {})[S.lang] || (task.short || {})[S.lang] || job.task;
+  const left = Tower.left(job.end - S.now, S.lang);
+  let nogo = "";
+  if (S.now < job.end && S.pack.tasks[job.task]) {
+    const from = Math.max(S.now, job.start), r = Engine.assess(S.pack, task, from, { planHours: Math.max(1 / 6, (job.end - from) / H), horizonH: 24 });
+    const h = (r.hazards_in_plan || []).find((x) => x.variable !== "work_hours");   // working hours are never a cause
+    if (h) { const W = S.agent.words(), v = W.v[h.variable] || h.variable; nogo = t("twNoGo", { c: t("fromT", { v: v.charAt(0).toUpperCase() + v.slice(1), t: hm(Math.max(S.now, Date.parse(h.from))) }) }); }
+  }
+  const red = left.level === "over" || nogo;
+  return `<div class="tower ${left.level}${nogo ? " nogo" : ""}" id="tower" aria-live="polite">
+      <div class="tw-job">${esc(name)}</div>
+      <div class="tw-row">${fx(t("twSince", { t: hm(job.startedAt || job.start) }))}</div>
+      <div class="tw-row">${fx(t("twBy", { t: hm(job.end) }))}</div>
+      <div class="tw-left ${left.level}">${esc(left.text)}</div>
+      ${nogo ? `<div class="tw-nogo" role="alert">${fx(nogo)}</div>` : ""}
+    </div>
+    <button class="big tw-done${red ? " red" : ""}" id="jobDone">${esc(t("finished"))}</button>`;
+}
+function renderTower() { const b = $("#towerBox"); if (b) b.innerHTML = towerHtml(); }
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#jobDone")) doAsk(t("down"), true); });
 
 // the newest message and the input bar stay in sight: scroll the page to its end (only when the Assistant is open)
 function chatEnd(smooth) { if (S.view === "ask") scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }
@@ -959,7 +1000,7 @@ function renderTechHome() {
       <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
       <div class="vrow">${jobBtn(status)}<button class="big ghost" id="details">${t("details")}</button>${camBtn()}<button class="big ghost" id="whatIf">${fx(t("whatIf"))}</button>${vstatHtml()}</div>
       ${photoHtml()}
-      ${off}</div>`;
+      ${off}</div><div id="towerBox">${towerHtml()}</div>`;
   document.querySelectorAll("#verdict [data-at]").forEach((b) => (b.onclick = () => {   // move the plan to that start
     const a = +b.dataset.at;
     S.dayOff = Math.round((localMid(a) - localMid(S.now)) / (24 * H)); S.time = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(a));
@@ -975,12 +1016,11 @@ function renderTechHome() {
    job banner's (whose own button is hidden on Check, so there is one, not two). Then the camera button and, when a
    photo was chosen, its SIMULATED result folded inside the card. */
 function jobBtn(status) {
-  if (S.agent.state.job) return `<button class="big down" id="cardDown">${esc(t("down"))}</button>`;
+  if (S.agent.state.job) return "";   // while a job runs, "Finished job" is the big button under the card (towerHtml)
   return status === "GO" ? `<button class="big" id="startJob">${esc(t("start"))}</button>` : "";
 }
 function bindCard(start, hours) {
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); renderCheck(); };
-  if ($("#cardDown")) $("#cardDown").onclick = () => doAsk(t("down"), true);   // as #jbDown; doAsk re-renders the banner and this card
   bindPhoto();
 }
 /* One task at one start, as the verdict card, Details and "What if…?" all show it: the engine's result as it is
@@ -1180,7 +1220,7 @@ function renderCheck() {
       <div class="vrow">${jobBtn(status)}<button class="big ghost" id="askWhy">${t("why")}</button>${camBtn()}${vstatHtml()}</div>
       ${photoHtml()}
       <div class="small" style="margin-top:8px">${fx(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
-      <div class="human">${t("human")}</div></div>`;
+      <div class="human">${t("human")}</div></div><div id="towerBox">${towerHtml()}</div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
     <div class="legend"><span><i style="background:var(--go-solid)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay-solid)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo-solid)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
     <p class="small" style="margin:6px 0 0">${t("lgNote")}</p></div>
@@ -1777,6 +1817,7 @@ setInterval(() => {
     lastStep = step;
     S.agent.tick(S.now);
     renderTop();
+    renderTower();
     if (S.view === "check" && S.speed > 1 && step % 10 === 0) renderCheck();
   }
 }, 1000);

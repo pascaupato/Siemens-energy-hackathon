@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.click("nav button[data-v=check]"); pg.click("[data-id=inspection]"); pg.wait_for_timeout(200)
     pg.click("#startJob"); pg.click("#speed button[data-s='600']"); pg.wait_for_timeout(9000)
     print("jobbar:", pg.inner_text("#jobbar")[:200].replace("\n", " "))
-    pg.click("#net"); pg.click("#jbDown"); pg.wait_for_timeout(300)
+    pg.click("#net"); pg.click("#jobDone"); pg.wait_for_timeout(300)
     print("net:", pg.inner_text("#net")); pg.click("#net"); pg.wait_for_timeout(500)
     pg.click("nav button[data-v=plan]"); pg.click("#planSeg button[data-p=week]"); pg.wait_for_timeout(300); pg.screenshot(path="eval/shot_week.png", full_page=True)
     print("week cells:", pg.locator(".wk td").count())

@@ -38,6 +38,7 @@ echo "== /api/explain: agent on one verdict, 4 read-only tools, guards, auth, ca
 echo "== structured AI: Ollama provider, cards, number guard, fast path, read-only tools (fake model)"; out=$(python3 tests/test_ai_structured.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== cards: server (ai/cards.py) == phone (app/cards.js) on the 12 packs, byte-identical repeats"; out=$(python3 tests/test_cards_parity.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== rules -> AI: /api/refine/stream (server cards win, limit-claim guard) + phone refine.js (mocked server, offline)"; out=$(python3 tests/test_refine.py 2>/dev/null) || { echo "$out"; exit 1; }; echo "$out" | tail -1; out=$(node tests/test_refine.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== tower panel: countdown wording EN/ES/DE, amber last 15 min, red over"; node tests/test_tower.js || exit 1
 echo "== streaming: /api/chat/stream + /api/explain/stream (SSE cards, guarded sentences, done, fallbacks)"; out=$(python3 tests/test_stream.py 2>/dev/null) || { python3 tests/test_stream.py; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
 for f in blind1 blind2 team; do echo -n "== blind set $f: "; node tests/score_phrases.js tests/${f}_phrases.txt | tail -1; done
