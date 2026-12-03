@@ -15,7 +15,7 @@ Access keys (header X-FSA-Key) — one key per person, so the server knows who i
   This is a demo gate (shared secrets over plain HTTP), not real authentication: use HTTPS + proper login in production.
 
 Endpoints (all need a key except /api/health; static files do not, so the app still opens offline)
-  GET  /api/health                          → {ok, contract, agent_providers}   (no key)
+  GET  /api/health                          → {ok, contract, agent_providers, agent_models}   (no key)
   POST /api/chat     {messages, provider?, now?, site?} → one new assistant message from the server agent (INTERFACES §10)
   GET  /api/checker?job=a,b&site=&now=&from=&to=|hours=&refresh=1 → rows of the checker's can-start matrix S + go (now)
   GET  /api/solver?job=a,b&site=&now=&from=&to=&refresh=1  → rows of the solver's conditions-met matrix OK
@@ -416,7 +416,7 @@ class H(SimpleHTTPRequestHandler):
             from ai import providers
             from core.interfaces import CONTRACT_VERSION
             return self._json(200, {"ok": True, "contract": CONTRACT_VERSION, "uptime_s": round(time.time() - STARTED),
-                                    "agent_providers": providers.available()})
+                                    "agent_providers": providers.available(), "agent_models": providers.models()})
         user = self._user()
         if not user:
             return

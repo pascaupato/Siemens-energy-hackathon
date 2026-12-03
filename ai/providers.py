@@ -59,16 +59,23 @@ class AnthropicProvider:
         import anthropic                                       # optional dependency: only when this provider is used
         self.client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
         self.model = model or os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+        self.sampling = {"temperature": 0}                     # same question -> same tool calls, as far as the API allows
 
     def start(self, system, messages, tools):
         return {"system": system, "tools": tools,
                 "messages": [{"role": m["role"], "content": m["content"]} for m in messages]}
 
     def step(self, st) -> Turn:
-        r = self.client.beta.messages.create(
-            model=self.model, max_tokens=4000, system=st["system"], tools=st["tools"], messages=st["messages"],
-            betas=["server-side-fallback-2026-07-01"],
-            extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})   # chat: short, fast answers
+        kw = dict(model=self.model, max_tokens=4000, system=st["system"], tools=st["tools"], messages=st["messages"],
+                  betas=["server-side-fallback-2026-07-01"],
+                  extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})   # chat: short, fast answers
+        try:
+            r = self.client.beta.messages.create(**kw, **self.sampling)
+        except Exception as e:                  # a model that refuses sampling parameters: drop them once, keep going
+            if not self.sampling or "temperature" not in str(e).lower():
+                raise
+            self.sampling = {}
+            r = self.client.beta.messages.create(**kw)
         if r.stop_reason == "refusal":
             return Turn(None, [], "refusal", r)
         text = "".join(b.text for b in r.content if b.type == "text").strip() or None
@@ -170,6 +177,13 @@ def available() -> list[str]:
     names = [n for n, (env, _) in REGISTRY.items() if os.environ.get(env)]
     pref = os.environ.get("AI_PROVIDER") or os.environ.get("FSA_AGENT_PROVIDER")
     return sorted(names, key=lambda n: n != pref)
+
+
+def models() -> dict[str, str]:
+    """{provider: model} for the configured providers (for /api/health; no key or client is created)."""
+    m = {"groq": lambda: groq_models()[0], "anthropic": lambda: os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5"),
+         "openai": lambda: os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"), "ollama": lambda: os.environ["OLLAMA_MODEL"]}
+    return {n: m[n]() for n in available() if n in m}
 
 
 def get(name: str | None = None):
