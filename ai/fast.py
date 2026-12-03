@@ -195,7 +195,7 @@ def guarded_sentences(pieces, cards: list, messages: list[dict], lang: str | Non
         if why:
             g = g or why
             return None
-        return s
+        return cause.tidy(s, cards, lang)
 
     try:
         for piece in pieces:

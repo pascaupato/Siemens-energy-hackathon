@@ -30,7 +30,7 @@
 | **Site manager** (5 days) | "Which days this week work for the crane lift?" · "Who can do it?" | Week view per task, early risk warnings, best day, work orders checked and re-slotted, crew plan with certified technicians |
 
 - **Deterministic engine decides.** All the task's thresholds must hold at the same time across a continuous window (official rules). The AI never decides and never writes a number.
-- **Natural language in EN / ES / DE.** Keyword rules always run on the phone. An on-device LLM (Qwen via WebLLM) handles odd phrasing, and a cloud LLM (Groq, optional) is used when there is signal.
+- **Natural language in EN / ES / DE.** Keyword rules always run on the phone. An on-device LLM (Qwen via WebLLM) handles odd phrasing, and with signal the server's local model (Ollama, qwen2.5:7b-instruct) words the answer around fixed cards.
 - **Works without signal.** It is a PWA that caches the app and forecast packs, so it runs in airplane mode. Messages queue and send when the signal returns.
 - **Watches the job.** Tiered alerts while the technician is up the tower. If "I'm down" never comes, it escalates to the ground (control room view). Emergency phrases ("me he caído", "help") trigger a critical alert and a call-112 prompt.
 - **Alerting concept.** In-app banner, vibration and voice, a simulated SMS/data outbox, and a ground escalation channel.
@@ -58,7 +58,7 @@ Needs **Python 3.10+** (pandas, numpy) and, for the tests, **Node 18+**.
 
 - **On a phone:** open the Wi-Fi address `./start.sh` prints (`http://<laptop-ip>:8000`), enter a key and "Add to home screen". After one visit it works in airplane mode.
 - **Pick an official scenario:** go to Settings → *Official scenario*. Technicians only see technician scenarios.
-- **Optional cloud AI:** `GROQ_API_KEY=... ./start.sh`. The key stays on the server.
+- **Server AI (local, the demo default):** start Ollama first: `OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=30m ollama serve` (first time: `ollama pull qwen2.5:7b-instruct`). `./start.sh` finds it and prints `AI: ollama/qwen2.5:7b-instruct`; if Ollama is not running it prints a warning and the phone answers with its rules. Check with `curl localhost:8000/api/health` → `"agent_providers": ["ollama"]`. No cloud key is needed.
 - **Fixed demo keys:** `FSA_KEYS="ana=k-ana,ben=k-ben,carla=k-carla,david=k-david,manager=k-boss" ./start.sh`
 - **Without the script:** `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python server.py` (`PORT=8001` for another port).
 
@@ -170,7 +170,7 @@ Last full run (2 Dec 2026): **all green**.
 | Alberto | Repository, integration, coordination, documentation |
 
 - **Prior work (declared, per the T&C):** the prototype was built before the event (27 Nov – 2 Dec) on example thresholds and adapted to the official data on 2 Dec. Its full history is in this repository.
-- **AI used for development:** Claude (Claude Code) for writing and reviewing code and documents. **AI used at runtime:** Qwen 3.5 (0.8B/2B/4B) on-device via WebLLM, and optionally Llama 3.1 8B via Groq. Neither one makes safety decisions.
+- **AI used for development:** Claude (Claude Code) for writing and reviewing code and documents. **AI used at runtime:** Qwen 3.5 (0.8B/2B/4B) on-device via WebLLM, and Qwen 2.5 7B Instruct on the server via Ollama (local). Neither one makes safety decisions.
 
 ## Further documentation
 - [docs/GUIA_GIT.md](docs/GUIA_GIT.md): how to clone, commit, add files and open a PR (Spanish, for the team)

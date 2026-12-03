@@ -220,7 +220,7 @@ def card_guard(text: str | None, cards: list, messages: list[dict], lang: str | 
         if why:
             g = g or why
         else:
-            keep.append(x)
+            keep.append(cause.tidy(x, cards, lang))
     out = " ".join(keep).strip()
     if not out:
         return fallback_text(cards, lang), g or "no_answer"

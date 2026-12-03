@@ -67,8 +67,8 @@ loop:
 Implemented in `ai/` (contract: `docs/INTERFACES.md` §10).
 
 - **Tools (read-only):** see [Tools](#tools-read-only) below.
-- **Model:** default **Groq `llama-3.1-8b-instant`** (the one the pitch costs assume), set with `GROQ_MODEL`. If Groq rejects the model (retired or not on the plan), the server switches to `GROQ_FALLBACK_MODELS` (default `openai/gpt-oss-20b`). Order if several keys exist: `GROQ_API_KEY`, then `ANTHROPIC_API_KEY`, then `OPENAI_API_KEY`. `FSA_AGENT_PROVIDER` overrides. Keys live only in the server env.
-- **Cost:** about 2.3k input + 0.1k output tokens per question (two model rounds).
+- **Model:** the demo runs on **Ollama, local** (`qwen2.5:7b-instruct`, see [Models](#models)). Cloud providers (Groq, Anthropic, OpenAI) stay in the code, are optional, and are used only when their key is set.
+- **Cost:** no API cost with the local model; the loop sends about 1.4k prompt tokens per round (two rounds).
 - **Guard-rails:**
   1. Tool names and arguments are checked; errors go back to the model.
   2. Emergency phrases and anything about being down are answered with fixed text before any model runs (patterns from `app/rules.js`). The model can never confirm "I'm down".
@@ -137,7 +137,7 @@ No tool writes anything, posts an event or creates an order (`tests/test_ai_stru
 
 ## Models
 
-`ai/providers.py`, chosen in this order: `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, then **Ollama** (`OLLAMA_MODEL`, `OLLAMA_BASE_URL` default `http://localhost:11434/v1`, optional `OLLAMA_API_KEY`). `AI_PROVIDER` (or `FSA_AGENT_PROVIDER`) overrides the order. Every provider runs at temperature 0. `start.sh` turns Ollama on when it answers on 11434 and no cloud key is set, and prints `AI: ollama/<model>`. `GET /api/health` lists `agent_providers` and `agent_models`.
+`ai/providers.py`. **Demo default: Ollama on this computer** (no cloud key). Order when several are configured: `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, then **Ollama** (`OLLAMA_MODEL`, `OLLAMA_BASE_URL` default `http://localhost:11434/v1`, optional `OLLAMA_API_KEY`). `AI_PROVIDER` (or `FSA_AGENT_PROVIDER`) overrides the order. Every provider runs at temperature 0. `start.sh` turns Ollama on when it answers on 11434 and no cloud key is set, and prints `AI: ollama/<model>`. `GET /api/health` lists `agent_providers` and `agent_models`.
 
 ## Possible next steps
 

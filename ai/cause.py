@@ -132,3 +132,23 @@ def template(cards: list, lang: str | None) -> str | None:
         if c["type"] == "no_data":
             return T["NO_DATA"]
     return None
+
+
+_ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(\s*UTC)?")
+VERDICT_WORDS = {"NO_GO": "NO-GO", "NO_DATA": "NO DATA"}
+
+
+def tidy(sentence: str, cards: list, lang: str | None) -> str:
+    """Fixed formats in the model's words: ISO times -> "HH:MM UTC", internal ids (work_hours, job ids, NO_GO) ->
+    plain words in the answer's language. Changes wording only, never a number."""
+    N = NAMES.get(lang or "en", NAMES["en"])
+    s = _ISO.sub(lambda m: m.group(1) + " UTC", sentence)
+    s = re.sub(r"\bwork_hours\b", N["work_hours"], s)
+    for v in ("wind_speed", "wind_gust", "precipitation", "blade_ice", "lightning", "temperature", "humidity"):
+        s = re.sub(r"\b" + v + r"\b", N[v], s)
+    for c in cards:
+        if c.get("job") and isinstance(c.get("name"), dict):
+            s = re.sub(r"\b" + re.escape(c["job"]) + r"\b", c["name"].get(lang or "en") or c["name"]["en"], s)
+    for k, v in VERDICT_WORDS.items():
+        s = s.replace(k, v)
+    return re.sub(r"UTC\s+UTC", "UTC", s)

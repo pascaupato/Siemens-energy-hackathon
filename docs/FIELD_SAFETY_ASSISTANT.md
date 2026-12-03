@@ -31,7 +31,7 @@ Today the hand-off to the ERP is a file; with the customer's API it is a connect
 
 ```bash
 python3 server.py                  # http://localhost:8000  app · /ground.html control room · /eval.html agent stress test
-GROQ_API_KEY=... python3 server.py # optional cloud understanding when the phone has signal (key stays on the server)
+ollama serve & ./start.sh          # server AI on the local model (Ollama, qwen2.5:7b-instruct); no cloud key
 python3 build_pack.py --lat 52.27 --lon 8.444 --now "2025-06-04 06:00"   # rebuild the offline forecast pack from the organisers' API
 ./run_tests.sh                     # everything below
 ```
