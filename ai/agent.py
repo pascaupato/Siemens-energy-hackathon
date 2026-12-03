@@ -192,10 +192,12 @@ def fallback_text(cards: list, lang: str | None) -> str:
 class SentenceGuard:
     """Judges one sentence of the text that goes with the cards. Returns None (keep) or the guard name:
     numbers  a number the cards (or the user) do not show;  verdict  a verdict word the cards do not show;
-    cause    a weather variable the cards do not give as the cause (ai/cause.py; GO: none may be named)."""
+    cause    a weather variable the cards do not give as the cause (ai/cause.py; GO: none may be named);
+    limit    "over / within the limit" against what the data says (cause.limit_facts)."""
 
-    def __init__(self, cards: list, messages: list[dict]):
+    def __init__(self, cards: list, messages: list[dict], facts: dict | None = None):
         self.ok = allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
+        self.facts = facts if facts is not None else cause.limit_facts(cards)
         self.shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
         self.causes = cause.allowed(cards)
 
@@ -208,6 +210,8 @@ class SentenceGuard:
             return "cause"
         if cause.BAD_WORDS.search(cause.norm(sentence)):
             return "wording"
+        if cause.claim_wrong(sentence, self.facts) or cause.advice_wrong(sentence, self.facts, bool(self.shown - {"NO_DATA"})):
+            return "limit"
         return None
 
 

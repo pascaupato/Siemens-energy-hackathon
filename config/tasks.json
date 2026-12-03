@@ -13,7 +13,7 @@
     "short": {"en": "Blade swap", "es": "Cambio pala", "de": "Blatttausch"}},
   "blade_delamination": {"role": "technician", "priority": "high",
     "name": {"en": "Blade delamination repair", "es": "Reparación de delaminación", "de": "Delaminationsreparatur"},
-    "short": {"en": "Blade repair", "es": "Reparación pala", "de": "Blattreparatur"}},
+    "short": {"en": "Blade repair", "es": "Reparación de pala", "de": "Blattreparatur"}},
   "inspection": {"role": "technician", "priority": "medium",
     "name": {"en": "Routine inspection", "es": "Inspección rutinaria", "de": "Routineinspektion"},
     "short": {"en": "Inspection", "es": "Inspección", "de": "Inspektion"}}
