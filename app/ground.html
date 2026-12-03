@@ -11,13 +11,14 @@
 /* Same look as the technicians' app (app/index.html): tokens, top bar, cards. */
 :root {
   --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
-  --go: #12814B; --go-bg: #DDF3E7; --delay: #A15C00; --delay-bg: #FDEBCF; --nogo: #B3261E; --nogo-bg: #FBDDDA;
+  --go: #2E7D32; --go-bg: #EDF7EE; --delay: #9A5B00; --delay-bg: #FFF5E5; --nogo: #C62828; --nogo-bg: #FDEEEE;
+  --go-solid: #2E7D32; --delay-solid: #9A5B00; --nogo-solid: #C62828; --on-solid: #FFFFFF;
   --acc: #009999; --acc-ink: #fff; --top: #000028; --top-ink: #EAF2F6;
   --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
-  --go: #3DDC84; --go-bg: #0F2E1E; --delay: #FFB547; --delay-bg: #33240D; --nogo: #FF6B60; --nogo-bg: #3A1512;
+  --go: #7BD88F; --go-bg: #11231A; --delay: #FFC266; --delay-bg: #2A1E0C; --nogo: #FF8A80; --nogo-bg: #26100F;
   --acc: #33CCCC; --acc-ink: #04211E; color-scheme: dark; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
@@ -34,7 +35,7 @@ header select { background: #1A2340; color: var(--top-ink); border: 1px solid #2
 .session input { width: 150px; border: 1px solid #2E3A5C; background: #1A2340; color: var(--top-ink); border-radius: 10px; padding: 8px 10px; }
 .session .ok { font-weight: 600; } .session .ok::before { content: "● "; color: #3DDC84; }
 .b-acc { background: var(--acc); color: var(--acc-ink); } .b-ghost { background: var(--chip); color: var(--ink); } header .b-ghost { background: #1A2340; color: var(--top-ink); }
-.b-nogo { background: var(--nogo); color: #fff; } .b-go { background: var(--go); color: #fff; }
+.b-nogo { background: var(--nogo-solid); color: var(--on-solid); } .b-go { background: var(--go-solid); color: var(--on-solid); }
 main { padding-block: 16px 40px; }
 .m { color: var(--mut); font-size: 14px; }
 .card { background: var(--card); border-radius: var(--r); padding: 16px; box-shadow: 0 1px 0 var(--line); }
@@ -42,7 +43,7 @@ h2 { font: 700 22px var(--fc); margin: 0 0 4px; letter-spacing: .02em; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; margin-top: 14px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 /* report from a technician: looks like the message in the technician's chat (same photo size and corners) */
-.rep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px; margin-top: 12px; border-radius: var(--r); background: var(--nogo-bg); border-left: 6px solid var(--nogo); }
+.rep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px; margin-top: 12px; border-radius: var(--r); background: var(--nogo-bg); border-left: 6px solid var(--nogo-solid); }
 .rep.ground { background: var(--delay-bg); border-left-color: var(--delay); }
 .rep.done { background: var(--chip); border-left-color: var(--mut); }
 .rep .h { font: 700 22px/1.15 var(--fc); color: var(--nogo); } .rep.ground .h { color: var(--delay); } .rep.done .h { color: var(--ink); }
@@ -61,7 +62,7 @@ h2 { font: 700 22px var(--fc); margin: 0 0 4px; letter-spacing: .02em; }
 .ev { padding: 7px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 82px 120px minmax(0, 1fr); gap: 8px; }
 .ev .k { font-weight: 600; } .ev.alert .k { color: var(--delay); } .ev.escalate .k, .ev.report .k, .ev.conditions .k, .ev.emergency .k { color: var(--nogo); } .ev.down .k { color: var(--go); }
 .tag { font-size: 12px; color: var(--delay); }
-.banner { background: var(--nogo); color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 12px; }
+.banner { background: var(--nogo-solid); color: var(--on-solid); padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 12px; }
 </style>
 </head>
 <body>

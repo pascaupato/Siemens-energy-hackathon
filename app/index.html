@@ -14,13 +14,14 @@
 /* Outdoor UI: large type, gloves-size targets, colour only where it carries the decision. */
 :root {
   --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
-  --go: #12814B; --go-bg: #DDF3E7; --delay: #A15C00; --delay-bg: #FDEBCF; --nogo: #B3261E; --nogo-bg: #FBDDDA;
+  --go: #2E7D32; --go-bg: #EDF7EE; --delay: #9A5B00; --delay-bg: #FFF5E5; --nogo: #C62828; --nogo-bg: #FDEEEE;
+  --go-solid: #2E7D32; --delay-solid: #9A5B00; --nogo-solid: #C62828; --on-solid: #FFFFFF;   /* badges, borders, bars */
   --acc: #009999; --acc-ink: #fff; --top: #000028; --top-ink: #EAF2F6;
   --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
-  --go: #3DDC84; --go-bg: #0F2E1E; --delay: #FFB547; --delay-bg: #33240D; --nogo: #FF6B60; --nogo-bg: #3A1512;
+  --go: #7BD88F; --go-bg: #11231A; --delay: #FFC266; --delay-bg: #2A1E0C; --nogo: #FF8A80; --nogo-bg: #26100F;
   --acc: #33CCCC; --acc-ink: #04211E; --top: #000028; --top-ink: #EAF2F6; color-scheme: dark; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
@@ -79,7 +80,7 @@ body.vcheck #status #net, body.vcheck #status #age { display: none; } body.tech.
 #gate input { padding: 14px; border-radius: 12px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 18px; }
 #gate .m { color: #a9bac4; min-height: 1.2em; margin: 0; }
 .big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
-.big.down { background: var(--go); color: #fff; } .big.ghost { background: var(--chip); color: var(--ink); }
+.big.down { background: var(--go-solid); color: var(--on-solid); } .big.ghost { background: var(--chip); color: var(--ink); }
 
 /* sections */
 main section { display: none; padding-top: 14px; } main section.on { display: block; }
@@ -143,7 +144,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
 .ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 56px; font-size: 17px; }
 .mic { width: 56px; height: 56px; border: 0; border-radius: 14px; background: var(--chip); }
-.mic.rec { background: var(--nogo); color: #fff; animation: pulse 1s infinite; }
+.mic.rec { background: var(--nogo-solid); color: var(--on-solid); animation: pulse 1s infinite; }
 .mic svg, .send svg { width: 24px; height: 24px; }
 .send { width: 56px; border: 0; border-radius: 14px; background: var(--acc); color: var(--acc-ink); }
 .ai-status { font-size: 13px; color: var(--mut); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -259,6 +260,25 @@ nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { 
 .speed .spl { font-size: 12px; opacity: .75; align-self: center; margin-right: 2px; }
 dialog { border: 0; border-radius: var(--r); padding: 16px; max-width: 460px; width: calc(100% - 28px); background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
+
+/* Verdict colours (tito, 3 Dec: "the NO-GO red is the same as the background"): light tinted card, solid border and
+   left bar, the verdict word as a solid badge with white text. Contrast (WCAG): text >= 4.5:1, badge/border >= 3:1 against
+   the card and the tint, light and dark (numbers in the PR). Text colours: --go/--delay/--nogo; solids: --*-solid. */
+.verdict { border-width: 2px; border-left-width: 10px; }
+.verdict.GO { border-color: var(--go-solid); } .verdict.DELAY { border-color: var(--delay-solid); } .verdict.NO_GO, .verdict.NO_DATA { border-color: var(--nogo-solid); }
+.status { display: inline-block; padding: 4px 14px 2px; border-radius: 10px; color: var(--on-solid) !important; }
+.GO .status { background: var(--go-solid); } .DELAY .status { background: var(--delay-solid); } .NO_GO .status, .NO_DATA .status { background: var(--nogo-solid); }
+.cards .cst, .dhead b.GO, .dhead b.DELAY, .dhead b.NO_GO, .dhead b.NO_DATA, .msg .st.GO, .msg .st.DELAY, .msg .st.NO_GO, .wo .st {
+  display: inline-block; padding: 2px 8px 0; border-radius: 6px; color: var(--on-solid) !important; }
+.cards .cv.GO .cst, .dhead b.GO, .msg .st.GO, .wo.GO .st { background: var(--go-solid); }
+.cards .cv.DELAY .cst, .dhead b.DELAY, .msg .st.DELAY, .wo.DELAY .st { background: var(--delay-solid); }
+.cards .cv.NO_GO .cst, .cards .cv.NO_DATA .cst, .dhead b.NO_GO, .dhead b.NO_DATA, .msg .st.NO_GO, .wo.NO_GO .st, .wo.INVALID .st { background: var(--nogo-solid); }
+.wo .st:empty { display: none; }
+.cards .cv { border-left-width: 6px; }
+.cards .cv.GO { background: var(--go-bg); border-color: var(--go-solid); } .cards .cv.DELAY { background: var(--delay-bg); border-color: var(--delay-solid); }
+.cards .cv.NO_GO, .cards .cv.NO_DATA { background: var(--nogo-bg); border-color: var(--nogo-solid); }
+.wo.GO { border-left-color: var(--go-solid); } .wo.DELAY { border-left-color: var(--delay-solid); } .wo.NO_GO, .wo.INVALID, .wo.NO_DATA { border-left-color: var(--nogo-solid); }
+.vg td.n { background: var(--nogo-solid); color: var(--on-solid); }
 </style>
 </head>
 <body>
@@ -682,12 +702,12 @@ function svgTimeline(r, task, a0) {
       if (v === null || v === undefined) c = 0;
       else { const ok = { "<": v < ru.limit, "<=": v <= ru.limit, ">": v > ru.limit, ">=": v >= ru.limit }[ru.op]; const m = (ru.op[0] === "<" ? ru.limit - v : v - ru.limit) / sc; c = !ok ? 0 : (ru.limit === 0 && v === 0) || m >= S.caution / 100 ? 2 : 1; }
       all[i] = Math.min(all[i], c);
-      s += `<rect x="${x(i)}" y="${y}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][c]}" opacity="${c === 2 ? 0.35 : 0.9}"><title>${hm(a0 + i * step)} ${v === null || v === undefined ? "–" : v}</title></rect>`;
+      s += `<rect x="${x(i)}" y="${y}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo-solid)", "var(--delay-solid)", "var(--go-solid)"][c]}" opacity="${c === 2 ? 0.35 : 0.9}"><title>${hm(a0 + i * step)} ${v === null || v === undefined ? "–" : v}</title></rect>`;
     }
   });
   const y0 = 26;
   s += `<text x="${lab - 6}" y="${y0 + 12}" text-anchor="end" font-weight="700" fill="var(--ink)">ALL</text>`;
-  for (let i = 0; i < n; i++) s += `<rect x="${x(i)}" y="${y0}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][all[i]]}"/>`;
+  for (let i = 0; i < n; i++) s += `<rect x="${x(i)}" y="${y0}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo-solid)", "var(--delay-solid)", "var(--go-solid)"][all[i]]}"/>`;
   const pa = (Date.parse(r.plan_start) - a0) / step, pb = (Date.parse(r.plan_end || r.plan_start) - a0) / step;
   s += `<rect x="${x(pa)}" y="20" width="${Math.max(2, x(pb) - x(pa))}" height="${Hh - 34}" fill="none" stroke="var(--ink)" stroke-width="2.5" rx="3"/>`;
   if (r.safest) { const sa = (Date.parse(r.safest.start) - a0) / step, sb = (Date.parse(r.safest.end) - a0) / step; if (sb > 0 && sa < n) s += `<rect x="${x(sa)}" y="${Hh - 12}" width="${x(sb) - x(sa)}" height="6" rx="3" fill="var(--acc)"><title>safest</title></rect>`; }
@@ -898,7 +918,7 @@ function renderCheck() {
       <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
-    <div class="legend"><span><i style="background:var(--go)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
+    <div class="legend"><span><i style="background:var(--go-solid)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay-solid)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo-solid)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
     <p class="small" style="margin:6px 0 0">${t("lgNote")}</p></div>
     <div class="card">${condGrid(task, start, 24, [start, start + hours * H])}</div>`;
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
