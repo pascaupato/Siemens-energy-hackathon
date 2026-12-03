@@ -34,6 +34,8 @@
       go: "{task} {day} {a}–{b}: all limits met for the whole window. Latest start {latest}.",
       goOpen: "{task} {day} {a}–{b}: all limits met for the whole window, and conditions stay good for the rest of the working day.",
       goCaution: "Close to the limit: {list}.",
+      goWhy: "All limits met for the whole window.", goWhyOpen: "All limits met for the whole window and the rest of the working day.",
+      delayWhy: "Not at {a}: {why}.", delayNext: "Next safe window: {day2} {c}–{d} (start by {latest}).",
       delay: "Not at {a}: {why}. Next safe window {day2} {c}–{d} (start by {latest}).",
       nogo: "No continuous {h} h window in the next {hz} h. Main issue: {why}.",
       nogoNext: "Next possible window: {day} {a}–{b}.",
@@ -75,6 +77,8 @@
       go: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana. Último inicio posible: {latest}.",
       goOpen: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana, y sigue bien el resto de la jornada.",
       goCaution: "Cerca del límite: {list}.",
+      goWhy: "Se cumplen todos los límites durante toda la ventana.", goWhyOpen: "Se cumplen todos los límites durante toda la ventana y el resto de la jornada.",
+      delayWhy: "A las {a} no: {why}.", delayNext: "Próxima ventana segura: {day2} {c}–{d} (último inicio: {latest}).",
       delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (último inicio: {latest}).",
       nogo: "No hay ventana continua de {h} h en las próximas {hz} h. Motivo principal: {why}.",
       nogoNext: "Próxima ventana posible: {day} {a}–{b}.",
@@ -116,6 +120,8 @@
       go: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten. Spätester Beginn {latest}.",
       goOpen: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten, und es bleibt den restlichen Arbeitstag gut.",
       goCaution: "Nahe am Grenzwert: {list}.",
+      goWhy: "Alle Grenzwerte im ganzen Fenster eingehalten.", goWhyOpen: "Alle Grenzwerte im ganzen Fenster und für den restlichen Arbeitstag eingehalten.",
+      delayWhy: "Nicht um {a}: {why}.", delayNext: "Nächstes sicheres Fenster: {day2} {c}–{d} (Beginn bis {latest}).",
       delay: "Nicht um {a}: {why}. Nächstes sicheres Fenster {day2} {c}–{d} (Beginn bis {latest}).",
       nogo: "Kein durchgehendes {h}-h-Fenster in den nächsten {hz} h. Hauptgrund: {why}.",
       nogoNext: "Nächstes mögliches Fenster: {day} {a}–{b}.",
@@ -304,7 +310,7 @@
   // ------------------------------------------------------------------ words for "who am I talking to" and team questions
   const TW = {
     en: { hi: "Hi {n}. ", hiMgr: "Hi. ", helpMgr: "Ask me about the team: “Who can do the crane lift tomorrow?”, “What is Ben doing today?”, “How is the crew?” — or any task and time, as a technician would.",
-      helpTech: "Also: “What do I have today?”", notCert: "Careful, {n}: you are not certified for {task}. This is only the forecast — talk to the site manager.",
+      helpTech: "Also: “What do I have today?”", notCert: "Careful, {n}: you are not certified for {task}. This is only the forecast — talk to the site manager.", certShort: "You are not certified for {task}: talk to the site manager.", fcOnly: "This is only the forecast.",
       noOrders: "No work orders loaded yet.", planNone: "{n}: nothing planned {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nothing {day}; next: ",
       whoHead: "{task} {day} — certified: ", nobody: "Nobody in the crew is certified for {task}.", free: "free", busyAt: "busy {a}–{b}",
       weather: "Weather: ", teamHead: "Crew now: ", onTower: "on tower ({task}, until {b})", alert: "ALERT ({task})", down: "down", idle: "on the ground", nextJob: "next {when}", noJob: "no job this week",
@@ -323,7 +329,7 @@
       valNoLimit: "{task} has no {what} limit.", valLogged: "{raw}{conv} is above the {task} limit ({op} {lim} m/s): logged as a warning. ", valWithin: "{raw}{conv}: within the {task} limit ({op} {lim} m/s), no warning logged. Tell me if it goes above {lim} m/s.",
       wind: "wind", gust: "gusts", dayWx: "{d} (working day): wind up to {w} m/s, gusts up to {g} m/s, rain {r} mm, lightning risk up to {l} %.", unknown: "There is nobody called {x} in the crew. The crew: {list}." },
     es: { hi: "Hola {n}. ", hiMgr: "Hola. ", helpMgr: "Pregúntame por el equipo: «¿Quién puede hacer la grúa mañana?», «¿Qué hace Ben hoy?», «¿Cómo está el equipo?» — o por cualquier tarea y hora, como un técnico.",
-      helpTech: "También: «¿Qué tengo hoy?»", notCert: "Ojo, {n}: no tienes la certificación de {task}. Esto es solo la previsión — habla con el jefe de parque.",
+      helpTech: "También: «¿Qué tengo hoy?»", notCert: "Ojo, {n}: no tienes la certificación de {task}. Esto es solo la previsión — habla con el jefe de parque.", certShort: "No tienes la certificación de {task}: habla con el jefe de parque.", fcOnly: "Esto es solo la previsión.",
       noOrders: "Todavía no hay órdenes de trabajo cargadas.", planNone: "{n}: nada previsto {day}.", planHead: "{n} · {day}: ", planNext: "{n}: nada {day}; lo siguiente: ",
       whoHead: "{task} {day} — certificados: ", nobody: "Nadie del equipo tiene la certificación de {task}.", free: "libre", busyAt: "ocupado {a}–{b}",
       weather: "Tiempo: ", teamHead: "Equipo ahora: ", onTower: "en torre ({task}, hasta las {b})", alert: "AVISO ({task})", down: "abajo", idle: "en tierra", nextJob: "siguiente {when}", noJob: "sin trabajos esta semana",
@@ -342,7 +348,7 @@
       valNoLimit: "{task} no tiene límite de {what}.", valLogged: "{raw}{conv} supera el límite de {task} ({op} {lim} m/s): registrado como aviso. ", valWithin: "{raw}{conv}: dentro del límite de {task} ({op} {lim} m/s), no registro aviso. Avísame si pasa de {lim} m/s.",
       wind: "viento", gust: "rachas", dayWx: "{d} (jornada): viento hasta {w} m/s, rachas hasta {g} m/s, lluvia {r} mm, riesgo de rayos hasta {l} %.", unknown: "No hay nadie llamado {x} en el equipo. El equipo: {list}." },
     de: { hi: "Hallo {n}. ", hiMgr: "Hallo. ", helpMgr: "Frag mich zum Team: „Wer kann morgen den Kranhub machen?“, „Was macht Ben heute?“, „Wie steht das Team?“ — oder wie ein Techniker nach Aufgabe und Uhrzeit.",
-      helpTech: "Auch: „Was habe ich heute?“", notCert: "Achtung, {n}: Du bist für {task} nicht zertifiziert. Das ist nur die Prognose — sprich mit der Parkleitung.",
+      helpTech: "Auch: „Was habe ich heute?“", notCert: "Achtung, {n}: Du bist für {task} nicht zertifiziert. Das ist nur die Prognose — sprich mit der Parkleitung.", certShort: "Du bist für {task} nicht zertifiziert: sprich mit der Parkleitung.", fcOnly: "Das ist nur die Prognose.",
       noOrders: "Noch keine Arbeitsaufträge geladen.", planNone: "{n}: {day} nichts geplant.", planHead: "{n} · {day}: ", planNext: "{n}: {day} nichts; als Nächstes: ",
       whoHead: "{task} {day} — zertifiziert: ", nobody: "Niemand im Team ist für {task} zertifiziert.", free: "frei", busyAt: "belegt {a}–{b}",
       weather: "Wetter: ", teamHead: "Team jetzt: ", onTower: "auf der Anlage ({task}, bis {b})", alert: "WARNUNG ({task})", down: "unten", idle: "am Boden", nextJob: "nächster {when}", noJob: "diese Woche keine Arbeit",
@@ -519,27 +525,37 @@
       if (!m.length) return L().nodata;
       return m.map((x) => fill(L().noData, { v: L().v[x.variable] || x.variable, t: String(x.from).slice(11, 16) })).join("; ");
     }
+    /* describe(): `text` is the full answer (read aloud, sent to the server AI, checked by the tests). `parts` is the same
+       answer cut into short blocks for the chat, nothing that matters added or left out: the verdict on one line
+       ("GO — Blade repair, Monday 08:00–11:00 UTC"), one reason, info lines (next/safest window) and the warnings, each on
+       its own line (close to the limit, final authorisation; ask() adds certification and "only the forecast"). */
     function describe(r, task, now, start, wantWindow) {
       const l = L(), out = { result: r, status: r.status };
-      if (r.status === "NO_DATA") return { ...out, text: noDataText(r) };
+      const a = Date.parse(r.plan_start), b = Date.parse(r.plan_end);
+      const head = (s) => `${l[s] || s} — ${shortName(task.id)}, ${dayName(a, now)} ${isNaN(b) ? hm(a) : hmRaw(a) + "–" + hm(b)}`;
+      if (r.status === "NO_DATA") { const tx = noDataText(r); return { ...out, text: tx, parts: { head: head("NO_DATA"), reason: tx, info: [], warn: [] } }; }
       const rep = activeReport(now);
       if (rep && start - rep.at < 2 * H) {
         out.status = "NO_GO";
-        return { ...out, text: `${l.NO_GO} — ${fill(l.reported, { haz: l.hz[rep.hazard], queued: "" })}` };
+        const tx = fill(l.reported, { haz: l.hz[rep.hazard], queued: "" });
+        return { ...out, text: `${l.NO_GO} — ${tx}`, parts: { head: head("NO_GO"), reason: tx, info: [], warn: [] } };
       }
-      const lines = [];
-      const a = Date.parse(r.plan_start), b = Date.parse(r.plan_end);
+      const lines = [], parts = { head: head(r.status), reason: "", info: [], warn: [] };
       if (r.status === "GO") {
-        const lt = Date.parse(r.latest_start), dayEnd = E.localMidnight(...E.localParts(a, tz), tz) + pack.settings.workday[1] * H;
-        lines.push(fill(lt + (b - a) >= dayEnd ? l.goOpen : l.go, { task: taskName(task.id), day: dayName(a, now), a: hm(a), b: hm(b), latest: when(lt, now) }));
+        const lt = Date.parse(r.latest_start), dayEnd = E.localMidnight(...E.localParts(a, tz), tz) + pack.settings.workday[1] * H, open = lt + (b - a) >= dayEnd;
+        lines.push(fill(open ? l.goOpen : l.go, { task: taskName(task.id), day: dayName(a, now), a: hm(a), b: hm(b), latest: when(lt, now) }));
+        parts.reason = open ? l.goWhyOpen : l.goWhy;
         if (r.caution && r.caution.length) {
           const names = r.caution.map((k) => l.v[k.split(" ")[0]] || k);
           lines.push(fill(l.goCaution, { list: [...new Set(names)].join(", ") }));
+          parts.warn.push(lines[lines.length - 1]);
           out.caution = true;
         }
       } else if (r.status === "DELAY") {
         const c = Date.parse(r.earliest_start), d = Date.parse(r.window[1]);
-        lines.push(fill(l.delay, { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
+        const w = { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) };
+        lines.push(fill(l.delay, w));
+        parts.reason = fill(l.delayWhy, w); parts.info.push(fill(l.delayNext, w));
       } else {
         let main = r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0];
         if (!main || main.variable === "work_hours") {   // asked after hours: the real reason is what blocks the next working day
@@ -549,19 +565,22 @@
           main = (nx.hazards_in_plan || []).find((h) => h.variable !== "work_hours") || main;
         }
         lines.push(fill(l.nogo, { h: task.min_hours, hz: r.horizon_h, why: main ? why(main) : "–" }));
+        parts.reason = lines[lines.length - 1];
         const later = E.assess(pack, task, start, { horizonH: 24 * pack.settings.manager_days });
         if (later.status !== "NO_GO" && later.status !== "NO_DATA") {
           const x = Date.parse(later.status === "GO" ? later.plan_start : later.earliest_start);
           lines.push(fill(l.nogoNext, { day: dayName(x, now), a: hm(x), b: when(Date.parse(later.window[1]), x) }));
           out.next = later;
         } else lines.push(l.nogoNone);
+        parts.info.push(lines[lines.length - 1]);
       }
       if (r.safest && (wantWindow || r.status !== "GO")) {
         const s = Date.parse(r.safest.start);
-        if (s !== a && inWorkday(s, task.min_hours)) lines.push(fill(l.safest, { day: dayName(s, now), a: hm(s), b: hm(Date.parse(r.safest.end)) }));
+        if (s !== a && inWorkday(s, task.min_hours)) { lines.push(fill(l.safest, { day: dayName(s, now), a: hm(s), b: hm(Date.parse(r.safest.end)) })); parts.info.push(lines[lines.length - 1]); }
       }
       lines.push(l.human);
-      return { ...out, text: `${l[r.status]} — ${lines.join(" ")}` };
+      parts.warn.push(l.human);
+      return { ...out, text: `${l[r.status]} — ${lines.join(" ")}`, parts };
     }
 
     // ---------------- who is talking, and the team (crew + crew plan) for manager questions
@@ -901,6 +920,8 @@
       // with signal, the server recomputes this job's row before we answer (ctx.prefetch); offline the stored row answers
       if (ctx.prefetch && it.task && ["check_task", "find_window", "conditions_now"].includes(it.tool)) { try { await ctx.prefetch(it.task); } catch (e) { /* stored row */ } }
       const res = it.tool === "conditions_now" && it.day && it.day !== "today" ? dayWeather({ ...it, ctxTaskId: ctx.task }, now) : tools[it.tool](it, now);
+      const baseText = res.text;   // what the tool said; parts (if any) cut exactly this into blocks
+      let baseCert = "";
       const official = !!(pack.series && pack.series.work_hours);   // official challenge packs (working-hours rule)
       if (official && it.tool === "check_task" && it.task && pack.tasks[it.task] && it.day && it.day !== "today" && !it.time) {   // "¿es seguro trabajar mañana?": verdict + the main risks of that day
         const [d0] = dayRange(it, now); res.text += "\n" + riskText(it.task, d0, now).text;
@@ -916,9 +937,15 @@
           const base = isMgr() ? TL().helpMgr : L().help + " " + TL().helpTech;
           res.text = (it.greeting ? (isMgr() ? TL().hiMgr : fill(TL().hi, { n: user.name })) : "") + (it.greeting ? base : res.text.startsWith(L().help) ? base + " " + TL().help112 : res.text);
         }
-        if (!isMgr() && it.task && user.skills && !user.skills.includes(it.task) && ["check_task", "find_window"].includes(it.tool))
-          res.text = fill(TL().notCert, { n: user.name, task: shortName(it.task) }) + " " + res.text;
+        if (!isMgr() && it.task && user.skills && !user.skills.includes(it.task) && ["check_task", "find_window"].includes(it.tool)) {
+          const cert = fill(TL().notCert, { n: user.name, task: shortName(it.task) });
+          if (res.parts && res.text === baseText) res.parts = { ...res.parts, warn: [fill(TL().certShort, { task: shortName(it.task) }), TL().fcOnly, ...res.parts.warn] };
+          res.text = cert + " " + res.text;
+          baseCert = cert + " ";
+        }
       }
+      // blocks only when they hold the whole answer: anything else added to the text above (date, the day's risks…) → plain text
+      if (res.parts && res.text !== baseCert + baseText) delete res.parts;
       return Object.assign({ intent: it, by, byLabel: L().by[by] }, res);
     }
 
