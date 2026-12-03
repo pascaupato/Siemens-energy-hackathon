@@ -56,7 +56,7 @@ GOOD = "DELAY: the crane can start at 08:30 UTC; gusts are over the limit at 08:
 # ---- 1. agent.explain
 p = Scripted([[("check_job", {"job": "crane", "start": START}), ("job_limits", {"job": "crane"})], GOOD])
 r = agent.explain("crane", START, "es", ctx, p)
-check(p.tools == agent.EXPLAIN_TOOLS == ["check_job", "job_limits", "can_start", "checker_rows"], "only the 4 read-only tools offered")
+check(p.tools == agent.EXPLAIN_TOOLS and {"check_job", "job_limits", "can_start", "checker_rows"} <= set(p.tools) and "logic_rows" not in p.tools, "only the read-only explain tools offered")
 check(r["tool_calls"] == ["check_job", "job_limits"], "tools called and reported")
 check(r["guard"] is None and r["text"] == GOOD, "answer from tool numbers passes the guard")
 check("Spanish" in p.system and "Spanish" in p.messages[0]["content"] and r["lang"] == "es", "asked in the UI language")

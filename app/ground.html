@@ -2,90 +2,244 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ground Control</title>
 <style>
 @font-face { font-family: "Barlow"; font-weight: 400; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
-:root { --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --go: #3DDC84; --warn: #FFB547; --bad: #FF6B60; --acc: #5CB8FF; color-scheme: dark; }
+/* Same look as the technicians' app (app/index.html): tokens, top bar, cards. */
+:root {
+  --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
+  --go: #2E7D32; --go-bg: #EDF7EE; --delay: #9A5B00; --delay-bg: #FFF5E5; --nogo: #C62828; --nogo-bg: #FDEEEE;
+  --go-solid: #2E7D32; --delay-solid: #9A5B00; --nogo-solid: #C62828; --on-solid: #FFFFFF;
+  --acc: #009999; --acc-ink: #fff; --top: #000028; --top-ink: #EAF2F6;
+  --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
+  --go: #7BD88F; --go-bg: #11231A; --delay: #FFC266; --delay-bg: #2A1E0C; --nogo: #FF8A80; --nogo-bg: #26100F;
+  --acc: #33CCCC; --acc-ink: #04211E; color-scheme: dark; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 "Barlow", system-ui, sans-serif; padding: 18px max(16px, env(safe-area-inset-left)); }
-h1 { font: 700 26px "Barlow Condensed", sans-serif; margin: 0; } .m { color: var(--mut); font-size: 14px; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 600; min-height: 44px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+header { background: var(--top); color: var(--top-ink); padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 20; }
+header .wrap { display: flex; align-items: center; gap: 12px; padding-block: 10px; flex-wrap: wrap; }
+header svg [fill] { fill: #33CCCC; } header svg [stroke] { stroke: #33CCCC; }
+.brand { font: 700 22px/1 var(--fc); letter-spacing: .02em; } .sub { font-size: 13px; opacity: .75; }
+.grow { flex: 1; min-width: 0; }
+header select { background: #1A2340; color: var(--top-ink); border: 1px solid #2E3A5C; border-radius: 10px; padding: 6px 8px; }
+.session { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.session input { width: 150px; border: 1px solid #2E3A5C; background: #1A2340; color: var(--top-ink); border-radius: 10px; padding: 8px 10px; }
+.session .ok { font-weight: 600; } .session .ok::before { content: "● "; color: #3DDC84; }
+.b-acc { background: var(--acc); color: var(--acc-ink); } .b-ghost { background: var(--chip); color: var(--ink); } header .b-ghost { background: #1A2340; color: var(--top-ink); }
+.b-nogo { background: var(--nogo-solid); color: var(--on-solid); } .b-go { background: var(--go-solid); color: var(--on-solid); }
+main { padding-block: 16px 40px; }
+.m { color: var(--mut); font-size: 14px; }
+.card { background: var(--card); border-radius: var(--r); padding: 16px; box-shadow: 0 1px 0 var(--line); }
+h2 { font: 700 22px var(--fc); margin: 0 0 4px; letter-spacing: .02em; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; margin-top: 14px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
-.card { background: var(--card); border-radius: 14px; padding: 14px; }
+/* report from a technician: looks like the message in the technician's chat (same photo size and corners) */
+.rep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px; margin-top: 12px; border-radius: var(--r); background: var(--nogo-bg); border-left: 6px solid var(--nogo-solid); }
+.rep.ground { background: var(--delay-bg); border-left-color: var(--delay); }
+.rep.done { background: var(--chip); border-left-color: var(--mut); }
+.rep .h { font: 700 22px/1.15 var(--fc); color: var(--nogo); } .rep.ground .h { color: var(--delay); } .rep.done .h { color: var(--ink); }
+.rep .who { font-weight: 600; margin-top: 2px; }
+.rep .note { margin-top: 6px; font-weight: 600; }
+.rep .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.rep img { display: block; width: 360px; max-width: 42vw; max-height: 260px; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
+.rep img.big { width: min(720px, 90vw); max-width: none; max-height: none; cursor: zoom-out; }
+@media (max-width: 640px) { .rep { grid-template-columns: 1fr; } .rep img { width: 100%; max-width: 100%; } }
 .tech { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mut); flex: none; }
-.UP .dot { background: var(--acc); } .ALERT .dot { background: var(--warn); } .CRIT .dot, .ESC .dot, .SOS .dot { background: var(--bad); animation: p 1s infinite; } .DOWN .dot { background: var(--go); }
+.UP .dot { background: var(--acc); } .ALERT .dot { background: var(--delay); } .CRIT .dot, .ESC .dot, .SOS .dot { background: var(--nogo); animation: p 1s infinite; } .DOWN .dot { background: var(--go); }
 @keyframes p { 50% { opacity: .3; } }
-.st { font: 700 22px "Barlow Condensed", sans-serif; } .grow { flex: 1; min-width: 0; }
-button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; background: var(--acc); color: #04121B; cursor: pointer; }
-.log { font-size: 14px; max-height: 70vh; overflow: auto; }
-.ev { padding: 7px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 64px 92px minmax(0, 1fr); gap: 8px; }
-.ev .k { font-weight: 700; } .ev.alert .k { color: var(--warn); } .ev.escalate .k, .ev.report .k { color: var(--bad); } .ev.down .k { color: var(--go); }
-.tag { font-size: 12px; color: var(--warn); }
-.banner { background: var(--bad); color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-top: 12px; display: none; }
+.st { font: 700 22px var(--fc); }
+.log { font-size: 15px; max-height: 60vh; overflow: auto; }
+.ev { padding: 7px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 82px 120px minmax(0, 1fr); gap: 8px; }
+.ev .k { font-weight: 600; } .ev.alert .k { color: var(--delay); } .ev.escalate .k, .ev.report .k, .ev.conditions .k, .ev.emergency .k { color: var(--nogo); } .ev.down .k { color: var(--go); }
+.tag { font-size: 12px; color: var(--delay); }
+.banner { background: var(--nogo-solid); color: var(--on-solid); padding: 12px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 12px; }
 </style>
 </head>
 <body>
-<h1>Ground / control room</h1>
-<div class="m">Receives what the technicians' phones send: job start, alerts, “I’m down”, hazard reports and escalations. Messages sent without signal arrive late, marked <span class="tag">delayed</span>. Same browser: instant (BroadcastChannel). Other devices: through the server (<code>server.py</code>).</div>
-<div class="m" id="keybar" style="margin:10px 0">Site-manager key: <input id="key" type="password" autocomplete="off" style="width:140px"> <button id="keyGo">Sign in</button> <span id="keyMsg"></span></div>
-<div class="banner" id="banner"></div>
-<div class="grid">
-  <div class="card"><b>Technicians</b><div id="techs"></div></div>
-  <div class="card"><b>Event log</b><div class="log" id="log"></div></div>
-</div>
+<header>
+  <div class="wrap">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="2.4" fill="#5CB8FF"/><path d="M16 13 L16 2 M16 13 L6.5 18.5 M16 13 L25.5 18.5" stroke="#EAF2F6" stroke-width="2.4" stroke-linecap="round"/><path d="M14.8 15 L13.6 30 H18.4 L17.2 15" fill="#EAF2F6"/></svg>
+    <div class="grow"><div class="brand" data-t="title"></div><div class="sub" data-t="sub"></div></div>
+    <div class="session" id="session"></div>
+    <select id="lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
+  </div>
+</header>
+<main class="wrap">
+  <div class="banner" id="banner" hidden></div>
+  <section class="card" id="repCard" hidden><h2 data-t="repTitle"></h2><div class="m" data-t="repSub"></div><div id="reps"></div></section>
+  <div class="grid">
+    <section class="card"><h2 data-t="techs"></h2><div id="techs"></div></section>
+    <section class="card"><h2 data-t="log"></h2><div class="log" id="log"></div></section>
+  </div>
+  <p class="m" data-t="how"></p>
+</main>
+<script src="photo.js"></script>
 <script>
 "use strict";
-const techs = {}, seen = new Set(), $ = (s) => document.querySelector(s);
+const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const hm = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const store = { get(k, d) { try { const v = localStorage.getItem("fsa:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem("fsa:" + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+
+const UI = {
+  en: { title: "Ground control", sub: "Site manager · what the technicians' phones send", keyL: "Site-manager key", signIn: "Sign in", signOut: "Sign out",
+    signedIn: "Signed in as Site Manager", wrongKey: "Wrong key", techKey: "This is a technician's key: ground control needs the site-manager key", noServer: "Server not reachable",
+    noKey: "Not signed in: only this browser's phone tabs are shown",
+    repTitle: "Reports from technicians", repSub: "What they see on site, with or without a photo. You decide what they do.",
+    repFrom: "Report from {n}", noPhoto: "Reported by the technician (no photo)", analysis: "Image analysis: {c} % sure",
+    high: "High risk: the app already told {n} to come down.", wait: "Waiting for your decision.",
+    down: "Order to come down", cont: "Can continue", call: "Call", decided: "Decision: {d} · {t}",
+    techs: "Technicians", log: "Event log", ground: "on the ground", until: "until", none: "No technician has started a job yet.",
+    delayed: "delayed (sent when signal came back)",
+    esc: "ESCALATION · {n}: no “I'm down” after a critical alert. Call the technician / start the rescue procedure.",
+    sos: "EMERGENCY · {n}: “{x}” — call the technician, call 112 and start the rescue procedure.",
+    how: "Messages sent without signal arrive late, marked “delayed”. Same browser: instant. Other devices: through the server.",
+    ev: { job_start: "job start", alert: "alert", ack: "acknowledged", report: "report", conditions: "report 📷", escalate: "escalation", emergency: "emergency", down: "down", call: "call" } },
+  es: { title: "Control de tierra", sub: "Jefe de parque · lo que envían los móviles de los técnicos", keyL: "Clave del jefe de parque", signIn: "Iniciar sesión", signOut: "Cerrar sesión",
+    signedIn: "Sesión iniciada como Site Manager", wrongKey: "Clave incorrecta", techKey: "Esta clave es de un técnico: control de tierra necesita la del jefe de parque", noServer: "No se llega al servidor",
+    noKey: "Sin sesión: solo se ven las pestañas del móvil en este navegador",
+    repTitle: "Avisos de los técnicos", repSub: "Lo que ven en el parque, con o sin foto. Tú decides qué hacen.",
+    repFrom: "Aviso de {n}", noPhoto: "Avisado por el técnico (sin foto)", analysis: "Análisis de imagen: {c} % de seguridad",
+    high: "Riesgo alto: la app ya le ha dicho a {n} que baje.", wait: "Esperando tu decisión.",
+    down: "Ordenar bajar", cont: "Puede seguir", call: "Llamar", decided: "Decisión: {d} · {t}",
+    techs: "Técnicos", log: "Registro de eventos", ground: "en tierra", until: "hasta", none: "Ningún técnico ha empezado un trabajo todavía.",
+    delayed: "con retraso (enviado al volver la cobertura)",
+    esc: "ESCALADO · {n}: sin «Estoy abajo» tras un aviso crítico. Llama al técnico / activa el rescate.",
+    sos: "EMERGENCIA · {n}: «{x}» — llama al técnico, llama al 112 y activa el rescate.",
+    how: "Lo enviado sin cobertura llega tarde, marcado «con retraso». Mismo navegador: al instante. Otros dispositivos: a través del servidor.",
+    ev: { job_start: "inicio", alert: "aviso", ack: "recibido", report: "aviso", conditions: "aviso 📷", escalate: "escalado", emergency: "emergencia", down: "abajo", call: "llamada" } },
+  de: { title: "Bodenkontrolle", sub: "Parkleitung · was die Handys der Techniker senden", keyL: "Schlüssel Parkleitung", signIn: "Anmelden", signOut: "Abmelden",
+    signedIn: "Angemeldet als Site Manager", wrongKey: "Falscher Schlüssel", techKey: "Das ist ein Techniker-Schlüssel: die Bodenkontrolle braucht den der Parkleitung", noServer: "Server nicht erreichbar",
+    noKey: "Nicht angemeldet: nur Handy-Tabs in diesem Browser",
+    repTitle: "Meldungen der Techniker", repSub: "Was sie vor Ort sehen, mit oder ohne Foto. Du entscheidest.",
+    repFrom: "Meldung von {n}", noPhoto: "Vom Techniker gemeldet (ohne Foto)", analysis: "Bildanalyse: {c} % sicher",
+    high: "Hohes Risiko: die App hat {n} bereits zum Absteigen aufgefordert.", wait: "Wartet auf deine Entscheidung.",
+    down: "Absteigen anordnen", cont: "Darf weitermachen", call: "Anrufen", decided: "Entscheidung: {d} · {t}",
+    techs: "Techniker", log: "Ereignisse", ground: "am Boden", until: "bis", none: "Noch kein Techniker hat einen Auftrag begonnen.",
+    delayed: "verspätet (gesendet, als wieder Netz da war)",
+    esc: "ESKALATION · {n}: kein „Ich bin unten“ nach kritischer Warnung. Techniker anrufen / Rettung starten.",
+    sos: "NOTFALL · {n}: „{x}“ — Techniker anrufen, 112 rufen und Rettung starten.",
+    how: "Ohne Netz Gesendetes kommt später an, markiert „verspätet“. Gleicher Browser: sofort. Andere Geräte: über den Server.",
+    ev: { job_start: "Start", alert: "Warnung", ack: "bestätigt", report: "Meldung", conditions: "Meldung 📷", escalate: "Eskalation", emergency: "Notfall", down: "unten", call: "Anruf" } },
+};
+// what the technician's phone shows/says when ground decides (every language: the phone picks its own)
+const ORDER = {
+  down: { en: "Ground control: come down now.", es: "Control de tierra: baja ahora.", de: "Bodenkontrolle: sofort absteigen." },
+  continue: { en: "Ground control: you may continue. Stay alert and report any change.", es: "Control de tierra: puedes seguir. Atento y avisa si cambia algo.", de: "Bodenkontrolle: du darfst weitermachen. Bleib aufmerksam und melde Änderungen." },
+  call: { en: "Ground control is calling you — answer or confirm you are down.", es: "Control de tierra te está llamando: contesta o confirma que estás abajo.", de: "Die Bodenkontrolle ruft dich an — antworte oder bestätige, dass du unten bist." },
+};
+let LANG = store.get("groundLang", store.get("lang", "en")); if (!UI[LANG]) LANG = "en";
+const t = (k, o) => { let s = (UI[LANG] || UI.en)[k] ?? UI.en[k] ?? k; return o && typeof s === "string" ? s.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : s; };
+const hm = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)) + " UTC";   // same clock as the phones
+
+const techs = {}, seen = new Set(), reports = [], events = [];
 const bc = "BroadcastChannel" in window ? new BroadcastChannel("fsa-ground") : null;
-// Only the site manager's key can read every event and call technicians (server.py checks it, this page just sends it).
-let KEY = (() => { try { return JSON.parse(localStorage.getItem("fsa:key") || '""'); } catch (e) { return ""; } })();
+let KEY = store.get("groundKey", ""), ROLE = null, MSG = "", since = 0, bannerMsg = null;   // own key slot: does not touch the phone tab's key
 const hdr = () => Object.assign({ "content-type": "application/json" }, KEY ? { "X-FSA-Key": KEY } : {});
-function keyState(msg) { $("#keyMsg").textContent = msg; }
-$("#keyGo").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("fsa:key", JSON.stringify(KEY)); } catch (e) {} since = 0; keyState("…"); };
+
 let audio;
 function beep() { try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 520; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.3, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .5); o.start(); o.stop(audio.currentTime + .5); } catch (e) {} }
+
+function renderSession() {
+  const el = $("#session");
+  if (KEY && ROLE === "manager") {
+    el.innerHTML = `<span class="ok">${esc(t("signedIn"))}</span><button class="b-ghost" id="out">${esc(t("signOut"))}</button>`;
+    $("#out").onclick = () => { KEY = ""; ROLE = null; MSG = ""; store.set("groundKey", ""); renderSession(); };
+  } else {
+    el.innerHTML = `<input id="key" type="password" autocomplete="off" placeholder="${esc(t("keyL"))}" aria-label="${esc(t("keyL"))}"><button class="b-acc" id="go">${esc(t("signIn"))}</button><span class="m" style="color:inherit;opacity:.8">${esc(MSG || (KEY ? "…" : t("noKey")))}</span>`;
+    const go = () => { KEY = $("#key").value.trim(); store.set("groundKey", KEY); since = 0; MSG = ""; ROLE = null; renderSession(); poll(); };
+    $("#go").onclick = go; $("#key").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  }
+}
+function renderStatic() {
+  document.documentElement.lang = LANG; $("#lang").value = LANG;
+  document.querySelectorAll("[data-t]").forEach((x) => (x.textContent = t(x.dataset.t)));
+  renderSession(); renderReports(); renderTechs(); renderLog(); renderBanner();
+}
+$("#lang").onchange = (e) => { LANG = e.target.value; store.set("groundLang", LANG); renderStatic(); };
+
+function decide(r, kind) {
+  const texts = ORDER[kind];
+  const msg = { type: "call", to: r.from, order: kind, ref: r.id, texts, text: texts.en, id: Date.now() + Math.random() };
+  bc && bc.postMessage(msg);
+  if (KEY) fetch("api/event", { method: "POST", headers: hdr(), body: JSON.stringify(msg) }).catch(() => {});
+  if (kind !== "call") { r.decision = kind; r.decidedAt = Date.now(); }
+  renderReports();
+}
+function renderReports() {
+  $("#repCard").hidden = !reports.length;
+  $("#reps").innerHTML = "";
+  for (const r of reports) {
+    const n = r.from_name || (techs[r.from] && techs[r.from].name) || r.from;
+    const what = window.FSAPhoto ? FSAPhoto.label(r.hazard, LANG) : r.hazard;
+    const fc = window.FSAPhoto && r.wx ? FSAPhoto.forecastCheck(r.hazard, r.wx, LANG) : "";
+    const el = document.createElement("div");
+    el.className = "rep" + (r.decision ? " done" : r.risk === "high" ? "" : " ground");
+    el.innerHTML = `<div><div class="h">⚠ ${esc(t("repFrom", { n }))} · ${esc(what)}</div>
+      <div class="who">${r.task ? esc(r.task) + " · " : ""}${r.order ? "WO " + esc(r.order) + " · " : ""}${hm(r.at)}${r.delayed ? ` <span class="tag">${esc(t("delayed"))}</span>` : ""}</div>
+      ${fc ? `<div class="m">${esc(fc[0].toUpperCase() + fc.slice(1))}</div>` : ""}
+      <div class="m">${r.photo || r.photo_dropped ? (r.confidence != null ? esc(t("analysis", { c: Math.round(r.confidence * 100) })) : "") : esc(t("noPhoto"))}</div>
+      <div class="note">${r.decision ? esc(t("decided", { d: t(r.decision === "down" ? "down" : "cont"), t: hm(r.decidedAt) })) : esc(r.risk === "high" ? t("high", { n }) : t("wait"))}</div>
+      ${r.decision ? "" : `<div class="acts"><button class="b-nogo" data-k="down">${esc(t("down"))}</button><button class="b-go" data-k="continue">${esc(t("cont"))}</button><button class="b-ghost" data-k="call">${esc(t("call"))}</button></div>`}</div>
+      ${r.photo ? `<img alt="" src="${esc(r.photo)}">` : ""}`;
+    el.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => decide(r, b.dataset.k)));
+    const img = el.querySelector("img"); if (img) img.onclick = () => img.classList.toggle("big");
+    $("#reps").appendChild(el);
+  }
+}
+function renderTechs() {
+  $("#techs").innerHTML = Object.values(techs).map((x) => `<div class="tech ${x.state}"><span class="dot"></span><div class="grow"><div class="st">${esc(x.name || x.id)} · ${esc(x.state)}</div><div class="m">${x.task ? esc(x.task) + (x.until ? " · " + t("until") + " " + hm(x.until) : "") : esc(t("ground"))} · ${esc(x.last)}</div></div><button class="b-acc" data-id="${esc(x.id)}">${esc(t("call"))}</button></div>`).join("") || `<p class="m">${esc(t("none"))}</p>`;
+  document.querySelectorAll("#techs button").forEach((b) => (b.onclick = () => decide({ from: b.dataset.id, id: null }, "call")));
+}
+function renderLog() {
+  $("#log").innerHTML = events.map((m) => `<div class="ev ${esc(m.type)}"><span>${hm(m.at)}</span><span class="k">${esc((t("ev")[m.type] || m.type.replace("_", " ")))}${m.level ? " · " + esc(m.level) : ""}</span><span>${esc(m.from_name || m.from)} ${m.order ? "· WO " + esc(m.order) : ""} ${m.task ? "· " + esc(m.task) : ""} ${m.hazard ? "· " + esc(window.FSAPhoto ? FSAPhoto.label(m.hazard, LANG) : m.hazard) : ""} ${m.text ? "— " + esc(m.text) : ""} ${m.delayed ? `<span class="tag">${esc(t("delayed"))}</span>` : ""}</span></div>`).join("");
+}
+function renderBanner() { $("#banner").hidden = !bannerMsg; if (bannerMsg) $("#banner").textContent = t(bannerMsg.k, bannerMsg.o); }
+
 function handle(m) {
   if (!m || !m.type || seen.has(m.id)) return; seen.add(m.id);
   if (m.type === "call") return;   // our own calls coming back from the server
   const tk = techs[m.from] = techs[m.from] || { id: m.from, state: "IDLE", task: null, last: "" };
   if (m.from_name) tk.name = m.from_name;
+  const n = tk.name || m.from;
   if (m.type === "job_start") { tk.state = "UP"; tk.task = m.task; tk.until = m.end; }
   if (m.type === "alert") tk.state = m.level === "crit" ? "CRIT" : "ALERT";
-  if (m.type === "ack") tk.last = "acknowledged";
-  if (m.type === "report") tk.state = tk.state === "IDLE" ? "IDLE" : "CRIT";
-  if (m.type === "escalate") { tk.state = "ESC"; $("#banner").style.display = "block"; $("#banner").textContent = `ESCALATION · ${m.from}: no “I’m down” after a critical alert. Call the technician / start rescue procedure.`; beep(); }
-  if (m.type === "emergency") { tk.state = "SOS"; $("#banner").style.display = "block"; $("#banner").textContent = `EMERGENCY · ${tk.name || m.from}: “${m.text || ""}” — call the technician, call 112 and start the rescue procedure.`; beep(); }
-  if (m.type === "down") { tk.state = "DOWN"; tk.task = null; $("#banner").style.display = "none"; }
-  tk.last = m.text || m.type;
-  const el = document.createElement("div"); el.className = "ev " + m.type;
-  el.innerHTML = `<span>${hm(m.at)}</span><span class="k">${esc(m.type.replace("_", " "))}${m.level ? " · " + esc(m.level) : ""}</span><span>${esc(m.from)} ${m.order ? "· WO " + esc(m.order) : ""} ${m.task ? "· " + esc(m.task) : ""} ${m.hazard ? "· " + esc(m.hazard) : ""} ${m.text ? "— " + esc(m.text) : ""} ${m.delayed ? '<span class="tag">delayed (sent when signal came back)</span>' : ""}</span>`;
-  $("#log").prepend(el);
-  render();
-}
-function render() {
-  $("#techs").innerHTML = Object.values(techs).map((x) => `<div class="tech ${x.state}"><span class="dot"></span><div class="grow"><div class="st">${esc(x.name || x.id)} · ${esc(x.state)}</div><div class="m">${x.task ? esc(x.task) + (x.until ? " · until " + hm(x.until) : "") : "on the ground"} · ${esc(x.last)}</div></div><button data-id="${esc(x.id)}">Call</button></div>`).join("") || '<p class="m">No technician has started a job yet.</p>';
-  document.querySelectorAll("#techs button").forEach((b) => (b.onclick = () => { const msg = { type: "call", to: b.dataset.id, text: "Ground control is calling you — answer or confirm you are down.", id: Date.now() }; bc && bc.postMessage(msg); if (KEY) fetch("api/event", { method: "POST", headers: hdr(), body: JSON.stringify(msg) }).catch(() => {}); }));
+  if (m.type === "report" || m.type === "conditions") { tk.state = tk.state === "IDLE" ? "IDLE" : m.risk === "high" ? "CRIT" : "ALERT"; reports.unshift(m); beep(); }
+  if (m.type === "escalate") { tk.state = "ESC"; bannerMsg = { k: "esc", o: { n } }; beep(); }
+  if (m.type === "emergency") { tk.state = "SOS"; bannerMsg = { k: "sos", o: { n, x: m.text || "" } }; beep(); }
+  if (m.type === "down") { tk.state = "DOWN"; tk.task = null; bannerMsg = null; }
+  tk.last = m.text || (t("ev")[m.type] || m.type);
+  events.unshift(m);
+  renderReports(); renderTechs(); renderLog(); renderBanner();
 }
 bc && (bc.onmessage = (e) => handle(e.data));
-let since = 0;
-setInterval(async () => {
-  if (!KEY) { keyState("no key: only this browser's phone tabs are shown"); return; }
+
+async function poll() {
+  if (!KEY) return;
   try {
     const r = await fetch("api/events?since=" + since, { headers: hdr() });
-    if (r.status === 401) { keyState("wrong key"); return; }
+    if (r.status === 401) { ROLE = null; MSG = t("wrongKey"); renderSession(); return; }
     if (!r.ok) return;
-    const me = await (await fetch("api/me", { headers: hdr() })).json().catch(() => ({}));
-    if (me.role !== "manager") { keyState("this key is a technician's: ground control needs the site-manager key"); return; }
-    keyState("signed in · site manager");
+    if (ROLE !== "manager") {
+      const me = await (await fetch("api/me", { headers: hdr() })).json().catch(() => ({}));
+      if (me.role !== "manager") { ROLE = null; MSG = t("techKey"); renderSession(); return; }
+      ROLE = "manager"; MSG = ""; renderSession();
+    }
     const j = await r.json(); j.events.forEach(handle); since = j.next;
-  } catch (e) { keyState("server not reachable"); }
-}, 2000);
-render();
+  } catch (e) { if (ROLE !== "manager") { MSG = t("noServer"); renderSession(); } }
+}
+setInterval(poll, 2000);
+renderStatic(); poll();
 </script>
 </body>
 </html>

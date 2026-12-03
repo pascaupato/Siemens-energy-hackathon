@@ -8,8 +8,13 @@ never sent to the phone):
                                   the demo / pitch default: ~2.3k input + ~0.1k output tokens per question (2 rounds)
   anthropic   ANTHROPIC_API_KEY   model ANTHROPIC_MODEL (default claude-opus-5-5)       needs `pip install anthropic`
   openai      OPENAI_API_KEY      model OPENAI_MODEL (default gpt-4.1-mini), OPENAI_BASE_URL  OpenAI-compatible, stdlib
+  ollama      OLLAMA_MODEL        a local / LAN model (Ollama's OpenAI-compatible API at OLLAMA_BASE_URL, default
+                                  http://localhost:11434/v1, e.g. an ssh tunnel to a GPU box). OLLAMA_API_KEY is the "key"
+                                  for that model: optional, Ollama ignores it unless a proxy in front checks it.
+                                  Enabled by OLLAMA_MODEL (start.sh sets it when Ollama answers and no cloud key is set).
 
-FSA_AGENT_PROVIDER picks one when several keys are set; otherwise the first in the order above. A request may ask for
+AI_PROVIDER (or FSA_AGENT_PROVIDER) picks one when several are configured; otherwise cloud keys first, in the order
+above, then Ollama. Every provider runs at temperature 0 where the API allows it (the cards never depend on it). A request may ask for
 another configured provider by name (/api/chat {"provider": "groq"}).
 
 Contract (docs/INTERFACES.md §10): a Provider keeps the conversation in its own API's format, so nothing is lost
@@ -54,21 +59,41 @@ class AnthropicProvider:
         import anthropic                                       # optional dependency: only when this provider is used
         self.client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
         self.model = model or os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+        self.sampling = {"temperature": 0}                     # same question -> same tool calls, as far as the API allows
 
     def start(self, system, messages, tools):
         return {"system": system, "tools": tools,
                 "messages": [{"role": m["role"], "content": m["content"]} for m in messages]}
 
     def step(self, st) -> Turn:
-        r = self.client.beta.messages.create(
-            model=self.model, max_tokens=4000, system=st["system"], tools=st["tools"], messages=st["messages"],
-            betas=["server-side-fallback-2026-07-01"],
-            extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})   # chat: short, fast answers
+        kw = dict(model=self.model, max_tokens=4000, system=st["system"], tools=st["tools"], messages=st["messages"],
+                  betas=["server-side-fallback-2026-07-01"],
+                  extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})   # chat: short, fast answers
+        try:
+            r = self.client.beta.messages.create(**kw, **self.sampling)
+        except Exception as e:                  # a model that refuses sampling parameters: drop them once, keep going
+            if not self.sampling or "temperature" not in str(e).lower():
+                raise
+            self.sampling = {}
+            r = self.client.beta.messages.create(**kw)
         if r.stop_reason == "refusal":
             return Turn(None, [], "refusal", r)
         text = "".join(b.text for b in r.content if b.type == "text").strip() or None
         calls = [Call(b.id, b.name, dict(b.input or {})) for b in r.content if b.type == "tool_use"]
         return Turn(text, calls, "tool_use" if calls else (r.stop_reason or "end"), r)
+
+    def say(self, system: str, user: str, max_tokens: int = 80) -> str:
+        """One short completion, no tools (the fast path: the server already called the tools)."""
+        kw = dict(model=self.model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}],
+                  betas=["server-side-fallback-2026-07-01"], extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})
+        try:
+            r = self.client.beta.messages.create(**kw, **self.sampling)
+        except Exception as e:
+            if not self.sampling or "temperature" not in str(e).lower():
+                raise
+            self.sampling = {}
+            r = self.client.beta.messages.create(**kw)
+        return "".join(b.text for b in r.content if b.type == "text").strip()
 
     def add_results(self, st, turn, results):
         st["messages"].append({"role": "assistant", "content": turn.raw.content})     # keeps thinking + tool_use blocks
@@ -86,8 +111,8 @@ def model_rejected(code: int, body: str) -> bool:
 
 
 class OpenAICompatProvider:
-    def __init__(self, name: str, key: str, base: str, model: str, fallbacks: list[str] | None = None):
-        self.name, self.key, self.base, self.model = name, key, base.rstrip("/"), model
+    def __init__(self, name: str, key: str, base: str, model: str, fallbacks: list[str] | None = None, timeout: float = 30):
+        self.name, self.key, self.base, self.model, self.timeout = name, key, base.rstrip("/"), model, timeout
         self.fallbacks = [m for m in (fallbacks or []) if m and m != model]
 
     def start(self, system, messages, tools):
@@ -99,7 +124,7 @@ class OpenAICompatProvider:
     def _post(self, body: dict) -> dict:
         req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
             return json.load(r)
 
     def _complete(self, body: dict) -> dict:
@@ -112,6 +137,33 @@ class OpenAICompatProvider:
                 if not (self.fallbacks and model_rejected(e.code, detail)):
                     raise
                 self.model = self.fallbacks.pop(0)
+
+    def say(self, system: str, user: str, max_tokens: int = 80) -> str:
+        """One short completion, no tools (the fast path: the server already called the tools)."""
+        out = self._complete({"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                              "temperature": 0, "max_tokens": max_tokens})
+        return (out["choices"][0]["message"].get("content") or "").strip()
+
+    def say_stream(self, system: str, user: str, max_tokens: int = 80):
+        """say() as it is written: yields text pieces (OpenAI-compatible stream=true, server-sent events)."""
+        body = {"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "temperature": 0, "max_tokens": max_tokens, "stream": True}
+        req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            for raw in r:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    piece = (json.loads(data)["choices"][0].get("delta") or {}).get("content")
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if piece:
+                    yield piece
 
     def step(self, st) -> Turn:
         out = self._complete({"messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",
@@ -143,20 +195,35 @@ def groq_models() -> list[str]:
     return [first] + [m for m in rest if m != first]
 
 
-REGISTRY = {   # preference order when several keys are set: Groq (Llama 3.1 8B) first, FSA_AGENT_PROVIDER overrides
+def ollama_provider(key: str):
+    """Ollama through its OpenAI-compatible API. Local models are slower on the first call (loading): longer timeout."""
+    return OpenAICompatProvider("ollama", os.environ.get("OLLAMA_API_KEY") or "ollama",
+                                os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"), key,
+                                timeout=float(os.environ.get("OLLAMA_TIMEOUT", 180)))
+
+
+REGISTRY = {   # preference order: cloud keys (Groq first), then Ollama; AI_PROVIDER / FSA_AGENT_PROVIDER overrides
     "groq": ("GROQ_API_KEY", lambda k: OpenAICompatProvider("groq", k, "https://api.groq.com/openai/v1", groq_models()[0],
                                                             groq_models()[1:])),
     "anthropic": ("ANTHROPIC_API_KEY", lambda k: AnthropicProvider(k)),
     "openai": ("OPENAI_API_KEY", lambda k: OpenAICompatProvider("openai", k, os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                                                                 os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"))),
+    "ollama": ("OLLAMA_MODEL", ollama_provider),          # the env value is the model name
 }
 
 
 def available() -> list[str]:
     """Providers whose key is set, in preference order (FSA_AGENT_PROVIDER first)."""
     names = [n for n, (env, _) in REGISTRY.items() if os.environ.get(env)]
-    pref = os.environ.get("FSA_AGENT_PROVIDER")
+    pref = os.environ.get("AI_PROVIDER") or os.environ.get("FSA_AGENT_PROVIDER")
     return sorted(names, key=lambda n: n != pref)
+
+
+def models() -> dict[str, str]:
+    """{provider: model} for the configured providers (for /api/health; no key or client is created)."""
+    m = {"groq": lambda: groq_models()[0], "anthropic": lambda: os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5"),
+         "openai": lambda: os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"), "ollama": lambda: os.environ["OLLAMA_MODEL"]}
+    return {n: m[n]() for n in available() if n in m}
 
 
 def get(name: str | None = None):
@@ -164,7 +231,7 @@ def get(name: str | None = None):
     names = available()
     if name is None:
         if not names:
-            raise NoProvider("no model configured: set ANTHROPIC_API_KEY, GROQ_API_KEY or OPENAI_API_KEY on the server")
+            raise NoProvider("no model configured: set GROQ_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY or OLLAMA_MODEL on the server")
         name = names[0]
     if name not in REGISTRY:
         raise NoProvider(f"unknown provider {name!r}; known: {', '.join(REGISTRY)}")

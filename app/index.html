@@ -11,16 +11,19 @@
 @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); }   /* OFL, fonts/JetBrainsMono-OFL.txt; Latin subset */
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap; src: url("fonts/JetBrainsMono-Bold.woff2") format("woff2"); }
 /* Outdoor UI: large type, gloves-size targets, colour only where it carries the decision. */
 :root {
   --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
-  --go: #12814B; --go-bg: #DDF3E7; --delay: #A15C00; --delay-bg: #FDEBCF; --nogo: #B3261E; --nogo-bg: #FBDDDA;
+  --go: #2E7D32; --go-bg: #EDF7EE; --delay: #9A5B00; --delay-bg: #FFF5E5; --nogo: #C62828; --nogo-bg: #FDEEEE;
+  --go-solid: #2E7D32; --delay-solid: #9A5B00; --nogo-solid: #C62828; --on-solid: #FFFFFF;   /* badges, borders, bars */
   --acc: #009999; --acc-ink: #fff; --top: #000028; --top-ink: #EAF2F6;
   --r: 14px; --f: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --fc: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0B1217; --card: #131D24; --ink: #E8EEF2; --mut: #93A3AE; --line: #24323C; --chip: #1C2830;
-  --go: #3DDC84; --go-bg: #0F2E1E; --delay: #FFB547; --delay-bg: #33240D; --nogo: #FF6B60; --nogo-bg: #3A1512;
+  --go: #7BD88F; --go-bg: #11231A; --delay: #FFC266; --delay-bg: #2A1E0C; --nogo: #FF8A80; --nogo-bg: #26100F;
   --acc: #33CCCC; --acc-ink: #04211E; --top: #000028; --top-ink: #EAF2F6; color-scheme: dark; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 var(--f); }
@@ -42,11 +45,6 @@ header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { strok
 #status { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 19; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
   background: #E9EDF0; color: #1B262E; border-radius: 16px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .25s, opacity .25s; }
 #status.hide { transform: translateX(120%); opacity: 0; pointer-events: none; }
-/* compact: one row, "● Signal · ↻ 3 min"; the full wording is in the tooltip. Overrides the .chips button size. */
-#status { flex-direction: row; align-items: center; gap: 0; padding: 2px 4px; border-radius: 999px; font-size: 12px; }
-#status .pill { min-height: 32px; padding: 2px 8px; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px; background: transparent; }
-#status #age { padding-left: 0; color: #46535C; font-weight: 400; } #status #age.warn { color: #8A4B00; font-weight: 700; }
-#status .speed:empty { display: none; }
 /* on Check the signal + data age sit inside the verdict card, beside Details (tito, 3 Dec); the bubble keeps only the demo clock */
 body.vcheck #status #net, body.vcheck #status #age { display: none; } body.tech.vcheck #status { display: none; }
 .vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -68,7 +66,6 @@ body.vcheck #status #net, body.vcheck #status #age { display: none; } body.tech.
 .alert .t { flex: 1; } .alert button { border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; background: rgba(255,255,255,.9); color: #111; }
 .job { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
 .job .t { flex: 1; font-size: 15px; }
-.job.done { background: var(--go-bg); color: var(--go); font-weight: 600; } .job.done .x { border: 0; background: none; color: inherit; min-width: 44px; min-height: 44px; font-size: 18px; }
 #gate { position: fixed; inset: 0; z-index: 50; background: var(--top); color: var(--top-ink); display: grid; place-items: center; align-items: safe center; overflow-y: auto; padding: max(16px, env(safe-area-inset-left, 0px)); }
 #gate[hidden] { display: none; }
 #gate .gbox { width: min(360px, 100%); display: grid; gap: 12px; }
@@ -85,7 +82,7 @@ body.vcheck #status #net, body.vcheck #status #age { display: none; } body.tech.
 #gate input { padding: 14px; border-radius: 12px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 18px; }
 #gate .m { color: #a9bac4; min-height: 1.2em; margin: 0; }
 .big { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; font-size: 17px; background: var(--acc); color: var(--acc-ink); min-height: 52px; }
-.big.down { background: var(--go); color: #fff; } .big.ghost { background: var(--chip); color: var(--ink); }
+.big.down { background: var(--go-solid); color: var(--on-solid); } .big.ghost { background: var(--chip); color: var(--ink); }
 
 /* sections */
 main section { display: none; padding-top: 14px; } main section.on { display: block; }
@@ -134,20 +131,22 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; font-size: 17px; }
 .msg.me { align-self: flex-end; background: var(--acc); color: var(--acc-ink); border-bottom-right-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
+.msg img.photo { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 6px; }
 .msg .by { display: block; font-size: 12px; color: var(--mut); margin-top: 4px; }
 .msg .st { font: 700 18px var(--fc); margin-right: 6px; }
+.msg .cards { margin-top: 8px; } .msg .cards .card { padding: 10px 12px; margin: 8px 0 0; font-size: 15px; border: 1px solid var(--line); box-shadow: none; }
+.cards .cv .ch { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; } .cards .cst { font: 700 18px var(--fc); }
+.cards .cv.GO { border-color: var(--go); } .cards .cv.GO .cst { color: var(--go); } .cards .cv.DELAY { border-color: var(--delay); } .cards .cv.DELAY .cst { color: var(--delay); }
+.cards .cv.NO_GO, .cards .cv.NO_DATA { border-color: var(--nogo); } .cards .cv.NO_GO .cst, .cards .cv.NO_DATA .cst { color: var(--nogo); }
+.cards .cb { margin-top: 6px; } .cards .vg { overflow: auto; max-height: 40vh; isolation: isolate; } .cards .vg td, .cards .vg th { padding: 2px 6px; text-align: right; } .cards .vg small { display: block; color: var(--mut); }
+.typing::after { content: "…"; display: inline-block; animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: .2; } }
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
-/* a verdict answer in blocks: verdict line first and largest, one reason, the window, then one warning per line */
-.msg .vhead { font: 700 19px/1.25 var(--fc); } .msg .vhead .st { font-size: 22px; }
-.msg .vwhy { margin: 6px 0 0; } .msg .vinfo { margin: 4px 0 0; font-weight: 600; }
-.msg .warns { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); font-size: 15px; }
-.msg .warns li { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; } .msg .warns .wi { color: var(--delay); font-weight: 700; }
 .quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
 .quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 14px; font-size: 16px; min-height: 44px; }
 .ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
 .ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 56px; font-size: 17px; }
 .mic { width: 56px; height: 56px; border: 0; border-radius: 14px; background: var(--chip); }
-.mic.rec { background: var(--nogo); color: #fff; animation: pulse 1s infinite; }
+.mic.rec { background: var(--nogo-solid); color: var(--on-solid); animation: pulse 1s infinite; }
 .mic svg, .send svg { width: 24px; height: 24px; }
 .send { width: 56px; border: 0; border-radius: 14px; background: var(--acc); color: var(--acc-ink); }
 .ai-status { font-size: 13px; color: var(--mut); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -156,15 +155,10 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 /* assistant view: wider centred column, room between blocks, quiet download button, greeting as the invitation */
 main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on) nav .wrap { max-width: calc(760px + 28px); }   /* header and nav follow; other views keep the 560px column */
 #v-ask > * { max-width: 760px; margin-inline: auto; }
-#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; }
+#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; justify-content: center; text-align: center; }   /* the line and its button centred as one group */
 #v-ask .ai-status button { font-size: 12px; font-weight: 600; padding: 4px 10px; min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--mut); opacity: .8; }
 #v-ask .ai-status button:hover { opacity: 1; }
-#v-ask .ai-status { margin-bottom: 12px; font-size: 12px; } .ailine { display: inline-flex; align-items: center; gap: 6px; }
-.ailine .dot { width: 8px; height: 8px; border-radius: 50%; background: #12814B; } .ailine.off .dot { background: #B3261E; }
-.aidl summary { cursor: pointer; color: var(--mut); list-style: none; min-height: 32px; display: inline-flex; align-items: center; }
-.aidl summary::after { content: " ▸"; } .aidl[open] summary::after { content: " ▾"; } .aidl[open] { flex-basis: 100%; } .aidl button { margin-top: 4px; }
 #v-ask .chat { gap: 14px; margin-bottom: 18px; }
-#chat > .msg.ai:first-child { border: 2px solid color-mix(in srgb, var(--acc) 45%, transparent); border-left: 6px solid var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--card)); padding: 16px 18px; }   /* greeting = the "Try: …" examples */
 #v-ask .quick { gap: 8px; padding: 2px 0 6px; margin-bottom: 4px; }
 @supports not selector(::-webkit-scrollbar) { #v-ask .quick { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }   /* Firefox; Chrome ignores ::-webkit-scrollbar when these are set */
 #v-ask .quick::-webkit-scrollbar { height: 4px; } #v-ask .quick::-webkit-scrollbar-track { background: transparent; } #v-ask .quick::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
@@ -255,6 +249,7 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .dnote { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chip); } .dnote .small { display: block; margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .chips button { min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; }
 details.every { margin-top: 12px; } details.every summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--acc); }
+.aiexp { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .aiexp small { color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; } .aiexp p { margin: 4px 0 0; } .aiexp p.load { color: var(--mut); }
 /* photo inside the verdict card: a SIMULATED result, so it is folded, dashed and labelled apart from the real verdict */
 .camb { min-width: 52px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; } .camb svg { width: 24px; height: 24px; }
 .vphoto { margin: 12px 0 0; padding: 0 12px 12px; border: 2px dashed var(--delay); border-radius: 10px; background: var(--card); }
@@ -290,6 +285,44 @@ nav button svg { width: 24px; height: 24px; } nav button[aria-current="page"] { 
 .speed .spl { font-size: 12px; opacity: .75; align-self: center; margin-right: 2px; }
 dialog { border: 0; border-radius: var(--r); padding: 16px; max-width: 460px; width: calc(100% - 28px); background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
+
+/* Verdict colours (tito, 3 Dec: "the NO-GO red is the same as the background"): light tinted card, solid border and
+   left bar, the verdict word as a solid badge with white text. Contrast (WCAG): text >= 4.5:1, badge/border >= 3:1 against
+   the card and the tint, light and dark (numbers in the PR). Text colours: --go/--delay/--nogo; solids: --*-solid. */
+.verdict { border-width: 2px; border-left-width: 10px; }
+.verdict.GO { border-color: var(--go-solid); } .verdict.DELAY { border-color: var(--delay-solid); } .verdict.NO_GO, .verdict.NO_DATA { border-color: var(--nogo-solid); }
+.status { display: inline-block; padding: 4px 14px 2px; border-radius: 10px; color: var(--on-solid) !important; }
+.GO .status { background: var(--go-solid); } .DELAY .status { background: var(--delay-solid); } .NO_GO .status, .NO_DATA .status { background: var(--nogo-solid); }
+.cards .cst, .dhead b.GO, .dhead b.DELAY, .dhead b.NO_GO, .dhead b.NO_DATA, .msg .st.GO, .msg .st.DELAY, .msg .st.NO_GO, .wo .st {
+  display: inline-block; padding: 2px 8px 0; border-radius: 6px; color: var(--on-solid) !important; }
+.cards .cv.GO .cst, .dhead b.GO, .msg .st.GO, .wo.GO .st { background: var(--go-solid); }
+.cards .cv.DELAY .cst, .dhead b.DELAY, .msg .st.DELAY, .wo.DELAY .st { background: var(--delay-solid); }
+.cards .cv.NO_GO .cst, .cards .cv.NO_DATA .cst, .dhead b.NO_GO, .dhead b.NO_DATA, .msg .st.NO_GO, .wo.NO_GO .st, .wo.INVALID .st { background: var(--nogo-solid); }
+.wo .st:empty { display: none; }
+.cards .cv { border-left-width: 6px; }
+.cards .cv.GO { background: var(--go-bg); border-color: var(--go-solid); } .cards .cv.DELAY { background: var(--delay-bg); border-color: var(--delay-solid); }
+.cards .cv.NO_GO, .cards .cv.NO_DATA { background: var(--nogo-bg); border-color: var(--nogo-solid); }
+.wo.GO { border-left-color: var(--go-solid); } .wo.DELAY { border-left-color: var(--delay-solid); } .wo.NO_GO, .wo.INVALID, .wo.NO_DATA { border-left-color: var(--nogo-solid); }
+.vg td.n { background: var(--nogo-solid); color: var(--on-solid); }
+
+/* Signal (tito, 3 Dec): ONE narrow vertical pill on the right edge, on every tab, no text: green = signal and a fresh
+   forecast, amber = forecast older than 6 h, red = no signal. Hover / tap opens a small panel to its left (signal, data
+   age, demo clock, "simulate no signal"); it closes on mouse leave, a second tap or after 4 s. Never over the chat
+   input or the bottom nav (vertically centred). The old #status bubble and the pill in the verdict card are gone. */
+#status { display: none !important; }
+#sig { position: fixed; right: env(safe-area-inset-right); top: 50%; transform: translateY(-50%); z-index: 30; display: flex; flex-direction: row-reverse; align-items: center; }
+#sigBar { width: 22px; height: 56px; padding: 0 6px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+#sigBar::before { content: ""; display: block; width: 10px; height: 48px; border-radius: 6px; background: var(--go-solid); box-shadow: 0 0 0 2px var(--card); }
+#sig.old #sigBar::before { background: var(--delay-solid); } #sig.bad #sigBar::before { background: var(--nogo-solid); }
+#sigPanel { display: none; background: var(--card); color: var(--ink); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,40,.22); font-size: 14px; min-width: 190px; max-width: 250px; }
+#sig.open #sigPanel { display: block; }
+#sigPanel b { display: block; } #sigPanel small { display: block; color: var(--mut); margin-top: 2px; }
+#sig.old #sigPanel small { color: var(--delay); font-weight: 700; } #sig.bad #sigPanel b { color: var(--nogo); }
+#sigPanel .speed { display: block; margin-top: 8px; } #sigPanel button.sim { margin-top: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+/* operators with ligatures (<= drawn as ≤) and units in grey; the number keeps its style (app/fmt.js) */
+.op { font-family: "JetBrains Mono", ui-monospace, monospace; font-feature-settings: "calt" 1, "liga" 1; font-variant-ligatures: contextual common-ligatures; font-size: .92em; letter-spacing: 0; }
+.unit { color: var(--mut); font-weight: inherit; }
+.status .unit, .cst .unit, .st .unit, .badge .unit { color: inherit; }
 </style>
 </head>
 <body>
@@ -319,6 +352,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <span class="pill" id="age"></span>
   <span class="speed" id="speed" title="Demo clock speed"></span>
 </div>
+<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button></div></div>
 <div id="jobbar"></div>
 
 <main class="wrap">
@@ -347,6 +381,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="quick" id="quick"></div>
     <form class="ask" id="askForm">
       <button type="button" class="mic" id="mic" aria-label="Hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button type="button" class="mic" id="cam" aria-label="Send a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
       <input id="q" autocomplete="off" enterkeyhint="send">
       <button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
     </form>
@@ -416,10 +452,13 @@ var Engine = RowEngine.make({
 });
 </script>
 <script src="margin_text.js"></script>
+<script src="fmt.js"></script>
 <script src="details.js"></script>
+<script src="cards.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
+<script src="photo.js"></script>
 <script>
 "use strict";
 /* ============================================================ state */
@@ -514,8 +553,11 @@ const UI = {
 };
 Object.assign(UI.en, { hoursL: "Hours", scenNow: "Scenario", scenChange: "Change" }); Object.assign(UI.es, { scenNow: "Escenario", scenChange: "Cambiar" }); Object.assign(UI.de, { scenNow: "Szenario", scenChange: "Ändern" });
 Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
+Object.assign(UI.en, { aiExp: "AI explanation", explLoad: "Asking the assistant…", explRules: "Rules-based text (no AI model available)." });
 Object.assign(UI.en, { winL: "Window", betterW: "Better window: {w}", betterWhy: "The closest limit stays {p} % away instead of {q} %.", otherW: "Other windows for this job", noWin: "No window in the next {h} h. Blocking: {v}.", every10: "Show every 10 min", condLine: "{v} {x}, limit {l}", noDataL: "no data", noDataPart: "data missing", allConds: "See all conditions", allHold: "Every condition holds in this window.", whatIf: "What if…?", wiQ: "What if I start{d} at {h}? ({task})", wiTomorrow: " tomorrow", wiDay: " on {d}" });
+Object.assign(UI.es, { aiExp: "Explicación IA", explLoad: "Consultando al asistente…", explRules: "Texto de reglas (sin modelo IA disponible)." });
 Object.assign(UI.es, { winL: "Ventana", betterW: "Mejor ventana: {w}", betterWhy: "El límite más cercano queda a un {p} % en vez de un {q} %.", otherW: "Otras ventanas para este trabajo", noWin: "Ninguna ventana en las próximas {h} h. Lo impide: {v}.", every10: "Ver cada 10 min", condLine: "{v} {x}, límite {l}", noDataL: "sin datos", noDataPart: "faltan datos", allConds: "Ver todas las condiciones", allHold: "Todas las condiciones se cumplen en esta ventana.", whatIf: "¿Y si...?", wiQ: "¿Y si espero a las {h}{d}? ({task})", wiTomorrow: " de mañana", wiDay: " del {d}" });
+Object.assign(UI.de, { aiExp: "KI-Erklärung", explLoad: "Frage den Assistenten…", explRules: "Regeltext (kein KI-Modell verfügbar)." });
 Object.assign(UI.de, { winL: "Fenster", betterW: "Besseres Fenster: {w}", betterWhy: "Der nächste Grenzwert bleibt {p} % entfernt statt {q} %.", otherW: "Andere Fenster für diese Arbeit", noWin: "Kein Fenster in den nächsten {h} h. Grund: {v}.", every10: "Alle 10 min anzeigen", condLine: "{v} {x}, Grenze {l}", noDataL: "keine Daten", noDataPart: "Daten fehlen", allConds: "Alle Bedingungen anzeigen", allHold: "Alle Bedingungen sind in diesem Fenster erfüllt.", whatIf: "Was wäre, wenn…?", wiQ: "Und wenn ich{d} um {h} anfange? ({task})", wiTomorrow: " morgen", wiDay: " am {d}" });
 Object.assign(UI.en, { abTitle: "Team plan A / B · next {n} days", abHint: "Each person has two certified jobs. Every day the engine checks Plan A first (the more demanding job); if the weather does not allow the whole job inside working hours, it checks Plan B. Tap a day for the reason.", abEdit: "Plans for", abDefault: "Default", abPlan: "Plan {p}", abNone: "No outdoor job", abOut: "Working outdoors", abNoData: "no forecast for this day yet", abLate: "working day already over", abShort: "no continuous {h} h window in working hours", abNoDataS: "no data", abLateS: "day over", abShortS: "too short", abMore: "+{n} more", abOnly: "only one certified job", abLgA: "Plan A", abLgB: "Plan B (A not possible)", abLgN: "No outdoor job", abLgQ: "No forecast yet", abNote: "Crew and certifications are made up for the demo. The final decision stays with the supervisor." });
 Object.assign(UI.es, { abTitle: "Plan A / B del equipo · próximos {n} días", abHint: "Cada persona tiene dos trabajos para los que está certificada. Cada día el motor comprueba primero el Plan A (el trabajo más exigente); si el tiempo no permite el trabajo completo en horario laboral, comprueba el Plan B. Toca un día para ver el motivo.", abEdit: "Planes de", abDefault: "Por defecto", abPlan: "Plan {p}", abNone: "Sin trabajo exterior", abOut: "Trabajan fuera", abNoData: "aún no hay previsión para este día", abLate: "la jornada ya ha terminado", abShort: "no hay {h} h seguidas en horario laboral", abNoDataS: "sin datos", abLateS: "fin jornada", abShortS: "poco rato", abMore: "+{n} más", abOnly: "solo un trabajo certificado", abLgA: "Plan A", abLgB: "Plan B (el A no cabe)", abLgN: "Sin trabajo exterior", abLgQ: "Aún sin previsión", abNote: "El equipo y las certificaciones son inventados para la demo. La decisión final es del supervisor." });
@@ -523,9 +565,9 @@ Object.assign(UI.de, { abTitle: "Plan A / B des Teams · nächste {n} Tage", abH
 Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No slot in 24 h", offDay: "Outside working hours", fromT: "{v} from {t}", whyHi: "{v} above the limit from {t} ({x} at worst, limit {l})", whyLo: "{v} below the limit from {t} ({x} at worst, limit {l})", moreWhy: "+{n} more in Details", noRow: "No data for this time. Connect to update.", startBy: "Start before {t}", nextWin: "Next window: {w}" });
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco en 24 h", offDay: "Fuera de jornada", fromT: "{v} desde las {t}", whyHi: "{v} por encima del límite desde las {t} (llega a {x}, límite {l})", whyLo: "{v} por debajo del límite desde las {t} (baja a {x}, límite {l})", moreWhy: "+{n} más en Detalles", noRow: "Sin datos para esa hora. Conéctate para actualizar.", startBy: "Empezar antes de las {t}", nextWin: "Próxima ventana: {w}" });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein Fenster in 24 h", offDay: "Außerhalb der Arbeitszeit", fromT: "{v} ab {t}", whyHi: "{v} über dem Grenzwert ab {t} (bis {x}, Grenze {l})", whyLo: "{v} unter dem Grenzwert ab {t} (bis {x}, Grenze {l})", moreWhy: "+{n} weitere in Details", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren.", startBy: "Vor {t} beginnen", nextWin: "Nächstes Fenster: {w}" });
-Object.assign(UI.en, { aiShortSrv: "On-device rules · server AI", aiShortRules: "No signal · on-device rules only", aiOffL: "Offline AI", limTxt: "limit {l}" });
-Object.assign(UI.es, { aiShortSrv: "Reglas del móvil · IA del servidor", aiShortRules: "Sin cobertura · solo reglas del móvil", aiOffL: "IA sin conexión", limTxt: "límite {l}" });
-Object.assign(UI.de, { aiShortSrv: "Regeln auf dem Handy · Server-KI", aiShortRules: "Kein Netz · nur Regeln auf dem Handy", aiOffL: "Offline-KI", limTxt: "Grenze {l}" });
+Object.assign(UI.en, { limTxt: "limit {l}" });
+Object.assign(UI.es, { limTxt: "límite {l}" });
+Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
 Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
 Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
@@ -535,6 +577,10 @@ Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen
 Object.assign(UI.en, { photoAdd: "Attach photo", photoAgain: "Change photo", simL: "SIMULATED", photoRes: "Photo result", photoSample: ["Sky: towering clouds building to the west (possible storm)", "Ice on the blade: cannot be ruled out from a photo", "Visibility: reduced at hub height"], photoNote: "Prepared example: your photo has not been analysed and the verdict does not change.", photoSend: "Send to ground (text only)", photoSent: "Sent to ground", photoQueued: "Queued: sent when there is signal", photoDel: "Remove" });
 Object.assign(UI.es, { photoAdd: "Adjuntar foto", photoAgain: "Cambiar foto", simL: "SIMULADO", photoRes: "Resultado de la foto", photoSample: ["Cielo: nubes de desarrollo vertical al oeste (posible tormenta)", "Hielo en la pala: no se puede descartar con una foto", "Visibilidad: reducida a la altura del buje"], photoNote: "Ejemplo preparado: tu foto no se ha analizado y el veredicto no cambia.", photoSend: "Enviar a tierra (solo texto)", photoSent: "Enviado a tierra", photoQueued: "En cola: se envía al volver la cobertura", photoDel: "Quitar" });
 Object.assign(UI.de, { photoAdd: "Foto anhängen", photoAgain: "Foto ändern", simL: "SIMULIERT", photoRes: "Foto-Ergebnis", photoSample: ["Himmel: Quellwolken im Westen (mögliches Gewitter)", "Eis am Blatt: auf einem Foto nicht auszuschließen", "Sicht: auf Nabenhöhe eingeschränkt"], photoNote: "Vorbereitetes Beispiel: dein Foto wurde nicht analysiert und das Ergebnis ändert sich nicht.", photoSend: "An Boden senden (nur Text)", photoSent: "An Boden gesendet", photoQueued: "In Warteschlange: wird bei Netz gesendet", photoDel: "Entfernen" });
+// photo → conditions update for ground control (image analysis simulated in the demo, see photo.js)
+Object.assign(UI.en, { camL: "Send a photo", photoBusy: "Analysing the photo…", photoSeen: "Photo: {l} ({c} % sure).", photoBy: "photo · image analysis", photoHigh: "Risk too high for you: come down now.", photoErr: "Could not read that photo." });
+Object.assign(UI.es, { camL: "Enviar foto", photoBusy: "Analizando la foto…", photoSeen: "Foto: {l} (seguridad {c} %).", photoBy: "foto · análisis de imagen", photoHigh: "Riesgo demasiado alto para ti: baja ya.", photoErr: "No he podido leer esa foto." });
+Object.assign(UI.de, { camL: "Foto senden", photoBusy: "Foto wird analysiert…", photoSeen: "Foto: {l} ({c} % sicher).", photoBy: "Foto · Bildanalyse", photoHigh: "Zu gefährlich für dich: sofort absteigen.", photoErr: "Das Foto konnte nicht gelesen werden." });
 const t = (k, o) => { let s = (UI[S.lang] || UI.en)[k]; if (s === undefined) s = UI.en[k] || k; return o ? s.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : s; };
 const locale = () => (S.lang === "en" ? "en-GB" : S.lang);
 
@@ -550,6 +596,8 @@ const IC = {
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fx = (s) => (typeof Fmt !== "undefined" ? Fmt.text(s) : esc(s));   // numbers + grey units + ligature operators (app/fmt.js)
+if (typeof Fmt !== "undefined") Fmt.onchange = () => { try { renderAll(); } catch (e) {} };   // font missing: Unicode operators
 
 /* status bubble hides while scrolling down, comes back when scrolling up */
 let lastY = 0;
@@ -585,7 +633,7 @@ function ageText() {
 /* ============================================================ connectivity + outbox (simulated SMS/data link) */
 const online = () => navigator.onLine && !S.simOffline;
 function send(msg) {
-  msg = { ...msg, from: myId(), lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
+  msg = { ...msg, from: myId(), from_name: (S.me && S.me.name) || undefined, lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
   fieldUpdate(msg);
   if (!online()) { S.outbox.push(msg); ls.set("outbox", S.outbox); renderTop(); return "queued"; }
   deliver(msg); return "sent";
@@ -642,9 +690,8 @@ function renderTop() {
   $("#net").classList.toggle("off", !on);
   $("#netT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
   const a = ageText();
-  const ageFull = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });   // shown short ("↻ 3 min"); said in full on hover / to screen readers
-  $("#age").textContent = "↻ " + a.s;
-  $("#age").title = ageFull + ". " + t("ageT"); $("#age").setAttribute("aria-label", ageFull);
+  $("#age").textContent = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#age").title = t("ageT");
   $("#age").classList.toggle("warn", a.h > 1 || !online());
   document.body.classList.toggle("vcheck", S.view === "check");
   renderVstat();
@@ -652,24 +699,44 @@ function renderTop() {
 }
 /* compact signal + data-age pill for the verdict card (same state as the #status bubble) */
 function vstatHtml() {
+  return "";   // the signal lives in the global #sig pill now (renderSig)
   const on = online(), a = ageText(), warn = a.h > 1 || !on;
   return `<button class="vstat${on ? "" : " off"}${warn ? " warn" : ""}" title="${esc(t("ageT"))}" aria-label="${esc((on ? t("online") : t("offline")) + ", " + a.s)}"><span class="dot"></span><span>${esc(on ? t("online") : t("offline"))}${S.outbox.length ? " · " + S.outbox.length : ""}<small>↻ ${esc(a.s)}</small></span></button>`;
 }
+const SIG_W = { en: ["Simulate no signal", "Restore signal"], es: ["Simular sin cobertura", "Recuperar cobertura"], de: ["Kein Netz simulieren", "Netz wiederherstellen"] };
+function renderSig() {
+  const el = $("#sig"); if (!el) return;
+  const on = online(), a = ageText(), cls = !on ? "bad" : a.h > 6 ? "old" : "ok";
+  el.classList.remove("ok", "old", "bad"); el.classList.add(cls);
+  const age = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#sigT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
+  $("#sigAge").textContent = age;
+  $("#sigBar").setAttribute("aria-label", $("#sigT").textContent + ". " + age);
+  $("#sigBar").setAttribute("aria-expanded", el.classList.contains("open") ? "true" : "false");
+  $("#sigSim").textContent = (SIG_W[S.lang] || SIG_W.en)[S.simOffline ? 1 : 0];
+}
+(function wireSig() {
+  const el = document.getElementById("sig"); if (!el) return;
+  let timer = null;
+  const open = (v, auto) => { el.classList.toggle("open", v); clearTimeout(timer); if (v && auto) timer = setTimeout(() => el.classList.remove("open"), 4000); renderSig(); };
+  el.addEventListener("mouseenter", () => open(true, false));
+  el.addEventListener("mouseleave", () => open(false));
+  document.getElementById("sigBar").addEventListener("click", (e) => { e.stopPropagation(); open(!el.classList.contains("open"), true); });
+  document.getElementById("sigSim").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("net").click(); open(true, true); });
+  const sp = document.getElementById("speed"); if (sp) document.getElementById("sigClock").appendChild(sp);   // the demo clock moves into the panel
+})();
 function renderVstat() {
+  renderSig();
   document.querySelectorAll(".vstat").forEach((b) => { b.outerHTML = vstatHtml(); });
 }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".vstat")) $("#net").click(); });   // same as the bubble: simulate losing signal
 function renderJob() {
   const st = S.agent.state, job = st.job, el = $("#jobbar");
-  if (!job) {   // just came down with the button: the agent's confirmation, 10 s (tap to close)
-    el.innerHTML = S.downNote ? `<div class="job done wrap" role="status"><div class="t">✓ ${esc(S.downNote.text)}</div><button class="x" id="jbDone" aria-label="${esc(t("gotIt"))}">✕</button></div>` : "";
-    if ($("#jbDone")) $("#jbDone").onclick = () => { S.downNote = null; renderJob(); };
-    return;
-  }
+  if (!job) { el.innerHTML = ""; return; }
   const a = st.alerts.find((x) => !x.closed && !x.acked) || null;
   el.innerHTML = `<div class="job wrap"><div class="t"><b>${t("onTower")}:</b> ${esc(S.pack.tasks[job.task].short[S.lang] || job.task)} · ${t("until")} ${hm(job.end)}</div><button class="big down" id="jbDown">${t("down")}</button></div>` +
     (a ? `<div class="alert ${a.level} wrap" role="alert"><div class="t">${esc(a.text)}</div>${a.level !== "info" ? "" : ""}<button id="jbAck">${t("gotIt")}</button></div>` : "");
-  $("#jbDown").onclick = () => doAsk(t("down"), true, true);
+  $("#jbDown").onclick = () => doAsk(t("down"), true);
   if ($("#jbAck")) $("#jbAck").onclick = () => { S.agent.tools.acknowledge({}, S.now); renderJob(); };
 }
 
@@ -716,12 +783,12 @@ function svgTimeline(r, task, a0) {
       if (v === null || v === undefined) c = 0;
       else { const ok = { "<": v < ru.limit, "<=": v <= ru.limit, ">": v > ru.limit, ">=": v >= ru.limit }[ru.op]; const m = (ru.op[0] === "<" ? ru.limit - v : v - ru.limit) / sc; c = !ok ? 0 : (ru.limit === 0 && v === 0) || m >= S.caution / 100 ? 2 : 1; }
       all[i] = Math.min(all[i], c);
-      s += `<rect x="${x(i)}" y="${y}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][c]}" opacity="${c === 2 ? 0.35 : 0.9}"><title>${hm(a0 + i * step)} ${v === null || v === undefined ? "–" : v}</title></rect>`;
+      s += `<rect x="${x(i)}" y="${y}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo-solid)", "var(--delay-solid)", "var(--go-solid)"][c]}" opacity="${c === 2 ? 0.35 : 0.9}"><title>${hm(a0 + i * step)} ${v === null || v === undefined ? "–" : v}</title></rect>`;
     }
   });
   const y0 = 26;
   s += `<text x="${lab - 6}" y="${y0 + 12}" text-anchor="end" font-weight="700" fill="var(--ink)">ALL</text>`;
-  for (let i = 0; i < n; i++) s += `<rect x="${x(i)}" y="${y0}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo)", "var(--delay)", "var(--go)"][all[i]]}"/>`;
+  for (let i = 0; i < n; i++) s += `<rect x="${x(i)}" y="${y0}" width="${x(1) - x(0) + 0.4}" height="${rowH}" fill="${["var(--nogo-solid)", "var(--delay-solid)", "var(--go-solid)"][all[i]]}"/>`;
   const pa = (Date.parse(r.plan_start) - a0) / step, pb = (Date.parse(r.plan_end || r.plan_start) - a0) / step;
   s += `<rect x="${x(pa)}" y="20" width="${Math.max(2, x(pb) - x(pa))}" height="${Hh - 34}" fill="none" stroke="var(--ink)" stroke-width="2.5" rx="3"/>`;
   if (r.safest) { const sa = (Date.parse(r.safest.start) - a0) / step, sb = (Date.parse(r.safest.end) - a0) / step; if (sb > 0 && sa < n) s += `<rect x="${x(sa)}" y="${Hh - 12}" width="${x(sb) - x(sa)}" height="6" rx="3" fill="var(--acc)"><title>safest</title></rect>`; }
@@ -787,7 +854,7 @@ function renderTechHome() {
   // A step without forecast and an old forecast are always said, whatever the status.
   // short reason: what fails and from when ("Gusts from 14:00 UTC"); the values are in the NO-GO list and in Details.
   // Working hours: just "Outside working hours", not "outside working hours (08:00–17:00 UTC) from 17:00".
-  const shortWhy = (h) => (h.variable === "work_hours" ? t("offDay") : h.worst == null ? S.agent.why(h)   // no value: the agent's no-data wording
+  const shortWhy = (h) => (h.variable === "work_hours" ? t("offDay") : h.worst == null ? S.agent.why(h, S.lang)   // no value: the agent's no-data wording
     : t("fromT", { v: ((x) => x.charAt(0).toUpperCase() + x.slice(1))(W.v[h.variable] || h.variable), t: hm(Date.parse(h.from)) }));
   // DELAY, why it waits: "Humidity above the limit from 13:20 UTC (96 % at worst, limit < 95 %)". Every number is the
   // engine's hazard as it comes (worst value over the failing steps of the plan, the rule's op and limit); none is derived.
@@ -806,7 +873,7 @@ function renderTechHome() {
   // DELAY, more than one cause: the main one (the first to fail) above, the others behind a link to Details
   const moreN = status === "DELAY" && hz ? new Set((r.hazards_in_plan || []).filter((h) => h !== hz).map((h) => h.rule || h.variable + h.op + h.limit)).size : 0;
   const cau = status === "GO" && d.caution ? [...new Set((r.caution || []).map((k) => W.v[k.split(" ")[0]] || k))].join(", ") + " · " + t("caution") : "";
-  const failList = status === "NO_GO" && !reported && C.fails.length ? `<ul class="conds fail">${C.fails.map((s) => `<li>${esc(C.condTxt(s))}</li>`).join("")}</ul>` : "";
+  const failList = status === "NO_GO" && !reported && C.fails.length ? `<ul class="conds fail">${C.fails.map((s) => `<li>${fx(C.condTxt(s))}</li>`).join("")}</ul>` : "";
   // move-to button: only the engine's next start (DELAY: earliest_start, inside r.window); nothing derived here
   const slots = status === "DELAY" && r.window && r.earliest_start ? [[Date.parse(r.earliest_start), Date.parse(r.window[1])]] : [];
   // GO: the engine's latest start, large. DELAY: the engine's next window (earliest start → window end, every condition
@@ -838,28 +905,28 @@ function renderTechHome() {
   }
   bar += `<b style="left:${pct(start)}%;width:${Math.max(pct(start + hours * H) - pct(start), 1)}%"></b>`;
   const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h === 24 ? "24:00" + (tz() === "UTC" ? " UTC" : "") : hm(d0 + h * H)}</span>`).join("");
-  const off = !online() || !S.key ? `<p class="small">${esc(t("srcStored", { age: ageText().s }))}</p>` : "";
-  const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${esc(stale)}</p>` : "";
+  const off = !online() || !S.key ? `<p class="small">${fx(t("srcStored", { age: ageText().s }))}</p>` : "";
+  const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${fx(stale)}</p>` : "";
   // DELAY: the day's other windows where the whole job fits, as options (the same engine windows the bar paints green).
   // No skipStart: on DELAY the chosen hour does not fit, so the window around it (e.g. 08:00–11:00 for an 11:00 pick) is an option.
   const others = status === "DELAY" ? Details.delayOptions(dayR.windows, hours, from)
     .filter((o) => localMid(o.start) === d0 && !(slots.length && o.start === slots[0][0])) : [];
   const span = (a, b) => `${hmRaw(a)}–${hm(b)}`;
   $("#verdict").innerHTML = `<div class="verdict ${status}">
-      <div class="status">${esc(W[status] || status)}</div>
-      ${startBy ? `<p class="tstart${old || cau ? " old" : ""}">${esc(startBy)}</p>` : ""}
-      ${cau ? `<p class="tline tcau">${esc(cau)}</p>` : ""}
-      ${missLine ? `<p class="tline tmiss">${esc(missLine)}</p>` : ""}
-      ${line ? `<p class="tline">${esc(line)}${moreN ? ` <button class="linkb" id="moreWhy">${esc(t("moreWhy", { n: moreN }))}</button>` : ""}</p>` : ""}
+      <div class="status">${fx(W[status] || status)}</div>
+      ${startBy ? `<p class="tstart${old || cau ? " old" : ""}">${fx(startBy)}</p>` : ""}
+      ${cau ? `<p class="tline tcau">${fx(cau)}</p>` : ""}
+      ${missLine ? `<p class="tline tmiss">${fx(missLine)}</p>` : ""}
+      ${line ? `<p class="tline">${fx(line)}${moreN ? ` <button class="linkb" id="moreWhy">${fx(t("moreWhy", { n: moreN }))}</button>` : ""}</p>` : ""}
       ${failList}
-      ${nextW ? `<p class="tline tnext">${esc(nextW)}</p>` : ""}
-      ${nextBig ? `<p class="tnextw">${esc(nextBig)}</p>` : ""}
-      ${startByD ? `<p class="tline tstartd">${esc(startByD)}</p>` : ""}
+      ${nextW ? `<p class="tline tnext">${fx(nextW)}</p>` : ""}
+      ${nextBig ? `<p class="tnextw">${fx(nextBig)}</p>` : ""}
+      ${startByD ? `<p class="tline tstartd">${fx(startByD)}</p>` : ""}
       ${staleHtml}
       ${slots.length ? `<div class="slots">${slots.map(([a]) => `<button class="big ghost" data-at="${a}">${t("moveTo")} ${dayHm(a)}</button>`).join("")}</div>` : ""}
-      ${others.length ? `<div class="chips minor"><small>${esc(t("otherW"))}</small>${others.map((o) => `<button data-at="${o.start}">${esc(span(o.start, o.end))}</button>`).join("")}</div>` : ""}
+      ${others.length ? `<div class="chips minor"><small>${fx(t("otherW"))}</small>${others.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("")}</div>` : ""}
       <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
-      <div class="vrow">${jobBtn(status)}<button class="big ghost" id="details">${t("details")}</button>${camBtn()}<button class="big ghost" id="whatIf">${esc(t("whatIf"))}</button>${vstatHtml()}</div>
+      <div class="vrow">${jobBtn(status)}<button class="big ghost" id="details">${t("details")}</button>${camBtn()}<button class="big ghost" id="whatIf">${fx(t("whatIf"))}</button>${vstatHtml()}</div>
       ${photoHtml()}
       ${off}</div>`;
   document.querySelectorAll("#verdict [data-at]").forEach((b) => (b.onclick = () => {   // move the plan to that start
@@ -882,7 +949,7 @@ function jobBtn(status) {
 }
 function bindCard(start, hours) {
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); renderCheck(); };
-  if ($("#cardDown")) $("#cardDown").onclick = () => doAsk(t("down"), true, true);   // as #jbDown; doAsk re-renders the banner and this card
+  if ($("#cardDown")) $("#cardDown").onclick = () => doAsk(t("down"), true);   // as #jbDown; doAsk re-renders the banner and this card
   bindPhoto();
 }
 /* One task at one start, as the verdict card, Details and "What if…?" all show it: the engine's result as it is
@@ -914,35 +981,44 @@ function jobCase(task, start) {
    window, see app/details.js); DELAY → the other windows as chips (tap = details of that window); NO-GO → no window
    + the blocking variable. The 10-min grid is collapsed underneath. "What if…?" lives on the verdict card. */
 function openDetails(task, start) {
-  const horizonH = 24, { hours, end, W, r, status, vn, condTxt, condCols, from, fails, holds } = jobCase(task, start);
+  const horizonH = 24, { hours, end, W, r, d, status, vn, condTxt, condCols, from, fails, holds } = jobCase(task, start);
   const dayHm = (ms) => (localMid(ms) === localMid(S.now) ? "" : wday(ms) + " ") + hm(ms);
   const span = (a, b) => (localMid(a) === localMid(S.now) ? "" : wday(a) + " ") + hmRaw(a) + "–" + hm(b);   // "Thu 14:10–16:10 UTC"
   const stale = S.agent.staleGoNote(status, ageText().h);   // old forecast: "all hold" is not shown in green
-  const list = (xs, cls) => `<ul class="conds ${cls}">${xs.map((s) => `<li>${esc(condTxt(s))}</li>`).join("")}</ul>`;
-  const conds = (fails.length ? list(fails, "fail") : stale ? `<p class="stale">${esc(stale)}</p>` : `<p class="${status === "GO" ? "allok" : "small"}">${esc(t("allHold"))}</p>`)
-    + (holds.length ? `<details class="every"><summary>${esc(t("allConds"))}</summary><ul class="conds2">${holds.map((s) => { const c = condCols(s);
+  const list = (xs, cls) => `<ul class="conds ${cls}">${xs.map((s) => `<li>${fx(condTxt(s))}</li>`).join("")}</ul>`;
+  const conds = (fails.length ? list(fails, "fail") : stale ? `<p class="stale">${fx(stale)}</p>` : `<p class="${status === "GO" ? "allok" : "small"}">${fx(t("allHold"))}</p>`)
+    + (holds.length ? `<details class="every"><summary>${fx(t("allConds"))}</summary><ul class="conds2">${holds.map((s) => { const c = condCols(s);
       // green dot = holds over the whole window; an old forecast is never green
-      return `<li><i class="cdot${stale ? " nd" : ""}"></i><span class="cn">${esc(c.name)}</span><span class="cv"><b>${esc(c.val)}</b><small>${esc(c.lim)}</small></span></li>`; }).join("")}</ul></details>` : "");
+      return `<li><i class="cdot${stale ? " nd" : ""}"></i><span class="cn">${fx(c.name)}</span><span class="cv"><b>${fx(c.val)}</b><small>${fx(c.lim)}</small></span></li>`; }).join("")}</ul></details>` : "");
   let note = "";
   if (status === "GO") {
     const b = Details.bestWindow(S.pack, task, start, hours, r.windows, from);
-    if (b) note = `<div class="dnote"><b>${esc(t("betterW", { w: span(b.start, b.end) }))}</b>`
-      + `<span class="small">${esc(t("betterWhy", { p: Math.round(b.margin * 100), q: Math.max(0, Math.round(b.current * 100)) }))}</span>`
-      + `<div class="chips"><button data-at="${b.start}">${esc(t("details"))} ${esc(dayHm(b.start))}</button></div></div>`;
+    if (b) note = `<div class="dnote"><b>${fx(t("betterW", { w: span(b.start, b.end) }))}</b>`
+      + `<span class="small">${fx(t("betterWhy", { p: Math.round(b.margin * 100), q: Math.max(0, Math.round(b.current * 100)) }))}</span>`
+      + `<div class="chips"><button data-at="${b.start}">${fx(t("details"))} ${fx(dayHm(b.start))}</button></div></div>`;
   } else if (status === "DELAY") {
     const opts = Details.delayOptions(r.windows, hours, from, { skipStart: start });
-    if (opts.length) note = `<div class="dnote"><b>${esc(t("otherW"))}</b><div class="chips">`
-      + opts.map((o) => `<button data-at="${o.start}">${esc(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
+    if (opts.length) note = `<div class="dnote"><b>${fx(t("otherW"))}</b><div class="chips">`
+      + opts.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
   } else if (status === "NO_GO") {
     const bl = Details.blocker(S.pack, task, from, horizonH);
-    note = `<div class="dnote"><b>${esc(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
+    note = `<div class="dnote"><b>${fx(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
   }
-  $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${esc(W[status] || status)}</b><span>${esc((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${esc(t("winL"))} ${esc(span(start, end))}</span></div>
+  $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${fx(W[status] || status)}</b><span>${fx((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${fx(t("winL"))} ${fx(span(start, end))}</span></div>
     ${conds}
     ${note}
-    <details class="every"><summary>${esc(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>`;
+    <details class="every"><summary>${esc(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
+    <div class="aiexp"><small>${fx(t("aiExp"))}</small><p id="aiExpT" class="load">${fx(t("explLoad"))}</p></div>`;
   document.querySelectorAll("#dlgBody [data-at]").forEach((b) => (b.onclick = () => openDetails(task, +b.dataset.at)));
   if (!$("#dlg").open) $("#dlg").showModal();
+  const tok = (S.detTok = task.id + "@" + start + "@" + S.lang);
+  const show = (txt, rules) => { if (S.detTok !== tok || !$("#aiExpT")) return; $("#aiExpT").className = ""; $("#aiExpT").innerHTML = fx(txt) + (rules ? `<br><span class="small">${fx(t("explRules"))}</span>` : ""); };
+  if (!online() || !S.key || !S.api.explain) return show(d.text, true);
+  const plain = () => S.api.explain(task.id, start, S.lang).then((j) => (j && j.text && !j.guard ? show(j.text, false) : show(d.text, true))).catch(() => show(d.text, true));
+  if (!S.api.explainStream) return plain();
+  let typed = "";   // streamed: each guarded sentence appears as it comes; a failed stream -> the plain call -> rules text
+  S.api.explainStream(task.id, start, S.lang, (ev, x) => { if (ev === "delta" && S.detTok === tok && $("#aiExpT")) { typed += (typed ? " " : "") + x; $("#aiExpT").className = ""; $("#aiExpT").textContent = typed; } })
+    .then((j) => (j && j.text && j.guard !== "verdict" && j.guard !== "no_answer" ? show(j.text, false) : show(d.text, true))).catch(plain);
 }
 /* "What if…?" (on the verdict card): opens the Assistant with this case (task, day, hours, what fails) as a message
    and a ready question for a later start, to try another day or hour; the same way "Ask why" hands a verdict over
@@ -985,7 +1061,7 @@ function condGrid(task, from, hours, plan) {
     const x = Engine.valuesAt(S.pack, ts)[v]; if (x == null) return "?";
     return conds.filter((c) => c.variable === v).every((c) => OPS[c.op](x, c.limit)) ? "1" : "0";
   };
-  let h = `<tr><th></th><th>✓</th><th>${esc(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${vars.map((v) => `<th>${esc(W.v[v] || v)}<small>${esc(lim(v))}</small></th>`).join("")}</tr>`;
+  let h = `<tr><th></th><th>✓</th><th>${fx(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${vars.map((v) => `<th>${fx(W.v[v] || v)}<small>${fx(lim(v))}</small></th>`).join("")}</tr>`;
   for (let ts = a0; ts < a0 + hours * H; ts += step) {
     const val = Engine.valuesAt(S.pack, ts), hr = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(ts));
     const cells = vars.map((v) => { const b = bit(v, ts), x = val[v]; return b === "1" ? ["y", fmt(x)] : b === "0" ? ["n", fmt(x)] : ["q", "?"]; });
@@ -1014,7 +1090,7 @@ function longestSafe(task, a, b) {
 }
 /* "gusts <= 12: 12.1 m/s at 11:40 (up to 13.3)": the value AT the time named, the worst one apart */
 function failLine(h) {
-  if (h.variable === "work_hours") return S.agent.why(h);
+  if (h.variable === "work_hours") return S.agent.why(h, S.lang);
   const p = S.pack, T0 = Date.parse(p.t0), st = p.step_min * MIN, from = Date.parse(h.from);
   const first = (p.series[h.variable] || [])[Math.ceil((from - T0) / st)], u = (p.units || {})[h.variable] ? " " + p.units[h.variable] : "";
   const v = first === null || first === undefined ? "–" : first;
@@ -1056,26 +1132,26 @@ function renderCheck() {
   let hzList = r.hazards_in_plan || [];
   if (status === "NO_GO") {   // a NO-GO says which rule fails and how long the best safe stretch is, against what the task needs
     const main = hzList.find((h) => h.variable !== "work_hours") || hzList[0];
-    if (main) { facts.unshift([t("fails"), esc(failLine(main)), "wide"]); hzList = hzList.filter((h) => h !== main); }
+    if (main) { facts.unshift([t("fails"), failLine(main), "wide"]); hzList = hzList.filter((h) => h !== main); }
     const ls = longestSafe(task, start, start + hzH * H);
     facts.push([t("longest"), ls ? `${dayHm(ls.a)}–${localMid(ls.a) === localMid(ls.b) ? hm(ls.b) : dayHm(ls.b)} (${durTxt(ls.b - ls.a)}) · ${t("needs", { h: hours })}` : `${t("none")} · ${t("needs", { h: hours })}`, "wide"]);
   }
   const marginHtml = r.status === "NO_DATA" ? "" : `<p class="small" style="margin:6px 0 0;opacity:.85">${MarginText.lines(r, { pack: S.pack, task }).filter((l) => !(r.status === "GO" && r.plan_margin === undefined && /: none$/.test(l) && /^Margin/.test(l))).map(esc).join("<br>")}</p>`;   // margin + time at risk, from the same assess() result
-  const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(failLine(h))}</span>`).join("");
-  const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${esc(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
+  const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${fx(failLine(h))}</span>`).join("");
+  const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${fx(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
   $("#verdictTop").innerHTML = `<div class="verdict ${status}">
-      <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
-      <p class="vtext">${esc(txt)}</p>
-      ${(() => { const n = S.agent.staleGoNote(status, ageText().h); return n ? `<p class="stale">${esc(n)}</p>` : ""; })()}
+      <div class="status">${fx(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
+      <p class="vtext">${fx(txt)}</p>
+      ${(() => { const n = S.agent.staleGoNote(status, ageText().h); return n ? `<p class="stale">${fx(n)}</p>` : ""; })()}
       ${marginHtml}
-      ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
+      ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${fx(b)}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
       <div class="vrow">${jobBtn(status)}<button class="big ghost" id="askWhy">${t("why")}</button>${camBtn()}${vstatHtml()}</div>
       ${photoHtml()}
-      <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
+      <div class="small" style="margin-top:8px">${fx(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
-    <div class="legend"><span><i style="background:var(--go)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
+    <div class="legend"><span><i style="background:var(--go-solid)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay-solid)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo-solid)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
     <p class="small" style="margin:6px 0 0">${t("lgNote")}</p></div>
     <div class="card">${condGrid(task, start, 24, [start, start + hours * H])}</div>`;
   bindCard(start, hours);
@@ -1129,20 +1205,10 @@ function addMsg(who, text, o = {}) {
   chat.push({ who, text, ...o });
   const el = document.createElement("div");
   el.className = "msg " + who;
-  let body = esc(text);
-  if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${esc(st)}</span>` + esc(text.slice(st.length).replace(/^ — /, "")); }
-  // A verdict answer in short blocks (the agent's `parts`, the same answer as `text`): the verdict first and on its own
-  // line, one reason, the next/safest window, then each warning on its own line with a warning sign. Every warning of the
-  // full text is there (certification, only the forecast, final authorisation, close to the limit). Voice and the server
-  // AI still get the full `text`.
-  if (o.parts && who === "ai") {
-    const P = o.parts, st = S.agent.words()[o.status] || "", own = st && P.head.startsWith(st);   // "GO — Blade repair, Monday 08:00–11:00 UTC"
-    body = `<div class="vhead">${own ? `<span class="st ${o.status}">${esc(st)}</span>${esc(P.head.slice(st.length))}` : esc(P.head)}</div>`
-      + (P.reason ? `<p class="vwhy">${esc(P.reason)}</p>` : "")
-      + P.info.map((x) => `<p class="vinfo">${esc(x)}</p>`).join("")
-      + (P.warn.length ? `<ul class="warns">${P.warn.map((x) => `<li><span class="wi" aria-hidden="true">⚠︎</span><span>${esc(x)}</span></li>`).join("")}</ul>` : "");
-  }
-  el.innerHTML = body + (who === "ai" && o.by ? `<span class="by">${esc(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  let body = fx(text);
+  if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${fx(st)}</span>` + fx(text.slice(st.length).replace(/^ — /, "")); }
+  el.innerHTML = body + cardsHtml(o.cards) + (who === "ai" && o.by ? `<span class="by">${fx(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  wireCards(el);
   if (o.buttons) {
     const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "8px";
     o.buttons.forEach(([label, fn]) => { const b = document.createElement("button"); b.className = "big ghost"; b.style.minHeight = "44px"; b.style.padding = "8px 12px"; b.textContent = label; b.onclick = () => { row.remove(); fn(); }; row.appendChild(b); });
@@ -1151,23 +1217,70 @@ function addMsg(who, text, o = {}) {
   $("#chat").appendChild(el);
   el.scrollIntoView({ block: "end", behavior: "smooth" });
 }
+/* Standard cards (app/cards.js): the same widget whoever answered: server model, rules on the phone, no signal. */
+function cardsHtml(cards) { return cards && cards.length && typeof Cards !== "undefined" ? `<div class="cards">${Cards.html(cards, S.lang)}</div>` : ""; }
+function wireCards(el) {
+  el.querySelectorAll(".cards [data-job][data-at]").forEach((b) => (b.onclick = () => { const t = S.pack.tasks[b.dataset.job]; if (t) openDetails(t, Cards.ms(b.dataset.at)); }));
+}
+/* Cards the rules answer asks for (agent.js r.card), built from the phone's own data: identical to the server's. */
+function localCards(c) {
+  if (!c || typeof Cards === "undefined") return null;
+  try {
+    if (c.kind === "job" && S.pack.tasks[c.task]) return Cards.job(S.pack, c.task, c.start, { now: S.now, horizonH: 24 });
+    if (c.kind === "weather") return [Cards.weather(S.pack, c.from, { now: S.now, variables: c.variables || undefined })];
+  } catch (e) { /* the text answer stays */ }
+  return null;
+}
+/* A server answer as it streams in: typing dots, the cards at once, then each sentence typed in. */
+function liveMsg() {
+  const el = document.createElement("div"); el.className = "msg ai";
+  el.innerHTML = `<span class="txt typing"></span><span class="cbox"></span>`;
+  $("#chat").appendChild(el); el.scrollIntoView({ block: "end", behavior: "smooth" });
+  const txt = el.querySelector(".txt"); let queue = "", timer = null;
+  const pump = () => { if (!queue) { clearInterval(timer); timer = null; return; } txt.textContent += queue[0]; queue = queue.slice(1); };
+  return {
+    el,
+    on(ev, d) {
+      if (ev === "cards") { el.querySelector(".cbox").innerHTML = cardsHtml(d); wireCards(el); }
+      if (ev === "delta") { txt.classList.remove("typing"); queue += (txt.textContent || queue ? " " : "") + d; if (!timer) timer = setInterval(pump, 18); }
+      el.scrollIntoView({ block: "end" });
+    },
+    finish(text, o) { clearInterval(timer); txt.classList.remove("typing"); txt.innerHTML = fx(text); chat.push({ who: "ai", text, ...o });
+      el.insertAdjacentHTML("beforeend", `<span class="by">${esc(o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>`); },
+    remove() { clearInterval(timer); el.remove(); },
+  };
+}
 function nowLine() { return S.agent.tools.conditions_now({}, S.now).text.replace(/^[^(]*\([^)]*\):\s*/, ""); }
 // replies follow the language the technician just used (the agent detects it), not only the UI setting
 const tA = (k, o) => { const L = UI[S.agent.state.lang] || UI.en; let x = L[k] === undefined ? UI.en[k] : L[k]; return o && typeof x === "string" ? x.replace(/\{(\w+)\}/g, (_, y) => o[y]) : x; };
-/* quiet: the "I'm down" button of the job banner / verdict card. The agent closes the job and tells ground as always, and
-   the answer still goes to voice and S.conv, but it is confirmed in the banner (S.downNote) instead of as a chat bubble
-   with no question above it. Typed or tapped inside the chat, the answer stays in the chat. */
-async function doAsk(text, fromButton, quiet) {
+async function doAsk(text, fromButton) {
   if (!text.trim()) return;
-  if (!quiet && (!fromButton || S.view === "ask")) addMsg("me", text);
+  if (!fromButton || S.view === "ask") addMsg("me", text);
   const t0 = performance.now();
+  let live = null;
+  // server agent: streamed (cards at once, sentences typed in); if the stream fails, the plain endpoint; if that
+  // fails too, agent.js answers with its rules. Offline nothing changes.
+  const serverChat = async (q) => {
+    const msgs = [...S.conv, { role: "user", content: q }].slice(-40), extra = { now: new Date(S.now).toISOString(), lang: S.lang };
+    if (S.api.chatStream) {
+      live = liveMsg();
+      try { const o = await S.api.chatStream(msgs, extra, live.on); return { ...o, message: { role: "assistant", content: o.text } }; }
+      catch (e) { live.remove(); live = null; }
+    }
+    return S.api.chat(msgs, extra);
+  };
   const r = await S.agent.ask(text, { now: S.now, online: online() && !!S.key, task: S.task,
-    chat: (q) => S.api.chat([...S.conv, { role: "user", content: q }].slice(-40), { now: new Date(S.now).toISOString() }),
+    chat: serverChat,
     prefetch: (job) => (S.key ? S.api.row(job) : null) });
   const ms = Math.round(performance.now() - t0);
   S.conv.push({ role: "user", content: String(text).slice(0, 4000) }, { role: "assistant", content: String(r.text || "").slice(0, 4000) });
   S.conv = S.conv.slice(-40);
-  if (r.intent.tool === "server_chat") { addMsg("ai", r.text, { by: "cloud", byLabel: r.byLabel, ms }); say(r.text); return; }
+  if (r.intent.tool === "server_chat") {
+    if (live) live.finish(r.text, { by: "cloud", byLabel: r.byLabel, ms, cards: r.server && r.server.cards });
+    else addMsg("ai", r.text, { by: "cloud", byLabel: r.byLabel, ms, cards: r.server && r.server.cards });
+    say(r.text); return;
+  }
+  if (live) { live.remove(); live = null; }
   if (r.intent.tool === "emergency") {
     if (r.emergency) beep("crit");
     addMsg("ai", r.text, { status: r.emergency ? "NO_GO" : null, by: r.by, byLabel: r.byLabel, ms, buttons: [[tA("call112"), () => { location.href = "tel:112"; }]] });
@@ -1186,10 +1299,7 @@ async function doAsk(text, fromButton, quiet) {
   } else if (r.intent.tool === "help" && !r.intent.greeting && !r.intent.badTime && !r.intent.date) {   // bad hour/date: show our own explanation
     const q = tA("q");
     addMsg("ai", tA("notUnderstood", { now: nowLine() }), { by: r.by, byLabel: r.byLabel, buttons: [[q[0], () => doAsk(q[0])], [q[2], () => doAsk(q[2])], [q[3], () => doAsk(q[3])]] });
-  } else if (quiet && r.intent.tool === "confirm_down") {
-    S.downNote = { text: r.text, at: Date.now() };   // "Thanks — you are down. Job closed and ground informed (queued…)."
-    clearTimeout(S.downNoteT); S.downNoteT = setTimeout(() => { S.downNote = null; renderJob(); }, 10000);
-  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms, parts: r.parts });
+  } else addMsg("ai", r.text, { status: r.status, by: r.by, byLabel: r.byLabel, ms, cards: localCards(r.card) });
   say(r.text);
   renderJob();
   if (r.intent.task && r.intent.task !== S.task) { S.task = r.intent.task; renderTasks(); }
@@ -1199,12 +1309,11 @@ function renderAI() {
   // rules first; open questions go to the server AI with signal. The on-device model (WebLLM) stays as an optional
   // offline fallback after the rules: off until someone downloads it here.
   const l = Agent.llm, M = Agent.MODELS[S.model] || Agent.MODELS.phone;
-  // one short status line (the full sentence in the tooltip); the offline-AI download folded away unless it is running
-  const srv = online() && S.key, full = t(srv ? "aiServer" : "aiRules");
-  let h = `<span class="ailine${srv ? "" : " off"}" title="${esc(full)}"><i class="dot"></i>${esc(t(srv ? "aiShortSrv" : "aiShortRules"))}${l.state === "ready" ? ` · ✓ ${esc(t("aiOffL"))}` : ""}</span>`;
-  if (l.state === "loading") h += `<span>${t("aiLoading", { p: Math.round(100 * (l.progress || 0)) })}</span><span class="bar"><i style="width:${Math.round(100 * (l.progress || 0))}%"></i></span>`;
-  else if (l.state !== "ready") h += `<details class="aidl"${l.state === "error" ? " open" : ""}><summary>${esc(t("aiOffL"))}</summary>`
-    + (!Agent.hasWebGPU() ? `<span class="small">${t("aiNo")}</span>` : `<button id="aiLoad">${t("aiLoad")} (${M.label}, ~${M.gb} GB)</button>${l.state === "error" ? `<span class="small">${esc(l.error || "")}</span>` : ""}`) + `</details>`;
+  let h = `<span>${esc(t(online() && S.key ? "aiServer" : "aiRules"))}</span>`;
+  if (!Agent.hasWebGPU()) h += `<span class="small">${t("aiNo")}</span>`;
+  else if (l.state === "ready") h += `<span>✓ ${t("aiReady", { m: M.label })}</span>`;
+  else if (l.state === "loading") h += `<span>${t("aiLoading", { p: Math.round(100 * (l.progress || 0)) })}</span><span class="bar"><i style="width:${Math.round(100 * (l.progress || 0))}%"></i></span>`;
+  else h += `<button id="aiLoad">${t("aiLoad")} (${M.label}, ~${M.gb} GB)</button>${l.state === "error" ? `<span class="small">${esc(l.error || "")}</span>` : ""}`;
   $("#aiStatus").innerHTML = h;
   if ($("#aiLoad")) $("#aiLoad").onclick = () => { Agent.loadLLM(S.model, renderAI).then(() => { ls.set("llmLoaded", S.model); renderAI(); }); renderAI(); };
   $("#quick").innerHTML = t(S.me && S.me.role === "manager" ? "qMgr" : isTech() ? "qTech" : "q").map((x) => `<button>${esc(x)}</button>`).join("");
@@ -1212,6 +1321,39 @@ function renderAI() {
   $("#q").placeholder = t("ph");
 }
 $("#askForm").onsubmit = (e) => { e.preventDefault(); const v = $("#q").value; $("#q").value = ""; doAsk(v); };
+/* Photo → conditions update. The technician sends a photo from the assistant; the (simulated) analysis names the hazard,
+   the forecast at this moment is added when it backs it, and ground control gets it as a red "conditions update"
+   through the same path as a spoken hazard report (offline: queued, sent when the signal comes back). */
+function weatherNow() {
+  let w = {};
+  try { w = (S.api && S.api.weather && S.api.weather(S.now)) || {}; } catch (e) { w = {}; }
+  if (w.temperature == null && S.pack && S.pack.series) {
+    const i = Math.floor((S.now - Date.parse(S.pack.t0)) / ((S.pack.step_min || 10) * 60000));
+    for (const [v, vs] of Object.entries(S.pack.series)) w[v] = i >= 0 && i < vs.length ? vs[i] : null;
+  }
+  return w;
+}
+$("#cam").onclick = () => $("#camFile").click();
+$("#cam").setAttribute("aria-label", t("camL"));
+$("#camFile").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  let photo;
+  try { photo = await FSAPhoto.shrink(file); } catch (err) { addMsg("ai", t("photoErr"), { by: "watch" }); return; }
+  addMsg("me", "📷");
+  const img = document.createElement("img"); img.className = "photo"; img.src = photo; img.alt = "";
+  $("#chat").lastElementChild.appendChild(img);
+  addMsg("ai", t("photoBusy"), { by: "watch" });
+  const busy = $("#chat").lastElementChild;
+  await new Promise((r) => setTimeout(r, 1500));
+  busy.remove();
+  const a = FSAPhoto.analyzePhoto(photo), w = weatherNow(), label = FSAPhoto.label(a.hazard, S.lang), fc = FSAPhoto.forecastCheck(a.hazard, w, S.lang);
+  const risk = FSAPhoto.risk(a), onTower = !!(S.agent.state && S.agent.state.job);
+  const wx = { temperature: w.temperature ?? null, humidity: w.humidity ?? null, blade_ice: w.blade_ice ?? null };
+  const x = S.agent.tools.report_hazard({ hazard: a.hazard, risk, event: { type: "conditions", confidence: a.confidence, simulated: a.simulated, wx, photo } }, S.now);
+  addMsg("ai", t("photoSeen", { l: label, c: Math.round(a.confidence * 100) }) + (fc ? " " + fc[0].toUpperCase() + fc.slice(1) + "." : "") + (risk === "high" && onTower ? " " + t("photoHigh") : "") + " " + x.text, { by: "photo", byLabel: t("photoBy") });
+  renderJob();
+};
 
 /* voice: hold-to-talk (Web Speech API; on-device where the browser supports it) */
 (function voice() {
@@ -1298,7 +1440,7 @@ function renderAB() {
   const rows = Orders.planTeam(S.pack, crew, cfg, S.now, n);
   if (!rows.length) { $("#abTeam").innerHTML = ""; $("#abPick").innerHTML = ""; return; }
   const sel = rows.find((r) => r.worker.id === ls.get("abWho", "ana")) || rows[0];
-  const why = (x) => !x ? "" : x.code === "hazard" ? S.agent.why(x.hazard) + (x.more ? " (" + t("abMore", { n: x.more }) + ")" : "") : x.code === "no_data" ? t("abNoData") : x.code === "too_late" ? t("abLate") : x.code === "short" ? t("abShort", { h: x.hours }) : "";
+  const why = (x) => !x ? "" : x.code === "hazard" ? S.agent.why(x.hazard, S.lang) + (x.more ? " (" + t("abMore", { n: x.more }) + ")" : "") : x.code === "no_data" ? t("abNoData") : x.code === "too_late" ? t("abLate") : x.code === "short" ? t("abShort", { h: x.hours }) : "";
   const whyS = (x) => !x ? "" : x.code === "hazard" ? W.v[x.hazard.variable] || x.hazard.variable : x.code === "no_data" ? t("abNoDataS") : x.code === "too_late" ? t("abLateS") : t("abShortS");
   const dd = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), day: "2-digit", month: "short" }).format(new Date(ms + 12 * H));
   const days = rows[0].days.map((x) => x.day);
@@ -1366,7 +1508,7 @@ function renderCrew() {
   }
   h += "</table>";
   if (r.unplaced.length) h += `<h3 style="margin:10px 0 4px">${t("unplacedT")}</h3>` + r.unplaced.map((u) => {
-    const why = u.reason.code === "nobody_certified" ? t("rNobody") : u.reason.code === "crew_busy" ? t("rBusy") : t("rWeather") + (u.reason.hazard ? " · " + esc(S.agent.why(u.reason.hazard)) : "");
+    const why = u.reason.code === "nobody_certified" ? t("rNobody") : u.reason.code === "crew_busy" ? t("rBusy") : t("rWeather") + (u.reason.hazard ? " · " + esc(S.agent.why(u.reason.hazard, S.lang)) : "");
     return `<div class="unpl"><b>${esc(u.order.id)}</b> ${esc(u.order.location)} · ${esc(short(u.order.task))} — ${why}</div>`;
   }).join("");
   el.innerHTML = h;
@@ -1383,7 +1525,7 @@ function renderPlan() {
   list.innerHTML = S.orders.map((o, i) => {
     const e = evals[i], task = tasks[o.task];
     const name = task ? (task.short[S.lang] || o.task) : o.task;
-    const why = e.status === "NO_DATA" ? esc(S.agent.noDataText({ missing: e.missing })) : e.reason ? esc(S.agent.why(e.reason)) : "";
+    const why = e.status === "NO_DATA" ? esc(S.agent.noDataText({ missing: e.missing })) : e.reason ? esc(S.agent.why(e.reason, S.lang)) : "";
     const field = o.field ? `<span class="field ${o.field.state}">${fl[o.field.state]} · ${hm(o.field.at)}</span>` : `<span class="field">${o.assigned ? t("fAssigned") : t("fOpen")}</span>`;
     const slot = e.status === "GO" ? "" : e.slot ? `<div><b>${t("woBest")}:</b> ${dhm(e.slot.start)}–${hm(e.slot.end)}</div>` : `<div><b>${t("woNoSlot")}</b></div>`;
     return `<div class="wo ${e.status}"><div class="top"><span class="st">${esc(W[e.status] || e.status)}</span><b>${esc(o.id)}</b><span>${esc(o.location)} · ${esc(name)} · ${o.hours} h</span>${field}</div>
@@ -1497,7 +1639,7 @@ async function signedIn() {
   if (S.scens && S.scens.length && !allowedScens().some((x) => x.id === S.scen)) { location.reload(); return; }   // e.g. a technician on a manager scenario
   if (isTech() && S.view === "plan") S.view = "check";
   S.agent.setUser(agentUser());
-  $("#chat") && ($("#chat").innerHTML = ""); addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
+  $("#chat") && ($("#chat").innerHTML = "");   // no greeting bubble: the input placeholder carries the example
   renderAll(); renderMyOrders();
 }
 function logout() { S.key = ""; S.me = null; ls.set("key", ""); ls.set("me", null); S.agent.setUser(null); showGate(); }
@@ -1523,7 +1665,9 @@ async function pollCalls() {
 const heardCalls = new Set();
 function onCall(m) {
   if (!m || m.type !== "call" || m.to !== myId() || heardCalls.has(m.id)) return;
-  heardCalls.add(m.id); beep("crit"); addMsg("ai", "📞 " + (m.text || "Ground is calling you."), { by: "watch" });
+  heardCalls.add(m.id); beep("crit");
+  const txt = (m.texts && (m.texts[S.lang] || m.texts.en)) || m.text || "Ground is calling you.";   // ground's decision on a report comes in every language
+  addMsg("ai", "📞 " + txt, { by: "watch" }); say(txt);
 }
 setInterval(() => { if (isTech()) pollCalls(); }, 5000);
 
@@ -1597,7 +1741,6 @@ bc && (bc.onmessage = (e) => onCall(e.data));
   if (pend) { S.dayOff = Math.max(0, Math.round((Engine.localMidnight(+pend.slice(0, 4), +pend.slice(5, 7), +pend.slice(8, 10), pack.site.tz) - Engine.localMidnight(...Engine.localParts(S.now, pack.site.tz), pack.site.tz)) / (24 * H))); if (S.dayOff) S.time = "08:00"; }
   S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, user: agentUser(), team: teamNow, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();
-  addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
   if (!S.me || !S.key) showGate();
   else if (!hasRows()) signedIn();
   else syncServer().then(() => { renderTop(); if (S.view === "check") renderCheck(); });

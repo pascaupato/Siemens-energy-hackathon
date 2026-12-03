@@ -15,15 +15,17 @@ Access keys (header X-FSA-Key) — one key per person, so the server knows who i
   This is a demo gate (shared secrets over plain HTTP), not real authentication: use HTTPS + proper login in production.
 
 Endpoints (all need a key except /api/health; static files do not, so the app still opens offline)
-  GET  /api/health                          → {ok, contract, agent_providers}   (no key)
+  GET  /api/health                          → {ok, contract, agent_providers, agent_models}   (no key)
   POST /api/chat     {messages, provider?, now?, site?} → one new assistant message from the server agent (INTERFACES §10)
   GET  /api/checker?job=a,b&site=&now=&from=&to=|hours=&refresh=1 → rows of the checker's can-start matrix S + go (now)
   GET  /api/solver?job=a,b&site=&now=&from=&to=&refresh=1  → rows of the solver's conditions-met matrix OK
   GET  /api/reasons?job=a,b&site=&now=&from=&hours=24      → per job the first failing condition per step + raw forecast
   GET  /api/me                              → {id, name, role}
   POST /api/explain  {site, now, job, start, lang} → 2-4 sentences from the server agent on one verdict (503 without a model)
+  POST /api/chat/stream, /api/explain/stream  same bodies → text/event-stream: cards (at once), delta (guarded sentences), done
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
-  POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
+  POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations,
+                     "conditions": hazard seen on site, optionally with one photo ≤ FSA_MAX_PHOTO_BODY)
   GET  /api/events?since=N                    ground view polls this
   GET  /api/pack?lat=&lon=&now=&pack=name      rebuild the forecast pack from the organisers' API (needs internet)
 """
@@ -48,6 +50,9 @@ EVENTS: list[dict] = []
 DROPPED = 0                 # events removed from the front; offsets (since/next) stay absolute
 MAX_EVENTS = int(os.environ.get("FSA_MAX_EVENTS", 500))
 MAX_BODY = int(os.environ.get("FSA_MAX_BODY", 16 * 1024))
+MAX_PHOTO_BODY = int(os.environ.get("FSA_MAX_PHOTO_BODY", 600 * 1024))   # a "conditions" event may carry one shrunk JPEG
+MAX_PHOTOS_KEPT = int(os.environ.get("FSA_MAX_PHOTOS_KEPT", 30))          # older events keep their text, lose the image
+PHOTO_PREFIXES = ("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
 MAX_CHAT_BODY = int(os.environ.get("FSA_MAX_CHAT_BODY", 128 * 1024))   # /api/chat carries the whole conversation
 STARTED = time.time()
 LOCK = threading.Lock()
@@ -105,6 +110,30 @@ def pack_name(raw: str) -> str:
         raise BadRequest(400, "that pack name is reserved")
     return raw
 
+
+
+def check_event_size(body: dict, n: int):
+    """None if the event may be stored, else (status, {"error": ...}).
+
+    Only a "conditions" event (photo from a technician) may be larger than MAX_BODY, and only because of its
+    "photo": one image data URL (JPEG/PNG/WebP), at most MAX_PHOTO_BODY bytes. Every other event keeps the 16 KB limit."""
+    photo = body.get("photo")
+    if photo is not None:
+        if body.get("type") != "conditions":
+            return 400, {"error": "only a conditions event may carry a photo"}
+        if not isinstance(photo, str) or not photo.startswith(PHOTO_PREFIXES):
+            return 400, {"error": "photo must be an image data URL (jpeg, png or webp)"}
+    elif n > MAX_BODY:
+        return 413, {"error": f"body over {MAX_BODY} bytes"}
+    return None
+
+
+def drop_old_photos(events: list) -> None:
+    """Keep the image only in the newest MAX_PHOTOS_KEPT events (memory bound); older ones keep their text."""
+    with_photo = [e for e in events if e.get("photo")]
+    for e in with_photo[:max(0, len(with_photo) - MAX_PHOTOS_KEPT)]:
+        e.pop("photo", None)
+        e["photo_dropped"] = True
 
 class BadRequest(Exception):
     def __init__(self, code, msg):
@@ -183,7 +212,7 @@ def agent_context(user: dict, now: str | None, site: str | None = None):
     return Context(ss, key, now_param(now), "manager" if user["role"] == "manager" else "tech")
 
 
-def explain(user: dict, body: dict) -> tuple[int, dict]:
+def explain(user: dict, body: dict, stream: bool = False) -> tuple[int, dict]:
     """POST /api/explain: the server agent explains one verdict (job at start) with a fixed prompt and the read-only
     checker tools (ai.agent.explain). Cached per (site, now, job, start, lang). A technician may ask only for
     technician jobs. 503 without a model key: the phone shows its rules-based text instead."""
@@ -200,6 +229,8 @@ def explain(user: dict, body: dict) -> tuple[int, dict]:
         raise BadRequest(400, "lang must be one of: " + ", ".join(agent.LANGS))
     ctx = agent_context(user, body.get("now"), body.get("site"))
     start = now_param(body.get("start") or ctx.now)
+    if stream:
+        return job, start, lang, ctx
     key = (ctx.site, ctx.now, job, start, lang, ctx.role)
     with LOCK:
         hit = EXPLAIN_CACHE.get(key)
@@ -317,6 +348,30 @@ class H(SimpleHTTPRequestHandler):
         if args and "/api/" in str(args[0]):
             sys.stderr.write("%s\n" % (fmt % args))
 
+    def _sse(self, first, gen):
+        """text/event-stream: "event: cards|delta|done\ndata: <json>\n\n", flushed one by one; the connection closes
+        after done (HTTP/1.0). A failure mid-stream sends event: error (the phone falls back to /api/chat)."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        def send(ev, data):
+            self.wfile.write(f"event: {ev}\ndata: {json.dumps(data)}\n\n".encode())
+            self.wfile.flush()
+        try:
+            send(*first)
+            for ev in gen:
+                send(*ev)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as e:  # noqa: BLE001
+            try:
+                send("error", {"error": f"{type(e).__name__}: {str(e)[:200]}"})
+            except OSError:
+                pass
+
     def _json(self, code, obj):
         b = json.dumps(obj).encode()
         self.send_response(code)
@@ -358,31 +413,55 @@ class H(SimpleHTTPRequestHandler):
         if not user:
             return
         try:
-            body = self._body(MAX_CHAT_BODY if u.path.endswith("/api/chat") else MAX_BODY)
+            body = self._body(MAX_CHAT_BODY if u.path.endswith("/api/chat") else MAX_PHOTO_BODY if u.path.endswith("/api/event") else MAX_BODY)
         except BadRequest as e:
             self.close_connection = True
             return self._json(e.code, {"error": str(e)})
         if u.path.endswith("/api/event"):
             if body.get("type") in MANAGER_ONLY and user["role"] != "manager":
                 return self._json(403, {"error": "only the site manager can send " + str(body.get("type"))})
+            err = check_event_size(body, int(self.headers.get("Content-Length") or 0))
+            if err:
+                return self._json(*err)
             body["from"] = user["id"]            # the server says who sent it: nobody can post as someone else
             body["from_name"] = user["name"]
             body["role"] = user["role"]
             body["server_at"] = time.time()
             with LOCK:
                 EVENTS.append(body)
+                drop_old_photos(EVENTS)
                 if len(EVENTS) > MAX_EVENTS:     # keep the newest; offsets stay absolute so pollers never re-read or skip
                     cut = len(EVENTS) - MAX_EVENTS
                     del EVENTS[:cut]
                     DROPPED += cut
             return self._json(200, {"ok": True})
+        if u.path.endswith("/api/chat/stream") or u.path.endswith("/api/explain/stream"):
+            from ai import agent, providers
+            try:
+                if u.path.endswith("/api/chat/stream"):
+                    ctx = agent_context(user, body.get("now"), body.get("site"))
+                    p = providers.get(body["provider"]) if body.get("provider") else None
+                    gen = agent.reply_stream(body.get("messages"), ctx, p, lang=body.get("lang") if body.get("lang") in agent.LANGS else None)
+                else:
+                    job, start, lang, ctx = explain(user, body, stream=True)
+                    gen = agent.explain_stream(job, start, lang, ctx)
+                first = next(gen)                       # errors before the first event are plain JSON errors
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
+            except providers.NoProvider as e:
+                return self._json(503, {"error": str(e)})
+            except ValueError as e:
+                return self._json(400, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self._json(502, {"error": f"{type(e).__name__}: {str(e)[:200]}"})
+            return self._sse(first, gen)
         if u.path.endswith("/api/chat"):
             from ai import agent, providers
             from core.interfaces import CONTRACT_VERSION
             try:
                 ctx = agent_context(user, body.get("now"), body.get("site"))
                 p = providers.get(body["provider"]) if body.get("provider") else None
-                out = agent.reply(body.get("messages"), ctx, p)
+                out = agent.reply(body.get("messages"), ctx, p, lang=body.get("lang") if body.get("lang") in agent.LANGS else None)
             except BadRequest as e:
                 return self._json(e.code, {"error": str(e)})
             except ValueError as e:
@@ -416,7 +495,7 @@ class H(SimpleHTTPRequestHandler):
             from ai import providers
             from core.interfaces import CONTRACT_VERSION
             return self._json(200, {"ok": True, "contract": CONTRACT_VERSION, "uptime_s": round(time.time() - STARTED),
-                                    "agent_providers": providers.available()})
+                                    "agent_providers": providers.available(), "agent_models": providers.models()})
         user = self._user()
         if not user:
             return
@@ -478,5 +557,5 @@ if __name__ == "__main__":
     print("Cloud understanding:", "ON (" + GROQ_MODEL + ")" if os.environ.get("GROQ_API_KEY") else "off (set GROQ_API_KEY to enable)")
     sys.path.insert(0, ROOT)
     from ai.providers import available
-    print("Server agent (/api/chat):", ", ".join(available()) or "off (set ANTHROPIC_API_KEY, GROQ_API_KEY or OPENAI_API_KEY)")
+    print("Server agent (/api/chat):", ", ".join(available()) or "off (start Ollama and run ./start.sh; cloud keys are optional)")
     Server(("0.0.0.0", port), H).serve_forever()
