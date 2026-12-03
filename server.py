@@ -23,7 +23,8 @@ Endpoints (all need a key except /api/health; static files do not, so the app st
   GET  /api/me                              → {id, name, role}
   POST /api/explain  {site, now, job, start, lang} → 2-4 sentences from the server agent on one verdict (503 without a model)
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
-  POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
+  POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations,
+                     "conditions": hazard seen on site, optionally with one photo ≤ FSA_MAX_PHOTO_BODY)
   GET  /api/events?since=N                    ground view polls this
   GET  /api/pack?lat=&lon=&now=&pack=name      rebuild the forecast pack from the organisers' API (needs internet)
 """
@@ -48,6 +49,9 @@ EVENTS: list[dict] = []
 DROPPED = 0                 # events removed from the front; offsets (since/next) stay absolute
 MAX_EVENTS = int(os.environ.get("FSA_MAX_EVENTS", 500))
 MAX_BODY = int(os.environ.get("FSA_MAX_BODY", 16 * 1024))
+MAX_PHOTO_BODY = int(os.environ.get("FSA_MAX_PHOTO_BODY", 600 * 1024))   # a "conditions" event may carry one shrunk JPEG
+MAX_PHOTOS_KEPT = int(os.environ.get("FSA_MAX_PHOTOS_KEPT", 30))          # older events keep their text, lose the image
+PHOTO_PREFIXES = ("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
 MAX_CHAT_BODY = int(os.environ.get("FSA_MAX_CHAT_BODY", 128 * 1024))   # /api/chat carries the whole conversation
 STARTED = time.time()
 LOCK = threading.Lock()
@@ -105,6 +109,30 @@ def pack_name(raw: str) -> str:
         raise BadRequest(400, "that pack name is reserved")
     return raw
 
+
+
+def check_event_size(body: dict, n: int):
+    """None if the event may be stored, else (status, {"error": ...}).
+
+    Only a "conditions" event (photo from a technician) may be larger than MAX_BODY, and only because of its
+    "photo": one image data URL (JPEG/PNG/WebP), at most MAX_PHOTO_BODY bytes. Every other event keeps the 16 KB limit."""
+    photo = body.get("photo")
+    if photo is not None:
+        if body.get("type") != "conditions":
+            return 400, {"error": "only a conditions event may carry a photo"}
+        if not isinstance(photo, str) or not photo.startswith(PHOTO_PREFIXES):
+            return 400, {"error": "photo must be an image data URL (jpeg, png or webp)"}
+    elif n > MAX_BODY:
+        return 413, {"error": f"body over {MAX_BODY} bytes"}
+    return None
+
+
+def drop_old_photos(events: list) -> None:
+    """Keep the image only in the newest MAX_PHOTOS_KEPT events (memory bound); older ones keep their text."""
+    with_photo = [e for e in events if e.get("photo")]
+    for e in with_photo[:max(0, len(with_photo) - MAX_PHOTOS_KEPT)]:
+        e.pop("photo", None)
+        e["photo_dropped"] = True
 
 class BadRequest(Exception):
     def __init__(self, code, msg):
@@ -358,19 +386,23 @@ class H(SimpleHTTPRequestHandler):
         if not user:
             return
         try:
-            body = self._body(MAX_CHAT_BODY if u.path.endswith("/api/chat") else MAX_BODY)
+            body = self._body(MAX_CHAT_BODY if u.path.endswith("/api/chat") else MAX_PHOTO_BODY if u.path.endswith("/api/event") else MAX_BODY)
         except BadRequest as e:
             self.close_connection = True
             return self._json(e.code, {"error": str(e)})
         if u.path.endswith("/api/event"):
             if body.get("type") in MANAGER_ONLY and user["role"] != "manager":
                 return self._json(403, {"error": "only the site manager can send " + str(body.get("type"))})
+            err = check_event_size(body, int(self.headers.get("Content-Length") or 0))
+            if err:
+                return self._json(*err)
             body["from"] = user["id"]            # the server says who sent it: nobody can post as someone else
             body["from_name"] = user["name"]
             body["role"] = user["role"]
             body["server_at"] = time.time()
             with LOCK:
                 EVENTS.append(body)
+                drop_old_photos(EVENTS)
                 if len(EVENTS) > MAX_EVENTS:     # keep the newest; offsets stay absolute so pollers never re-read or skip
                     cut = len(EVENTS) - MAX_EVENTS
                     del EVENTS[:cut]

@@ -24,7 +24,7 @@ def free_port() -> int:
 
 
 PORT = free_port()
-env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", PORT=str(PORT),
+env = dict(os.environ, FSA_KEYS=",".join(f"{p}={k}" for p, k in KEYS.items()), FSA_MAX_EVENTS="5", FSA_MAX_PHOTOS_KEPT="2", PORT=str(PORT),
            FSA_OFFLINE="1", FSA_NOW="2025-02-22T06:00:00Z")
 for k in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
     env.pop(k, None)
@@ -125,6 +125,31 @@ def t3_limits():
     assert s == 400, f"since=abc → {s}"
     s, _ = req("GET", "/api/me", key="k-ana")
     assert s == 200, "server still alive after bad requests"
+
+
+def t_conditions():
+    """Photo from a technician → "conditions" event for ground: bigger than 16 KB allowed only for that, image data URL only."""
+    photo = "data:image/jpeg;base64," + "A" * 60000          # ~60 KB, like a shrunk 800 px JPEG
+    s, _ = req("POST", "/api/event", {"type": "conditions", "hazard": "ice", "label": "Ice on the blade", "photo": photo}, key="k-ana")
+    assert s == 200, f"technician photo → {s}"
+    s, j = req("GET", "/api/events?since=0", key="k-boss")
+    c = [e for e in j["events"] if e.get("type") == "conditions"]
+    assert c and c[-1]["photo"] == photo and c[-1]["from"] == "ana" and c[-1]["hazard"] == "ice", "ground gets the photo, stamped with the sender"
+    s, _ = req("POST", "/api/event", {"type": "report", "hazard": "ice", "photo": photo}, key="k-ana")
+    assert s == 400, f"photo on a non-conditions event → {s}"
+    s, _ = req("POST", "/api/event", {"type": "conditions", "photo": "javascript:alert(1)"}, key="k-ana")
+    assert s == 400, f"photo that is not an image data URL → {s}"
+    s, _ = req("POST", "/api/event", {"type": "conditions", "hazard": "ice", "pad": "x" * 20000}, key="k-ana")
+    assert s == 413, f"20 KB conditions event without photo → {s}"
+    s, _ = req("POST", "/api/event", {"type": "conditions", "photo": "data:image/jpeg;base64," + "A" * 700000}, key="k-ana")
+    assert s in (413, 0), f"700 KB photo → {s}"
+    s, _ = req("POST", "/api/event", {"type": "report", "hazard": "lightning"}, key="k-ben")
+    assert s == 200, "a report without photo still goes through"
+    for _ in range(2):
+        assert req("POST", "/api/event", {"type": "conditions", "hazard": "ice", "photo": photo}, key="k-ana")[0] == 200
+    s, j = req("GET", "/api/events?since=0", key="k-boss")
+    c = [e for e in j["events"] if e.get("type") == "conditions"]
+    assert sum(1 for e in c if e.get("photo")) == 2 and any(e.get("photo_dropped") for e in c), "only the newest 2 photos kept"
 
 
 def t3_event_cap():
@@ -249,6 +274,7 @@ try:
     check("#2 every /api/ call needs a valid key; the app page does not", t2_keys_required)
     check("#2 key decides who you are: technician Ana/Ben/Carla/David or manager", t2_roles)
     check("#3 413 for big bodies, 400 for bad JSON / non-object / bad since", t3_limits)
+    check("conditions update: technician photo to ground (≤ 600 KB, image only, conditions only, newest photos kept)", t_conditions)
     check("#3 stored events capped, offsets stay correct", t3_event_cap)
 finally:
     srv.terminate()

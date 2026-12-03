@@ -2,6 +2,18 @@
 
 Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone, up to 1fa97f0), plus `adrian-trabajo` (PR #1, Adri) in part, see below.
 
+## 3 Dec: reports from technicians to ground control (photo or words)
+
+- **Phone, assistant:** camera button beside the mic. The photo is shrunk to 800 px JPEG, analysed and sent to ground as a `conditions` event through the same path as a spoken hazard report (offline: queued, sent when the signal comes back).
+- **Who decides:** if the risk is too much for the technician (lightning, ice, strong wind; for a photo also confidence ≥ 0.8) the phone says "come down now" at once (critical alert, as before). Otherwise (fog, rain, low-confidence photo) the report goes to ground control, which decides; the phone shows a warning and "wait for their answer". The event carries `risk: "high" | "ground"`.
+- **Image analysis is simulated in the demo** (`app/photo.js` → `analyzePhoto()` always answers "ice on the blade", 92 %). In production only that function changes (vision model on the server). A photo can only add a hazard report; it never produces GO.
+- The forecast at that moment (`wx`: temperature, humidity, blade ice) is shown only when it backs the photo (blade ice > 0, temperature ≤ 0 °C), with the real values.
+- **Ground control page redone** in the app's look (top bar, light/dark tokens, Barlow), in EN/ES/DE (selector in the top bar). Signing in hides the key field and shows "Signed in as Site Manager" + "Sign out"; ground keeps its own key (`fsa:groundKey`), so a phone tab in the same browser keeps its own. Times in UTC like the phones.
+- **Reports from technicians** panel on top: who, task, time, label, forecast line, photo (same size as in the technician's chat, tap to enlarge), and the decision buttons **Order to come down / Can continue / Call**. The decision goes to the technician as a `call` event with `order` and `texts` in EN/ES/DE; the phone shows and speaks it in its own language.
+- **Server:** `/api/event` accepts up to 600 KB only for `conditions` events with an image data URL; every other event keeps 16 KB. Keeps the newest 30 photos.
+- Tests: `tests/test_conditions.js` (17 checks), `tests/test_server.py` + conditions (10/10), `tests/smoke_app.py` reads the new ground session line. `./run_tests.sh` exit 0. Checked in a browser: photo (high → come down), "veo mucha niebla" (ground decides) → manager taps "Can continue" → the phone gets "Control de tierra: puedes seguir".
+- Not ours, still open: `tests/smoke_app.py` clicks `#net`, which commit acc8c5c hides on the Check view, so the browser smoke test times out there (it passes with a JS click).
+
 ## 3 Dec update
 
 **Run:** `./start.sh` creates `.venv`, installs `requirements.txt`, takes the first free port from 8000 (or `PORT`) and prints the local and Wi-Fi addresses plus the keys. From a fresh clone with 8000 busy, it started on 8001.

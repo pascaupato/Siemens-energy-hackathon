@@ -16,6 +16,7 @@
 })(typeof self !== "undefined" ? self : this, function (E, R) {
   "use strict";
   const H = 3600000, MIN = 60000;
+  const HIGH_RISK = new Set(["lightning", "ice", "wind"]);   // reported hazards that are always too much for someone on the tower
   const TOOLS = ["check_task", "find_window", "conditions_now", "week_overview", "report_hazard", "confirm_down", "acknowledge", "help"];
   // Team tools: only offered to the model when the app knows who is talking (tctx = {role, me, crew: [names]}).
   const TEAM_TOOLS = ["worker_plan", "who_can", "team_status"];
@@ -48,6 +49,7 @@
       week: "Next 7 days: {list}.",
       weekNone: "none",
       reported: "Logged: {haz}. Treat it as NO-GO for the next 2 h. Ground has been told{queued}.",
+      reportedGround: "Sent to ground control: {haz}. They decide what to do — wait for their answer{queued}.",
       queued: " (queued — will send when there is signal)",
       down: "Thanks — you are down. Job closed and ground informed{queued}.",
       downNoJob: "Noted: you are on the ground{queued}.",
@@ -66,6 +68,7 @@
         end: "Your planned window ends at {t}. Finish and come down.",
         esc: "No “I'm down” from you after {m} min. Ground has been alerted{queued}.",
         rep: "You reported {haz}. Stop and come down.",
+        repGround: "You reported {haz}. Ground control decides — stay safe and wait for their answer.",
       },
       day: { today: "today", tomorrow: "tomorrow" },
       by: { llm: "on-device AI", cloud: "cloud AI", rules: "on-device rules" },
@@ -89,6 +92,7 @@
       week: "Próximos 7 días: {list}.",
       weekNone: "ninguna",
       reported: "Registrado: {haz}. Considéralo NO-GO las próximas 2 h. Avisado a tierra{queued}.",
+      reportedGround: "Enviado a control de tierra: {haz}. Ellos deciden qué hacer; espera su respuesta{queued}.",
       queued: " (en cola — se enviará cuando haya cobertura)",
       down: "Perfecto, estás abajo. Trabajo cerrado y tierra avisada{queued}.",
       downNoJob: "Anotado: estás en el suelo{queued}.",
@@ -107,6 +111,7 @@
         end: "Tu ventana termina a las {t}. Acaba y baja.",
         esc: "Sin «Estoy abajo» tras {m} min. Se ha avisado a tierra{queued}.",
         rep: "Has avisado de {haz}. Para y baja.",
+        repGround: "Has avisado de {haz}. Decide control de tierra; quédate en lugar seguro y espera su respuesta.",
       },
       day: { today: "hoy", tomorrow: "mañana" },
       by: { llm: "IA en el móvil", cloud: "IA en la nube", rules: "reglas en el móvil" },
@@ -130,6 +135,7 @@
       week: "Nächste 7 Tage: {list}.",
       weekNone: "keine",
       reported: "Erfasst: {haz}. Die nächsten 2 h gilt NO-GO. Boden informiert{queued}.",
+      reportedGround: "An die Bodenkontrolle gesendet: {haz}. Sie entscheidet — warte auf die Antwort{queued}.",
       queued: " (in Warteschlange — wird bei Netz gesendet)",
       down: "Danke — du bist unten. Auftrag geschlossen, Boden informiert{queued}.",
       downNoJob: "Notiert: du bist am Boden{queued}.",
@@ -148,6 +154,7 @@
         end: "Dein Fenster endet um {t}. Abschließen und absteigen.",
         esc: "Kein „Ich bin unten“ nach {m} min. Boden wurde alarmiert{queued}.",
         rep: "Du hast {haz} gemeldet. Stopp und absteigen.",
+        repGround: "Du hast {haz} gemeldet. Die Bodenkontrolle entscheidet — bleib sicher und warte auf die Antwort.",
       },
       day: { today: "heute", tomorrow: "morgen" },
       by: { llm: "KI auf dem Handy", cloud: "Cloud-KI", rules: "Regeln auf dem Handy" },
@@ -479,10 +486,13 @@
       },
       report_hazard(it, now) {
         const haz = it.hazard || "other";
-        st.reports.unshift({ at: now, hazard: haz });
-        const q = opts.send ? opts.send({ type: "report", hazard: haz, at: now, job: st.job && st.job.task }) : false;
-        if (st.job) raise("crit", fill(L().alert.rep, { haz: L().hz[haz] }), now, "report");
-        return { text: fill(L().reported, { haz: L().hz[haz], queued: q === "queued" ? L().queued : "" }), status: "NO_GO" };
+        // risk "high": too much for the technician → come down now (lightning, ice, strong wind, or it.risk from the photo check).
+        // Otherwise the report goes to ground control, which decides; the technician stays safe and waits for the answer.
+        const high = it.risk ? it.risk === "high" : HIGH_RISK.has(haz);
+        st.reports.unshift({ at: now, hazard: haz, risk: high ? "high" : "ground" });
+        const q = opts.send ? opts.send(Object.assign({ type: "report", hazard: haz, risk: high ? "high" : "ground", at: now, job: st.job && st.job.task }, it.event || {})) : false;   // it.event: extra fields, e.g. a photo → type "conditions"
+        if (st.job) raise(high ? "crit" : "warn", fill(high ? L().alert.rep : L().alert.repGround, { haz: L().hz[haz] }), now, "report");
+        return { text: fill(high ? L().reported : L().reportedGround, { haz: L().hz[haz], queued: q === "queued" ? L().queued : "" }), status: high ? "NO_GO" : "DELAY", risk: high ? "high" : "ground" };
       },
       confirm_down(it, now) {
         const job = st.job;

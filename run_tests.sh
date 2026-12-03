@@ -27,6 +27,7 @@ echo "== phone client: stored checker row = core/checker.verdict, rowengine = en
 echo "== interfaces: module contracts (docs/INTERFACES.md)"; python3 tests/test_interfaces.py
 echo "== concurrency: shared solver/checker under threads, coalescing, window moves"; out=$(python3 tests/test_concurrency.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== conditions update: technician photo / hazard report → ground (simulated image analysis)"; out=$(node tests/test_conditions.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== server agent: loop, 5 checker tools, guards, safety bypass, providers (fake model)"; out=$(python3 tests/test_server_agent.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== /api/explain: agent on one verdict, 4 read-only tools, guards, auth, cache (fake model)"; out=$(python3 tests/test_explain.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
