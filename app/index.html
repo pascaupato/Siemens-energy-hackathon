@@ -269,6 +269,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:12px 0 0"><button class="big ghost" onclick="dlg.close()">OK</button></p></dialog>
 
 <script src="engine.js"></script>
+<script src="margin_text.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -549,11 +550,13 @@ function renderCheck() {
     const ls = longestSafe(task, start, start + hzH * H);
     facts.push([t("longest"), ls ? `${dayHm(ls.a)}–${localMid(ls.a) === localMid(ls.b) ? hm(ls.b) : dayHm(ls.b)} (${durTxt(ls.b - ls.a)}) · ${t("needs", { h: hours })}` : `${t("none")} · ${t("needs", { h: hours })}`, "wide"]);
   }
+  const marginHtml = r.status === "NO_DATA" ? "" : `<p class="small" style="margin:6px 0 0;opacity:.85">${MarginText.lines(r, { pack: S.pack, task }).map(esc).join("<br>")}</p>`;   // margin + time at risk, from the same assess() result
   const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(failLine(h))}</span>`).join("");
   const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${esc(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
   $("#verdictTop").innerHTML = `<div class="verdict ${status}">
       <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
       <p class="vtext">${esc(txt)}</p>
+      ${marginHtml}
       ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
       <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
