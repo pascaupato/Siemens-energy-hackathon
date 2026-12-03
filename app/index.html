@@ -143,7 +143,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
 .quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
 .quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 14px; font-size: 16px; min-height: 44px; }
-.ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
+.ask { position: sticky; bottom: var(--navh, calc(63px + env(safe-area-inset-bottom))); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
 .ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 56px; font-size: 17px; }
 .mic { width: 56px; height: 56px; border: 0; border-radius: 14px; background: var(--chip); }
 .mic.rec { background: var(--nogo-solid); color: var(--on-solid); animation: pulse 1s infinite; }
@@ -158,7 +158,12 @@ main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on
 #v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; justify-content: center; text-align: center; }   /* the line and its button centred as one group */
 #v-ask .ai-status button { font-size: 12px; font-weight: 600; padding: 4px 10px; min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--mut); opacity: .8; }
 #v-ask .ai-status button:hover { opacity: 1; }
-#v-ask .chat { gap: 14px; margin-bottom: 18px; }
+/* the Assistant view fills the screen between the header (+ job bar) and the nav: the empty chat takes the free height,
+   so the suggestions and the input bar sit at the bottom, above the nav, from the first message on */
+main section#v-ask.on { display: flex; flex-direction: column; box-sizing: border-box;
+  min-height: calc(100dvh - var(--hdr, 92px) - var(--jb, 0px) - 76px - env(safe-area-inset-bottom)); }
+#v-ask .chat { flex: 1 0 auto; gap: 14px; margin-bottom: 18px; }
+#v-ask > * { width: 100%; }
 #v-ask .quick { gap: 8px; padding: 2px 0 6px; margin-bottom: 4px; }
 @supports not selector(::-webkit-scrollbar) { #v-ask .quick { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }   /* Firefox; Chrome ignores ::-webkit-scrollbar when these are set */
 #v-ask .quick::-webkit-scrollbar { height: 4px; } #v-ask .quick::-webkit-scrollbar-track { background: transparent; } #v-ask .quick::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
@@ -711,6 +716,8 @@ function renderTop() {
   document.body.classList.toggle("vcheck", S.view === "check");
   renderVstat();
   document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
+  document.documentElement.style.setProperty("--jb", $("#jobbar").offsetHeight + "px");
+  document.documentElement.style.setProperty("--navh", $("nav").offsetHeight + "px");
 }
 /* compact signal + data-age pill for the verdict card (same state as the #status bubble) */
 function vstatHtml() {
@@ -747,13 +754,17 @@ function renderVstat() {
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".vstat")) $("#net").click(); });   // same as the bubble: simulate losing signal
 function renderJob() {
   const st = S.agent.state, job = st.job, el = $("#jobbar");
-  if (!job) { el.innerHTML = ""; return; }
+  if (!job) { el.innerHTML = ""; document.documentElement.style.setProperty("--jb", "0px"); return; }
   const a = st.alerts.find((x) => !x.closed && !x.acked) || null;
   el.innerHTML = `<div class="job wrap"><div class="t"><b>${t("onTower")}:</b> ${esc(S.pack.tasks[job.task].short[S.lang] || job.task)} · ${t("until")} ${hm(job.end)}</div><button class="big down" id="jbDown">${t("down")}</button></div>` +
     (a ? `<div class="alert ${a.level} wrap" role="alert"><div class="t">${esc(a.text)}</div>${a.level !== "info" ? "" : ""}<button id="jbAck">${t("gotIt")}</button></div>` : "");
   $("#jbDown").onclick = () => doAsk(t("down"), true);
   if ($("#jbAck")) $("#jbAck").onclick = () => { S.agent.tools.acknowledge({}, S.now); renderJob(); };
+  document.documentElement.style.setProperty("--jb", el.offsetHeight + "px");
 }
+
+// the newest message and the input bar stay in sight: scroll the page to its end (only when the Assistant is open)
+function chatEnd(smooth) { if (S.view === "ask") scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }
 
 /* ============================================================ CHECK view */
 /* Period: site + first and last day, only inside the data we have (the official scenarios' forecasts). Picking a
@@ -1230,7 +1241,7 @@ function addMsg(who, text, o = {}) {
     el.appendChild(row);
   }
   $("#chat").appendChild(el);
-  el.scrollIntoView({ block: "end", behavior: "smooth" });
+  chatEnd(true);
   return el;
 }
 /* Rules -> AI: with signal, the rules answer (shown at once, with its cards) goes to the server model, which writes a
@@ -1273,7 +1284,7 @@ function localCards(c) {
 function liveMsg() {
   const el = document.createElement("div"); el.className = "msg ai";
   el.innerHTML = `<span class="txt typing"></span><span class="cbox"></span>`;
-  $("#chat").appendChild(el); el.scrollIntoView({ block: "end", behavior: "smooth" });
+  $("#chat").appendChild(el); chatEnd(true);
   const txt = el.querySelector(".txt"); let queue = "", timer = null;
   const pump = () => { if (!queue) { clearInterval(timer); timer = null; return; } txt.textContent += queue[0]; queue = queue.slice(1); };
   return {
@@ -1281,7 +1292,7 @@ function liveMsg() {
     on(ev, d) {
       if (ev === "cards") { el.querySelector(".cbox").innerHTML = cardsHtml(d); wireCards(el); }
       if (ev === "delta") { txt.classList.remove("typing"); queue += (txt.textContent || queue ? " " : "") + d; if (!timer) timer = setInterval(pump, 18); }
-      el.scrollIntoView({ block: "end" });
+      chatEnd(false);
     },
     finish(text, o) { clearInterval(timer); txt.classList.remove("typing"); txt.innerHTML = fx(text); chat.push({ who: "ai", text, ...o });
       el.insertAdjacentHTML("beforeend", `<span class="by">${esc(o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>`); },
@@ -1737,7 +1748,7 @@ function go(v) {
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (v === "check") renderCheck(); if (v === "week") { S.planSeg = "week"; v = "plan"; } if (v === "plan") renderPlanTab(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
-  scrollTo(0, 0);
+  if (v === "ask") chatEnd(false); else scrollTo(0, 0);   // the chat opens at its newest message
 }
 function renderNav() {
   if (isTech() && S.view === "plan") S.view = "check";   // the manager view is not for technicians
