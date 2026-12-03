@@ -21,6 +21,7 @@ Endpoints (all need a key except /api/health; static files do not, so the app st
   GET  /api/solver?job=a,b&site=&now=&from=&to=&refresh=1  → rows of the solver's conditions-met matrix OK
   GET  /api/reasons?job=a,b&site=&now=&from=&hours=24      → per job the first failing condition per step + raw forecast
   GET  /api/me                              → {id, name, role}
+  POST /api/explain  {site, now, job, start, lang} → 2-4 sentences from the server agent on one verdict (503 without a model)
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations)
   GET  /api/events?since=N                    ground view polls this
@@ -56,6 +57,8 @@ PEOPLE = {"ana": ("Ana", "tech"), "ben": ("Ben", "tech"), "carla": ("Carla", "te
 PACK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")   # a pack name, never a path
 RESERVED_PACKS = {"index"}                                   # app/packs/index.json is the scenario list
 MANAGER_ONLY = {"call"}     # event types only ground control may send
+EXPLAIN_CACHE: dict = {}    # (site, now, job, start, lang) -> /api/explain answer; the forecast for one `now` is fixed
+MAX_EXPLAIN_CACHE = 512
 
 
 def load_keys() -> dict[str, str]:
@@ -178,6 +181,44 @@ def agent_context(user: dict, now: str | None, site: str | None = None):
     except KeyError as e:
         raise BadRequest(400, str(e.args[0]))
     return Context(ss, key, now_param(now), "manager" if user["role"] == "manager" else "tech")
+
+
+def explain(user: dict, body: dict) -> tuple[int, dict]:
+    """POST /api/explain: the server agent explains one verdict (job at start) with a fixed prompt and the read-only
+    checker tools (ai.agent.explain). Cached per (site, now, job, start, lang). A technician may ask only for
+    technician jobs. 503 without a model key: the phone shows its rules-based text instead."""
+    from ai import agent, providers
+    from core.logic_engine import job_specs
+    from ai.tools import JOBS_DIR
+    job, lang = body.get("job"), body.get("lang") or "en"
+    specs = job_specs(JOBS_DIR)
+    if not isinstance(job, str) or job not in specs:
+        raise BadRequest(400, "job must be one of: " + ", ".join(specs))
+    if user["role"] != "manager" and specs[job].get("role") != "technician":
+        raise BadRequest(403, "technicians can ask only about technician jobs")
+    if lang not in agent.LANGS:
+        raise BadRequest(400, "lang must be one of: " + ", ".join(agent.LANGS))
+    ctx = agent_context(user, body.get("now"), body.get("site"))
+    start = now_param(body.get("start") or ctx.now)
+    key = (ctx.site, ctx.now, job, start, lang, ctx.role)
+    with LOCK:
+        hit = EXPLAIN_CACHE.get(key)
+    if hit:
+        return 200, {**hit, "cached": True}
+    try:
+        out = agent.explain(job, start, lang, ctx)
+    except providers.NoProvider as e:
+        return 503, {"error": str(e)}
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    except Exception as e:  # noqa: BLE001 — the model API failed; the phone keeps its own text
+        return 502, {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+    out.update({"site": ctx.site, "now": ctx.now, "job": job, "start": start})
+    with LOCK:
+        if len(EXPLAIN_CACHE) >= MAX_EXPLAIN_CACHE:
+            EXPLAIN_CACHE.pop(next(iter(EXPLAIN_CACHE)))
+        EXPLAIN_CACHE[key] = out
+    return 200, {**out, "cached": False}
 
 
 def reasons(q: dict) -> dict:
@@ -352,6 +393,12 @@ class H(SimpleHTTPRequestHandler):
                 return self._json(502, {"error": f"{type(e).__name__}: {str(e)[:200]}"})
             out["contract"] = CONTRACT_VERSION
             return self._json(200, out)
+        if u.path.endswith("/api/explain"):
+            try:
+                code, out = explain(user, body)
+            except BadRequest as e:
+                return self._json(e.code, {"error": str(e)})
+            return self._json(code, out)
         if u.path.endswith("/api/intent"):
             try:
                 it = groq_intent(body)

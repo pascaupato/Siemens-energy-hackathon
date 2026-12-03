@@ -17,6 +17,7 @@ echo -n "== team's hard phrases (tests/review3): "; out=$(cd tests/review3 && no
 echo "== rules: km/h values read anywhere in the sentence + UTC on shown times"; out=$(node tests/test_rules_utc.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== NO_DATA texts: variable + time per language, never null"; out=$(node tests/test_nodata_text.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== margin + time-at-risk texts (check view)"; out=$(node tests/test_margin_text.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== details view: job window only, better window (largest minimum margin), DELAY options, NO-GO blocker"; out=$(node tests/test_details.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== Armando acceptance fixes: negated hazards EN, colleague fell, stale GO warning"; out=$(node tests/test_armando_fixes.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== steps rounding: need_j = ceil, window never shorter than min_hours"; out=$(python3 tests/test_steps_ceil.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== scenarios: the 12 official packs selectable in Settings (site + now valid)"; out=$(python3 tests/test_scenarios.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
@@ -28,6 +29,7 @@ echo "== concurrency: shared solver/checker under threads, coalescing, window mo
 echo "== challenge needs: manager week warnings + best day, technician 'safe tomorrow?' + main risks"; out=$(node tests/test_challenge_needs.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== server agent: loop, 5 checker tools, guards, safety bypass, providers (fake model)"; out=$(python3 tests/test_server_agent.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== /api/explain: agent on one verdict, 4 read-only tools, guards, auth, cache (fake model)"; out=$(python3 tests/test_explain.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
 for f in blind1 blind2 team; do echo -n "== blind set $f: "; node tests/score_phrases.js tests/${f}_phrases.txt | tail -1; done
 if python3 -c "import playwright" 2>/dev/null; then

@@ -203,7 +203,18 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .vg th small { display: block; font-weight: 400; color: var(--mut); }
 .vg td { text-align: center; padding: 6px 2px; border-radius: 4px; font-variant-numeric: tabular-nums; }
 .vg td.t, .vg th:first-child { position: sticky; left: 0; z-index: 2; background: var(--card); }
-.vg td.t { text-align: left; font-weight: 700; color: var(--mut); white-space: nowrap; background: none; }
+.vg td.t { text-align: left; font-weight: 700; color: var(--mut); white-space: nowrap; background: var(--card); min-width: 4.8em; padding-right: 6px; }
+.vg th { min-width: 3.4em; white-space: nowrap; }
+/* Details: the job window only, one row per condition */
+.dhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; } .dhead b { font-size: 20px; } .dhead b.GO { color: var(--go); } .dhead b.DELAY { color: var(--delay); } .dhead b.NO_GO, .dhead b.NO_DATA { color: var(--nogo); }
+.wt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.wt th { text-align: left; font-size: 12px; font-weight: 600; color: var(--mut); padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.wt td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; } .wt td small { display: block; color: var(--mut); font-size: 12px; }
+.wt td.mk { text-align: center; font-weight: 700; width: 2em; } .wt tr.y td.mk { color: var(--go); } .wt tr.n td.mk, .wt tr.n td.w { color: var(--nogo); font-weight: 700; }
+.dnote { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chip); } .dnote .small { display: block; margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .chips button { min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; }
+details.every { margin-top: 12px; } details.every summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--acc); }
+.aiexp { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .aiexp small { color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; } .aiexp p { margin: 4px 0 0; } .aiexp p.load { color: var(--mut); }
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 /* the scenario in use (chosen in Settings): one line, tap to change it */
@@ -343,6 +354,7 @@ var Engine = RowEngine.make({
 });
 </script>
 <script src="margin_text.js"></script>
+<script src="details.js"></script>
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
@@ -440,6 +452,9 @@ const UI = {
 };
 Object.assign(UI.en, { hoursL: "Hours", scenNow: "Scenario", scenChange: "Change" }); Object.assign(UI.es, { scenNow: "Escenario", scenChange: "Cambiar" }); Object.assign(UI.de, { scenNow: "Szenario", scenChange: "Ändern" });
 Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
+Object.assign(UI.en, { winL: "Window", condL: "Condition", limL: "Limit", worstL: "Worst", betterW: "Better window: {w}", betterWhy: "The closest limit stays {p} % away instead of {q} %.", otherW: "Other windows for this job", noWin: "No window in the next {h} h. Blocking: {v}.", every10: "Show every 10 min", aiExp: "AI explanation", explLoad: "Asking the assistant…", explRules: "Rules-based text (no AI model available)." });
+Object.assign(UI.es, { winL: "Ventana", condL: "Condición", limL: "Límite", worstL: "Peor", betterW: "Mejor ventana: {w}", betterWhy: "El límite más cercano queda a un {p} % en vez de un {q} %.", otherW: "Otras ventanas para este trabajo", noWin: "Ninguna ventana en las próximas {h} h. Lo impide: {v}.", every10: "Ver cada 10 min", aiExp: "Explicación IA", explLoad: "Consultando al asistente…", explRules: "Texto de reglas (sin modelo IA disponible)." });
+Object.assign(UI.de, { winL: "Fenster", condL: "Bedingung", limL: "Grenze", worstL: "Schlechtester", betterW: "Besseres Fenster: {w}", betterWhy: "Der nächste Grenzwert bleibt {p} % entfernt statt {q} %.", otherW: "Andere Fenster für diese Arbeit", noWin: "Kein Fenster in den nächsten {h} h. Grund: {v}.", every10: "Alle 10 min anzeigen", aiExp: "KI-Erklärung", explLoad: "Frage den Assistenten…", explRules: "Regeltext (kein KI-Modell verfügbar)." });
 Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
@@ -665,11 +680,57 @@ function renderTechHome() {
     renderTasks(); renderCheck();
   }));
   if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
-  $("#details").onclick = () => {
-    $("#dlgBody").innerHTML = `<p class="detail">${esc(d.text)}</p>${condGrid(task, start, horizonH, [start, start + hours * H])}`;
-    $("#dlg").showModal();
-  };
+  $("#details").onclick = () => openDetails(task, start);
   renderMyOrders();
+}
+/* Details of ONE task at ONE start (tito, 3 Dec): the job window only, one row per condition (limit, worst value,
+   min–max, OK/fail); GO + a better start → "Better window" (better = largest minimum margin to the limits across the
+   window, see app/details.js); DELAY → the other windows as chips (tap = details of that window); NO-GO → no window
+   + the blocking variable. The 10-min grid is collapsed underneath. Then the AI explanation (POST /api/explain),
+   which never blocks: rules text when offline, without a model (503) or when the server's guard replaced the answer. */
+function openDetails(task, start) {
+  const hours = task.min_hours, horizonH = 24, W = S.agent.words(), end = start + hours * H;
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
+  const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
+  const from = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
+  const dayHm = (ms) => (localMid(ms) === localMid(S.now) ? "" : wday(ms) + " ") + hm(ms);
+  const span = (a, b) => (localMid(a) === localMid(S.now) ? "" : wday(a) + " ") + hmRaw(a) + "–" + hm(b);   // "Thu 14:10–16:10 UTC"
+  const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+  const unit = (v) => (S.pack.units[v] ? " " + S.pack.units[v] : "");
+  const vn = (v) => W.v[v] || v;
+  const stats = Details.windowStats(S.pack, task, start, hours);
+  const [wa, wb] = S.pack.settings.workday || [8, 17], p2 = (x) => String(x).padStart(2, "0");
+  const rows = stats.map((s) => s.variable === "work_hours"
+    ? `<tr class="${s.ok ? "y" : "n"}"><td>${esc(t("hoursL"))}</td><td>${esc(`${p2(wa)}–${p2(wb)} ${tz()}`)}</td><td class="w"></td><td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`
+    : `<tr class="${s.ok ? "y" : "n"}"><td>${esc(vn(s.variable))}</td>`
+    + `<td>${esc(s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") + unit(s.variable))}</td>`
+    + `<td class="w">${s.worst == null ? "?" : esc(fmt(s.worst) + unit(s.variable))}${s.min != null && s.min !== s.max ? `<small>${esc(fmt(s.min) + "–" + fmt(s.max))}</small>` : ""}</td>`
+    + `<td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`).join("");
+  let note = "";
+  if (status === "GO") {
+    const b = Details.bestWindow(S.pack, task, start, hours, r.windows, from);
+    if (b) note = `<div class="dnote"><b>${esc(t("betterW", { w: span(b.start, b.end) }))}</b>`
+      + `<span class="small">${esc(t("betterWhy", { p: Math.round(b.margin * 100), q: Math.max(0, Math.round(b.current * 100)) }))}</span>`
+      + `<div class="chips"><button data-at="${b.start}">${esc(t("details"))} ${esc(dayHm(b.start))}</button></div></div>`;
+  } else if (status === "DELAY") {
+    const opts = Details.delayOptions(r.windows, hours, from, { skipStart: start });
+    if (opts.length) note = `<div class="dnote"><b>${esc(t("otherW"))}</b><div class="chips">`
+      + opts.map((o) => `<button data-at="${o.start}">${esc(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
+  } else if (status === "NO_GO") {
+    const bl = Details.blocker(S.pack, task, from, horizonH);
+    note = `<div class="dnote"><b>${esc(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
+  }
+  $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${esc(W[status] || status)}</b><span>${esc((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${esc(t("winL"))} ${esc(span(start, end))}</span></div>
+    <table class="wt"><tr><th>${esc(t("condL"))}</th><th>${esc(t("limL"))}</th><th>${esc(t("worstL"))}</th><th></th></tr>${rows}</table>
+    ${note}
+    <details class="every"><summary>${esc(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
+    <div class="aiexp"><small>${esc(t("aiExp"))}</small><p id="aiExpT" class="load">${esc(t("explLoad"))}</p></div>`;
+  document.querySelectorAll("#dlgBody [data-at]").forEach((b) => (b.onclick = () => openDetails(task, +b.dataset.at)));
+  if (!$("#dlg").open) $("#dlg").showModal();
+  const tok = (S.detTok = task.id + "@" + start + "@" + S.lang);
+  const show = (txt, rules) => { if (S.detTok !== tok || !$("#aiExpT")) return; $("#aiExpT").className = ""; $("#aiExpT").innerHTML = esc(txt) + (rules ? `<br><span class="small">${esc(t("explRules"))}</span>` : ""); };
+  if (!online() || !S.key || !S.api.explain) return show(d.text, true);
+  S.api.explain(task.id, start, S.lang).then((j) => (j && j.text && !j.guard ? show(j.text, false) : show(d.text, true))).catch(() => show(d.text, true));
 }
 /* Why: one row per 10-min step from `from` for `hours`, one column per condition of the task, each cell holds (green)
    or fails (red, with the value). The last column is "all hold". Rows of the planned job are marked. The values and

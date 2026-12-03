@@ -139,7 +139,23 @@
       return r.json();
     }
 
-    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, rows, ageMin, reasons, weather, weatherSeries };
+    /** Server agent explains one verdict (POST /api/explain). Cached on the phone per (site, now, job, start, lang),
+        like on the server; at most 60 kept. Throws with .status (503 = no model on the server) so the caller can show
+        its own rules text instead. */
+    async function explain(job, startMs, lang) {
+      const q = query(), start = new Date(startMs).toISOString(), k = [q.site, q.now, job, start, lang, q.role].join("|");
+      const box = store.get("explain", {}) || {};
+      if (box[k]) return { ...box[k], cached: true };
+      const r = await fetchFn("api/explain", { method: "POST", headers: headers(), body: JSON.stringify({ site: q.site, now: q.now, job, start, lang }) });
+      if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+      const j = await r.json(), keys = Object.keys(box);
+      if (keys.length >= 60) delete box[keys[0]];
+      box[k] = { text: j.text, guard: j.guard, lang: j.lang };
+      store.set("explain", box);
+      return j;
+    }
+
+    return { refresh, refreshReasons, reasonsRaw: () => savedReasons(), row, check, chat, explain, rows, ageMin, reasons, weather, weatherSeries };
   }
 
   return { create, verdict, startWindows, STEP_MS, HOURS, HORIZON };

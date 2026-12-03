@@ -113,6 +113,30 @@ def _validate(messages) -> list[dict]:
     return out
 
 
+def _loop(p, system: str, convo: list[dict], tools: list[str], ctx: Context, max_steps: int):
+    """The model/tool loop: (last turn, trace of tool calls, rounds used). Only the named tools are offered or run."""
+    st = p.start(system, convo, [TOOLS[n].spec() for n in tools])
+    trace: list[dict] = []
+    turn, steps = None, 0
+    for steps in range(1, max_steps + 1):
+        turn = p.step(st)
+        if not turn.calls:
+            break
+        results = []
+        for c in turn.calls:
+            try:
+                if c.name not in tools:
+                    raise ToolError(f"tool {c.name!r} is not available here; tools: {', '.join(tools)}")
+                out, err = run_tool(c.name, c.input, ctx), False
+                trace.append({"name": c.name, "input": c.input, "output": out})
+            except ToolError as e:
+                out, err = {"error": str(e)}, True
+                trace.append({"name": c.name, "input": c.input, "error": str(e)})
+            results.append((c, json.dumps(out), err))
+        p.add_results(st, turn, results)
+    return turn, trace, steps
+
+
 def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> dict:
     """One new assistant message for the conversation. ValueError on bad input, providers.NoProvider without a key."""
     msgs = _validate(messages)
@@ -126,23 +150,7 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> 
         convo.pop(0)
     system = SYSTEM.format(site=ctx.site, now=ctx.now,
                            role="site manager" if ctx.role == "manager" else "technician")
-    st = p.start(system, convo, [t.spec() for t in TOOLS.values()])
-    trace: list[dict] = []
-    turn, steps = None, 0
-    for steps in range(1, max_steps + 1):
-        turn = p.step(st)
-        if not turn.calls:
-            break
-        results = []
-        for c in turn.calls:
-            try:
-                out, err = run_tool(c.name, c.input, ctx), False
-                trace.append({"name": c.name, "input": c.input, "output": out})
-            except ToolError as e:
-                out, err = {"error": str(e)}, True
-                trace.append({"name": c.name, "input": c.input, "error": str(e)})
-            results.append((c, json.dumps(out), err))
-        p.add_results(st, turn, results)
+    turn, trace, steps = _loop(p, system, convo, list(TOOLS), ctx, max_steps)
     if turn is None or turn.calls:                   # still calling tools after max_steps
         text, g = _fallback(trace), "max_steps"
     elif turn.stop == "refusal":
@@ -150,4 +158,40 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> 
     else:
         text, g = guard(turn.text, trace, msgs, ctx)
     return {"message": {"role": "assistant", "content": text}, "guard": g, "tool_calls": trace,
+            "provider": p.name, "model": getattr(p, "model", None), "steps": steps}
+
+
+# ---------------------------------------------------------------- /api/explain
+EXPLAIN_TOOLS = ["check_job", "job_limits", "can_start", "checker_rows"]     # read-only checker tools
+LANGS = {"en": "English", "es": "Spanish", "de": "German"}
+EXPLAIN_SYSTEM = """You explain one safety verdict of a wind farm (site {site}) to a {role}. Now is {now} (UTC).
+Steps: call check_job with the job and the start given; call job_limits for that job; you may call can_start or \
+checker_rows to look at other times. Never guess or compute weather values yourself.
+Then write 2 to 4 short sentences in {lang}, plain text, no lists:
+1. the verdict exactly as check_job returns it (GO, DELAY, NO-GO or NO_DATA) and why;
+2. which limit is closest (or broken) in the job's window;
+3. what to watch during the job, or when it can be done instead (DELAY: earliest_start).
+Only write numbers and times that appear in tool results or in the request. Write times as HH:MM UTC."""
+
+
+def explain(job: str, start: str, lang: str, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> dict:
+    """2-4 sentences on why `job` at `start` gets its verdict. Same loop and guards as reply(); fixed prompt; only the
+    read-only checker tools. ValueError on bad input, providers.NoProvider without a model key."""
+    lang = lang if lang in LANGS else "en"
+    p = provider or providers.get()
+    ask = (f"Explain the verdict for job {job} starting at {start} (horizon {ctx.horizon_h} h). "
+           f"Answer in {LANGS[lang]}.")
+    msgs = [{"role": "user", "content": ask}]
+    system = EXPLAIN_SYSTEM.format(site=ctx.site, now=ctx.now, lang=LANGS[lang],
+                                   role="site manager" if ctx.role == "manager" else "technician")
+    turn, trace, steps = _loop(p, system, msgs, EXPLAIN_TOOLS, ctx, max_steps)
+    if turn is None or turn.calls:
+        text, g = _fallback(trace), "max_steps"
+    elif turn.stop == "refusal":
+        text, g = _fallback(trace), "refusal"
+    elif not any(t["name"] == "check_job" and "output" in t for t in trace):
+        text, g = _fallback(trace), "no_check"          # an explanation must rest on the checker's verdict
+    else:
+        text, g = guard(turn.text, trace, msgs, ctx)
+    return {"text": text, "guard": g, "lang": lang, "tool_calls": [t["name"] for t in trace],
             "provider": p.name, "model": getattr(p, "model", None), "steps": steps}

@@ -10,6 +10,7 @@
 | `GET /api/solver` | same parameters | rows of the LogicSolver's conditions-met matrix **OK** |
 | `GET /api/reasons` | `job=a,b&site=&now=&from=` (default now) `&hours=` (default 24, 0–240) | per job a fail-code string (one char per 10-min step) + the raw forecast. See below |
 | `POST /api/chat` | `{messages: [{role, content}], provider?, now?, site?}` | `ChatReply`: `{message, guard, tool_calls, provider, model, steps, contract}`. 400 bad input · 503 no model key · 502 model API error |
+| `POST /api/explain` | `{site, now, job, start, lang}` (`lang` en/es/de) | `{text, guard, lang, tool_calls, provider, model, steps, site, now, job, start, cached}`: 2–4 sentences on why `job` at `start` gets its verdict, from the server agent with a fixed prompt and only `check_job`, `job_limits`, `can_start`, `checker_rows`. Same number/verdict guards as `/api/chat`, and no answer without a `check_job` result (`guard: "no_check"`). Cached per (site, now, job, start, lang, role). A technician may ask only about technician jobs (403). 400 bad input · 503 no model key (the phone shows its rules text) · 502 model API error |
 | `POST /api/intent` | `{text, system, schema}` | one tool call as JSON (cloud LLM; only when the phone has signal) |
 | `POST /api/event` · `GET /api/events?since=N` | | job start, alerts, "I'm down", escalations; ground view polls `events` |
 | `GET /api/pack` | `lat=&lon=&now=` | rebuilds the forecast pack from the organisers' API (needs internet) |
