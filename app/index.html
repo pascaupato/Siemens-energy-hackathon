@@ -114,23 +114,34 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 
 /* chat */
 .chat { display: flex; flex-direction: column; gap: 10px; }
-.msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 16px; }
+.msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; font-size: 17px; }
 .msg.me { align-self: flex-end; background: var(--acc); color: var(--acc-ink); border-bottom-right-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
-.msg .by { display: block; font-size: 11px; color: var(--mut); margin-top: 4px; }
+.msg .by { display: block; font-size: 12px; color: var(--mut); margin-top: 4px; }
 .msg .st { font: 700 18px var(--fc); margin-right: 6px; }
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
 .quick { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
-.quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 12px; font-size: 14px; }
+.quick button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 14px; font-size: 16px; min-height: 44px; }
 .ask { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg); padding: 8px 0; display: flex; gap: 8px; }
-.ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 52px; }
-.mic { width: 56px; height: 52px; border: 0; border-radius: 14px; background: var(--chip); }
+.ask input { flex: 1; min-width: 0; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; min-height: 56px; font-size: 17px; }
+.mic { width: 56px; height: 56px; border: 0; border-radius: 14px; background: var(--chip); }
 .mic.rec { background: var(--nogo); color: #fff; animation: pulse 1s infinite; }
 .mic svg, .send svg { width: 24px; height: 24px; }
 .send { width: 56px; border: 0; border-radius: 14px; background: var(--acc); color: var(--acc-ink); }
 .ai-status { font-size: 13px; color: var(--mut); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ai-status button { border: 0; border-radius: 10px; padding: 6px 10px; background: var(--chip); font-weight: 600; font-size: 13px; }
 .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; flex: 1; min-width: 80px; } .bar i { display: block; height: 100%; background: var(--acc); width: 0; }
+/* assistant view: wider centred column, room between blocks, quiet download button, greeting as the invitation */
+main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on) nav .wrap { max-width: calc(760px + 28px); }   /* header and nav follow; other views keep the 560px column */
+#v-ask > * { max-width: 760px; margin-inline: auto; }
+#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; }
+#v-ask .ai-status button { font-size: 12px; font-weight: 600; padding: 4px 10px; min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--mut); opacity: .8; }
+#v-ask .ai-status button:hover { opacity: 1; }
+#v-ask .chat { gap: 14px; margin-bottom: 18px; }
+#chat > .msg.ai:first-child { border: 2px solid color-mix(in srgb, var(--acc) 45%, transparent); border-left: 6px solid var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--card)); padding: 16px 18px; }   /* greeting = the "Try: …" examples */
+#v-ask .quick { gap: 8px; padding: 2px 0 6px; margin-bottom: 4px; }
+@supports not selector(::-webkit-scrollbar) { #v-ask .quick { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }   /* Firefox; Chrome ignores ::-webkit-scrollbar when these are set */
+#v-ask .quick::-webkit-scrollbar { height: 4px; } #v-ask .quick::-webkit-scrollbar-track { background: transparent; } #v-ask .quick::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
 
 /* week */
 .wk { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; }
