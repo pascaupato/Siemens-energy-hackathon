@@ -183,7 +183,7 @@ main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on
 
 /* settings */
 .set { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
-.set label { font-weight: 600; } .set .hint { grid-column: 1 / -1; font-size: 13px; color: var(--mut); margin-top: -6px; }
+.set label { font-weight: 600; } .set #sScen { grid-column: 1 / -1; width: 100%; min-width: 0; margin-top: -4px; } .set .hint { grid-column: 1 / -1; font-size: 13px; color: var(--mut); margin-top: -6px; }
 .switch { width: 52px; height: 32px; border-radius: 16px; border: 0; background: var(--line); position: relative; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
 .switch[aria-checked="true"] { background: var(--go); } .switch[aria-checked="true"]::after { left: 23px; }
@@ -206,10 +206,10 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .vg td.t { text-align: left; font-weight: 700; color: var(--mut); white-space: nowrap; background: none; }
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
-.period { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
-.period label { font-size: 12px; color: var(--mut); display: grid; gap: 2px; }
-.period select, .period input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 6px; font: inherit; }
-#days { display: none; }
+/* the scenario in use (chosen in Settings): one line, tap to change it */
+.period { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.period .sc { flex: 1; min-width: 0; line-height: 1.3; } .period .sc small { display: block; color: var(--mut); font-size: 12px; }
+.period button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; }
 .slots { display: grid; gap: 8px; margin-top: 14px; }
 .slots button { text-align: left; font-size: 19px; }
 
@@ -438,11 +438,11 @@ const UI = {
     signs: "Eine Wolke allein ist kein Grenzwert, kann aber ein Gewitter ankündigen. Jetzt: {now} Boden informieren?", repStorm: "Gewitter melden", seeNow: "Nächste Stunden", notUnderstood: "Das habe ich nicht ganz verstanden. Jetzt: {now} Frag mich nach einer Aufgabe, dem Wetter oder der Woche:", askDown: "Meinst du, du bist unten?", yesDown: "Ja, ich bin unten", no: "Nein", askHaz: "Meldest du {h}?", yesHaz: "Ja, melden", modelAuto: "auto",
     hzIn: "Verletzt in deinem Plan", none: "nichts" },
 };
-Object.assign(UI.en, { hoursL: "Hours", siteL: "Site", fromL: "From", toL: "To" }); Object.assign(UI.es, { siteL: "Parque", fromL: "Desde", toL: "Hasta" }); Object.assign(UI.de, { siteL: "Park", fromL: "Von", toL: "Bis" });
+Object.assign(UI.en, { hoursL: "Hours", scenNow: "Scenario", scenChange: "Change" }); Object.assign(UI.es, { scenNow: "Escenario", scenChange: "Cambiar" }); Object.assign(UI.de, { scenNow: "Szenario", scenChange: "Ändern" });
 Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
-Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in this period.", noRow: "No data for this time. Connect to update." });
-Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en este periodo.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
-Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in diesem Zeitraum.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
+Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
+Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
+Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
 Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
 Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
 Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
@@ -547,7 +547,7 @@ function onAlert(a) {
 /* ============================================================ top + job bar */
 function renderTop() {
   const sc = S.pack.scenario;
-  $("#site").textContent = S.pack.site.name; if (false) $("#site").textContent = sc ? `#${sc.n}.${sc.attempt} · ${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E) · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)} · UTC`
+  $("#site").textContent = sc ? `${scenName({ site: S.pack.site.name, ...sc })} · UTC`
     : `${S.pack.site.name} · ${S.pack.site.lat.toFixed(3)}, ${S.pack.site.lon.toFixed(3)}`;
   $("#site").title = `${S.pack.site.name} (${S.pack.site.lat}°N, ${S.pack.site.lon}°E)` + (sc ? ` · ${sc.date_ini.slice(0, 10)} → ${sc.date_end.slice(0, 10)}` : "");
   $("#clock").firstChild.nodeValue = hm(S.now);
@@ -578,31 +578,16 @@ const localMidUTC = (ms, z) => Engine.localMidnight(...Engine.localParts(ms, z),
 const dayIso = (ms) => new Date(localMid(ms)).toISOString().slice(0, 10);
 const isoMid = (d) => Engine.localMidnight(+d.slice(0, 4), +d.slice(5, 7), +d.slice(8, 10), tz());
 function scenDays(x) { const a = (x.now && x.now < x.date_ini ? x.now : x.date_ini).slice(0, 10), b = new Date(Date.parse(x.date_end) - 864e5).toISOString().slice(0, 10); return [a, b < a ? a : b]; }
-function periodEnd() {   // last day chosen, inside the scenario and the role's horizon
-  const sc = (S.scens || []).find((x) => x.id === S.scen), start = dayIso(localMid(S.now, S.dayOff));
-  const maxD = Math.min(isoMid(sc ? scenDays(sc)[1] : start), isoMid(start) + (isTech() ? 1 : 5) * 24 * H);
-  let e = S.endDay && isoMid(S.endDay) >= isoMid(start) ? isoMid(S.endDay) : isoMid(start) + (isTech() ? 0 : 4) * 24 * H;
-  return Math.min(e, maxD);
+/* Scenario name as shown everywhere: "#2.1 Crane operation · Suderdeich · 22–26 Feb 2025" */
+function scenName(x, full) {
+  const tk = S.pack.tasks[x.task] || {}, nm = ((full ? tk.name : tk.short) || {})[S.lang] || ((tk.name || {}).en) || x.task;
+  return `#${x.n}.${x.attempt} ${nm} · ${x.site} · ${periodTxt(x.date_ini, x.date_end)}`;
 }
+/* The scenario in use, read-only here: it is chosen in Settings (site + period come with it) */
 function renderPeriod() {
   const sc = (S.scens || []).find((x) => x.id === S.scen); if (!sc) { $("#period").innerHTML = ""; return; }
-  const mine = allowedScens(), sites = [...new Set(mine.map((x) => x.site))], here = mine.filter((x) => x.site === sc.site);
-  const days = here.map(scenDays), lo = days.map((d) => d[0]).sort()[0], hi = days.map((d) => d[1]).sort().slice(-1)[0];
-  const start = dayIso(localMid(S.now, S.dayOff)), end = dayIso(periodEnd());
-  $("#period").innerHTML = `<label>${t("siteL")}<select id="pSite">${sites.map((x) => `<option ${x === sc.site ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
-    <label>${t("fromL")}<input type="date" id="pFrom" min="${lo}" max="${hi}" value="${start}"></label>
-    <label>${t("toL")}<input type="date" id="pTo" min="${start}" max="${dayIso(Math.min(isoMid(scenDays(sc)[1]), isoMid(start) + (isTech() ? 1 : 5) * 24 * H))}" value="${end}"></label>`;
-  const load = (id, day) => { ls.set("scen", id); ls.set("pendDay", day); location.reload(); };
-  $("#pSite").onchange = (e) => { const x = mine.find((y) => y.site === e.target.value); if (x) load(x.id, x.date_ini.slice(0, 10)); };
-  $("#pFrom").onchange = (e) => {
-    const d = e.target.value; if (!d) return;
-    const x = here.find((y) => { const [a, b] = scenDays(y); return a <= d && d <= b; });
-    if (!x) { e.target.value = start; return; }                       // no data for that day
-    if (x.id !== S.scen) return load(x.id, d);
-    S.dayOff = Math.round((isoMid(d) - localMid(S.now)) / (24 * H)); if (S.dayOff && !S.time) S.time = "08:00";
-    S.endDay = null; renderTasks(); renderCheck();
-  };
-  $("#pTo").onchange = (e) => { S.endDay = e.target.value || null; renderCheck(); };
+  $("#period").innerHTML = `<div class="sc"><small>${esc(t("scenNow"))}</small><b>${esc(scenName(sc, true))}</b></div><button id="pChange">${esc(t("scenChange"))}</button>`;
+  $("#pChange").onclick = () => go("set");
 }
 function renderTasks() {
   renderPeriod();
@@ -647,7 +632,7 @@ function renderTechHome() {
   fillTimes();   // <select> options first, then the value
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   freshRow(task.id, renderCheck);
-  const horizonH = Math.max(hours, Math.min(24, (periodEnd() + 24 * H - start) / H));
+  const horizonH = 24;
   const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
   const dayHm = (ms) => (localMid(ms) === localMid(start) ? "" : wday(ms) + " ") + hm(ms);
@@ -759,7 +744,7 @@ function renderCheck() {
   if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
   const horizon = task.role === "manager" ? 24 * S.pack.settings.manager_days : S.pack.settings.tech_horizon_h;
   freshRow(task.id, renderCheck);
-  const hzH = Math.max(hours, Math.min(horizon, (periodEnd() + 24 * H - start) / H));
+  const hzH = Math.min(horizon, 24);
   const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: hzH, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true);
   const W = S.agent.words();
@@ -1041,7 +1026,7 @@ function renderSettings() {
   $("#setCard").innerHTML = `
     <label>${t("keyL")}</label><div><button class="ghost" id="sLogout">${t(S.me ? "logout" : "login")}</button></div>
     <p class="m" id="sWho" style="grid-column:1/-1;margin:0">${who}</p>
-    ${(S.scens || []).length ? `<label>${t("scenL")}</label><select id="sScen">${allowedScens().map((x) => `<option value="${x.id}" ${x.id === S.scen ? "selected" : ""}>#${x.n}.${x.attempt} ${esc(((S.pack.tasks[x.task] || {}).short || {})[S.lang] || x.task)} · ${esc(x.site)} · ${x.date_ini.slice(0, 10)}</option>`).join("")}</select>` : ""}
+    ${(S.scens || []).length ? `<label>${t("scenL")}</label><select id="sScen">${allowedScens().map((x) => `<option value="${x.id}" ${x.id === S.scen ? "selected" : ""}>${esc(scenName(x, true))}</option>`).join("")}</select>` : ""}
     <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
     <label>${t("voice")}</label>${sw("sVoice", S.voice)}
     <label>${t("sim")}</label>${sw("sSim", S.simOffline)}

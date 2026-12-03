@@ -19,6 +19,7 @@ echo "== NO_DATA texts: variable + time per language, never null"; out=$(node te
 echo "== margin + time-at-risk texts (check view)"; out=$(node tests/test_margin_text.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== Armando acceptance fixes: negated hazards EN, colleague fell, stale GO warning"; out=$(node tests/test_armando_fixes.js) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== steps rounding: need_j = ceil, window never shorter than min_hours"; out=$(python3 tests/test_steps_ceil.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== scenarios: the 12 official packs selectable in Settings (site + now valid)"; out=$(python3 tests/test_scenarios.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines agree)"; out=$(python3 tests/test_official.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== logic engine: solver → checker (GO/DELAY/NO-GO matrices) = old_engine"; python3 tests/test_logic_engine.py
 echo "== phone client: stored checker row = core/checker.verdict, rowengine = engine.js, online/offline refresh"; python3 tests/test_api_client.py
