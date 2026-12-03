@@ -146,6 +146,15 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .cards .cv .ch { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; } .cards .cst { font: 700 18px var(--fc); }
 .cards .cv.GO { border-color: var(--go); } .cards .cv.GO .cst { color: var(--go); } .cards .cv.DELAY { border-color: var(--delay); } .cards .cv.DELAY .cst { color: var(--delay); }
 .cards .cv.NO_GO, .cards .cv.NO_DATA { border-color: var(--nogo); } .cards .cv.NO_GO .cst, .cards .cv.NO_DATA .cst { color: var(--nogo); }
+/* Condition / Limit / Worst / Range table: a real table, hairlines between all rows and columns, numbers right-aligned */
+.cards .wtw { overflow-x: auto; margin: 0 -2px; }
+.cards table.wt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cards .wt th, .cards .wt td { border: 1px solid var(--line); padding: 5px 6px; vertical-align: top; text-align: left; }
+.cards .wt tr > :first-child { border-left: 0; } .cards .wt tr > :last-child { border-right: 0; } .cards .wt tr:first-child > * { border-top: 0; } .cards .wt tr:last-child > * { border-bottom: 0; }
+.cards .wt td:first-child { hyphens: auto; } .cards .wt th { font-size: 12px; font-weight: 600; color: var(--mut); border-bottom: 1px solid var(--ink); white-space: nowrap; }
+.cards .wt td.l, .cards .wt td.w, .cards .wt th.l, .cards .wt th.w { text-align: right; white-space: nowrap; }
+.cards .wt td.w small.rg { display: block; margin-top: 2px; color: var(--mut); font-size: 12px; }   /* the range: its own grey line */
+.cards .wt .mk { width: 1.6em; text-align: center; padding-inline: 4px; } .cards .wt tr.y .mk { color: var(--go); } .cards .wt tr.n .mk { color: var(--nogo); font-weight: 700; }
 .cards .cb { margin-top: 6px; } .cards .vg { overflow: auto; max-height: 40vh; isolation: isolate; } .cards .vg td, .cards .vg th { padding: 2px 6px; text-align: right; } .cards .vg small { display: block; color: var(--mut); }
 .typing::after { content: "…"; display: inline-block; animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: .2; } }
 .msg .st.GO { color: var(--go); } .msg .st.DELAY { color: var(--delay); } .msg .st.NO_GO { color: var(--nogo); }
@@ -245,7 +254,12 @@ body.tech #time { display: none; }   /* the technician picks the start on the ba
 .tbarw { position: relative; padding-top: 22px; margin-top: 6px; }
 .tbarw .tbar { margin-top: 0; }
 .tlab { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
-.tticks { display: flex; justify-content: space-between; font-size: 14px; color: var(--mut); margin-top: 4px; }
+.tticks { position: relative; height: 34px; font-size: 13px; color: var(--mut); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tticks .tk { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; padding-top: 6px; }
+.tticks .tk::before { content: ""; position: absolute; left: 50%; top: 0; height: 5px; border-left: 1px solid var(--mut); }
+.tticks .tk.r1 { top: 15px; } .tticks .tk.r1::before { top: -15px; height: 20px; }
+.tticks .tk[style^="left:0%"] { transform: none; } .tticks .tk[style^="left:100%"] { transform: translateX(-100%); }
+.tticks .tkz { position: absolute; right: 0; top: 21px; font-size: 11px; }
 /* condition grid: time = rows (scroll), one column per condition, each cell holds or fails */
 .vg { max-height: 62vh; overflow: auto; border-radius: 10px; margin-top: 10px; -webkit-overflow-scrolling: touch; }
 .vg table { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 13px; }
@@ -1036,18 +1050,22 @@ function renderTechHome() {
   const dayR = from < d1 ? Engine.assess(S.pack, task, from, { planHours: hours, horizonH: (d1 - from) / H + hours, caution: S.caution / 100 }) : { status: "PAST" };
   const dayWins = (dayR.windows || []).map(([a, b]) => [Date.parse(a), Date.parse(b)]);
   const pct = (x) => Math.max(0, Math.min(100, ((x - d0) / daySpan) * 100));
-  let bar = "";
-  for (let x = d0; x < d1; x += H) {
-    const a = Math.max(x, from), b = Math.min(x + H, d1);   // the part of the hour still ahead
+  // 10-min cells, merged into phases: the boundaries are exact times (08:20, not 08:00), labelled under the bar
+  const cells = [];
+  for (let x = d0; x < d1; x += 10 * MIN) {
+    const a = Math.max(x, from), b = Math.min(x + 10 * MIN, d1);   // the part of the step still ahead
     const fits = dayWins.some(([p, q]) => p <= a && b <= q);
-    const cls = a >= b ? "no" : dayR.status === "NO_DATA" || noFc(a, b) ? "nd" : fits ? (old ? "nd" : "ok") : "no";
-    bar += `<i class="${cls}" style="left:${pct(x)}%;width:${pct(Math.min(x + H, d1)) - pct(x)}%"></i>`;
+    cells.push([x, a >= b ? "no" : dayR.status === "NO_DATA" || noFc(a, b) ? "nd" : fits ? (old ? "nd" : "ok") : "no"]);
   }
+  const runs = JobSlider.runs(cells, d1);
+  let bar = runs.map((r) => `<i class="${r.cls}" style="left:${pct(r.a)}%;width:${pct(r.b) - pct(r.a)}%"></i>`).join("");
   // the job box: drag it, tap the bar, or arrows / PageUp / PageDown (JobSlider: 10-min steps, the whole job inside the bar)
   const so = sliderOpts(d0, d1, hours), [slo, shi] = JobSlider.bounds(so), lab = hm(start);
   bar += `<b role="slider" tabindex="0" aria-label="${esc(t("timeL"))}" aria-valuemin="${slo}" aria-valuemax="${shi}" aria-valuenow="${start}" aria-valuetext="${esc(lab)}" style="left:${pct(start)}%;width:${Math.max(pct(start + hours * H) - pct(start), 1)}%"></b>`;
   const tlab = `<span class="tlab" style="left:${Math.min(88, Math.max(12, pct(start + hours * H / 2)))}%">${fx(lab)}</span>`;
-  const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h === 24 ? "24:00" + (tz() === "UTC" ? " UTC" : "") : hm(d0 + h * H)}</span>`).join("");
+  // a label at each phase boundary, staggered on two rows when close; "UTC" once, at the end of the row
+  const ticks = JobSlider.ticks(runs, d0, d1).map((k) => `<span class="tk r${k.row}" style="left:${k.pct}%">${k.row < 0 ? "" : esc(k.t >= d1 ? "24:00" : hmRaw(k.t))}</span>`).join("")
+    + (tz() === "UTC" ? `<span class="tkz">UTC</span>` : "");
   const off = !online() || !S.key ? `<p class="small">${fx(t("srcStored", { age: ageText().s }))}</p>` : "";
   const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${fx(stale)}</p>` : "";
   // DELAY: the day's other windows where the whole job fits, as options (the same engine windows the bar paints green).

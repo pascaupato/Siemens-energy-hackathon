@@ -26,4 +26,17 @@ eq(J.key("PageDown", d0 + 30 * M, o), d0, "PageDown clamped at the start");
 eq(J.key("End", d0 + 8 * H, o), d0 + 22 * H, "End = latest start");
 eq(J.key("Home", d0 + 8 * H, now), d0 + 9 * H + 10 * M, "Home = earliest start (now)");
 eq(J.key("a", d0, o), null, "other keys: nothing");
-console.log(`job slider: ${ok} checks · 10-min snap, clamped to the day / now / job length, pointer and keys`);
+// phases and boundary labels
+const cells = []; for (let x = d0; x < d1; x += 10 * M) cells.push([x, x < d0 + 8 * H + 20 * M ? "no" : x < d0 + 12 * H + 20 * M ? "ok" : x < d0 + 13 * H ? "no" : "nd"]);
+const runs = J.runs(cells, d1);
+eq(runs.length, 4, "4 phases");
+eq(runs[1].a, d0 + 8 * H + 20 * M, "green from 08:20 (exact, not the hour)");
+eq(runs[1].b, d0 + 12 * H + 20 * M, "green until 12:20");
+eq(runs[3].b, d1, "last phase ends at 24:00");
+const tk = J.ticks(runs, d0, d1);
+eq(tk.map((x) => x.t).join(), [8 * H + 20 * M, 12 * H + 20 * M, 13 * H].map((x) => d0 + x).join(), "a label at each boundary");
+eq(tk.map((x) => x.row).join(), "0,0,1", "12:20 and 13:00 too close: staggered on two rows");
+const three = J.ticks([{ a: d0 }, { a: d0 + 10 * H }, { a: d0 + 10 * H + 30 * M }, { a: d0 + 11 * H }], d0, d1);
+eq(three.map((x) => x.row).join(), "0,1,-1", "a third close one keeps only its mark");
+eq(J.ticks(J.runs(cells.map(([a]) => [a, "ok"]), d1), d0, d1).map((x) => x.t).join(), [d0, d1].join(), "one phase: the two ends");
+console.log(`job slider: ${ok} checks · 10-min snap, clamped to the day / now / job length, pointer and keys · phases and staggered boundary labels`);

@@ -78,15 +78,15 @@
     en: { st: { GO: "GO", DELAY: "DELAY", NO_GO: "NO-GO", NO_DATA: "NO DATA" },
       v: { wind_speed: "wind", wind_gust: "gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice", temperature: "temperature", humidity: "humidity", work_hours: "working hours" },
       win: "Window", latest: "Latest start", earliest: "Earliest start", why: "Why", at: "at", better: "Better window", betterWhy: "closest limit {p} % away instead of {q} %",
-      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data", noFc: "No forecast for this time. Never guessed. Forecast available", req: "Asked", next: "Next safe window", startBy: "start by" },
+      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", range: "Range", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data", noFc: "No forecast for this time. Never guessed. Forecast available", req: "Asked", next: "Next safe window", startBy: "start by" },
     es: { st: { GO: "GO", DELAY: "ESPERAR", NO_GO: "NO-GO", NO_DATA: "SIN DATOS" },
       v: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala", temperature: "temperatura", humidity: "humedad", work_hours: "horario laboral" },
       win: "Ventana", latest: "Inicio máximo", earliest: "Primer inicio", why: "Por qué", at: "a las", better: "Mejor ventana", betterWhy: "el límite más cercano queda a un {p} % en vez de un {q} %",
-      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos", noFc: "No hay previsión para ese momento. Nunca se adivina. Previsión disponible", req: "Pedido", next: "Próxima ventana segura", startBy: "empezar antes de las" },
+      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", range: "Rango", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos", noFc: "No hay previsión para ese momento. Nunca se adivina. Previsión disponible", req: "Pedido", next: "Próxima ventana segura", startBy: "empezar antes de las" },
     de: { st: { GO: "GO", DELAY: "WARTEN", NO_GO: "NO-GO", NO_DATA: "KEINE DATEN" },
       v: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis", temperature: "Temperatur", humidity: "Feuchte", work_hours: "Arbeitszeit" },
       win: "Fenster", latest: "Spätester Beginn", earliest: "Frühester Beginn", why: "Warum", at: "um", better: "Besseres Fenster", betterWhy: "nächster Grenzwert {p} % entfernt statt {q} %",
-      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten", noFc: "Keine Vorhersage für diese Zeit. Es wird nie geraten. Vorhersage verfügbar", req: "Angefragt", next: "Nächstes sicheres Fenster", startBy: "Beginn spätestens" },
+      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", range: "Bereich", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten", noFc: "Keine Vorhersage für diese Zeit. Es wird nie geraten. Vorhersage verfügbar", req: "Angefragt", next: "Nächstes sicheres Fenster", startBy: "Beginn spätestens" },
   };
   const LOC = { en: "en-GB", es: "es-ES", de: "de-DE" };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -128,13 +128,15 @@
     return `<div class="card cv ${esc(c.status)}"><div class="ch"><b class="cst">${esc(L.st[c.status] || c.status)}</b><span>${esc(f.name(c))}</span></div>${lines.join("")}</div>`;
   }
 
+  // a limit cell: one rule per line ("> -10.0 °C" over "< 32.0 °C"), each with its unit, so a two-sided limit reads clearly
+  const limCell = (f, r) => [...r.rules].sort((a, b) => (b.op[0] === ">") - (a.op[0] === ">")).map((x) => T(f.rule(r.variable, x, r.unit))).join("<br>");   // lower bound first
   function windowHtml(c, f) {
     const L = f.L;
     const rows = c.rows.map((r) => r.variable === "work_hours"
-      ? `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v.work_hours)}</td><td>${esc(r.hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))}${Tu("UTC")}</td><td></td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`
-      : `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v[r.variable] || r.variable)}</td><td>${T(r.rules.map((x) => f.rule(r.variable, x, "")).join(" · ") + (r.unit ? " " + r.unit : ""))}</td>`
-        + `<td class="w">${T(f.val(r.variable, r.worst, r.unit))}${r.min !== null && r.min !== r.max ? `<small>${esc(f.num(r.variable, r.min) + "–" + f.num(r.variable, r.max))}</small>` : ""}</td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`).join("");
-    return `<div class="card"><table class="wt"><tr><th>${esc(L.cond)}</th><th>${esc(L.lim)}</th><th>${esc(L.worst)}</th><th></th></tr>${rows}</table></div>`;
+      ? `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v.work_hours)}</td><td class="l">${esc(r.hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))}${Tu("UTC")}</td><td class="w"></td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`
+      : `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v[r.variable] || r.variable)}</td><td class="l">${limCell(f, r)}</td>`
+        + `<td class="w">${T(f.val(r.variable, r.worst, r.unit))}${r.min !== null && r.min !== r.max ? `<small class="rg" title="${esc(L.range)}">${esc(f.num(r.variable, r.min) + " – " + f.num(r.variable, r.max))}</small>` : ""}</td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`).join("");
+    return `<div class="card"><div class="wtw"><table class="wt"><tr><th>${esc(L.cond)}</th><th class="l">${esc(L.lim)}</th><th class="w">${esc(L.worst)}</th><th class="mk" aria-label="ok"></th></tr>${rows}</table></div></div>`;
   }
 
   function optionsHtml(c, f) {
