@@ -382,7 +382,7 @@ class H(SimpleHTTPRequestHandler):
             try:
                 ctx = agent_context(user, body.get("now"), body.get("site"))
                 p = providers.get(body["provider"]) if body.get("provider") else None
-                out = agent.reply(body.get("messages"), ctx, p)
+                out = agent.reply(body.get("messages"), ctx, p, lang=body.get("lang") if body.get("lang") in agent.LANGS else None)
             except BadRequest as e:
                 return self._json(e.code, {"error": str(e)})
             except ValueError as e:

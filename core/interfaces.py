@@ -131,3 +131,5 @@ class ChatReply(TypedDict):
     provider: str | None    # None when a safety phrase answered without a model
     model: str | None
     steps: int              # model rounds used (0 = no model)
+    text: str               # = message.content: 1-2 short sentences around the cards
+    cards: list             # standard report cards built by the server from the tool results (ai/cards.py)

@@ -43,4 +43,19 @@ echo "== Field Safety Assistant"
 echo "   On this computer: http://localhost:$PORT/"
 [ -n "$LAN" ] && echo "   On a phone (same Wi-Fi): http://$LAN:$PORT/"
 [ -n "${FSA_KEYS:-}" ] && echo "   Keys: from FSA_KEYS" || echo "   Keys: keys.local.json (created on first run, not in git)"
+# AI for /api/chat and /api/explain: a cloud key if one is set; otherwise Ollama (local, or an ssh tunnel to a GPU box)
+# when it answers on OLLAMA_BASE_URL. OLLAMA_MODEL picks the model: default qwen2.5:7b-instruct if Ollama has it,
+# otherwise the largest one it has.
+OLLAMA_URL="${OLLAMA_BASE_URL:-http://localhost:11434/v1}"
+if [ -n "${GROQ_API_KEY:-}${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}" ]; then
+  echo "   AI: cloud key set (${AI_PROVIDER:-first configured})"
+elif curl -s -m 2 "${OLLAMA_URL%/v1}/api/tags" >/dev/null 2>&1; then
+  if [ -z "${OLLAMA_MODEL:-}" ]; then
+    OLLAMA_MODEL="$(curl -s -m 2 "${OLLAMA_URL%/v1}/api/tags" | .venv/bin/python -c 'import json,sys; m=json.load(sys.stdin).get("models") or []; n=[x["name"] for x in m]; print("qwen2.5:7b-instruct" if "qwen2.5:7b-instruct" in n else (max(m, key=lambda x: x.get("size", 0))["name"] if m else ""))')"
+  fi
+  if [ -n "$OLLAMA_MODEL" ]; then export OLLAMA_MODEL; echo "   AI: ollama/$OLLAMA_MODEL ($OLLAMA_URL)"
+  else echo "   AI: Ollama answers but has no model: ollama pull qwen2.5:7b"; fi
+else
+  echo "   AI: off (rules only). Set GROQ_API_KEY=..., or start Ollama: ollama serve (model: ollama pull qwen2.5:7b-instruct)"
+fi
 exec .venv/bin/python server.py

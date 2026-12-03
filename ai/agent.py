@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import re
 
-from ai import providers, safety
+from ai import cards as C, providers, safety
 from ai.tools import TOOLS, Context, ToolError, run_tool
 
 MAX_STEPS = 6                 # model rounds per request
@@ -40,7 +40,9 @@ earliest_start. With NO_DATA say there is no forecast for that time.
 - Only write numbers and times that appear in tool results or in the user's messages. Write times as HH:MM UTC.
 - You cannot confirm that someone is down, close a job or raise an emergency: the app's buttons do that.
 - If the job or the time is unclear, ask one short question instead of calling a tool.
-- Answer in the user's language, in at most three short sentences."""
+- The app shows the verdict, the per-condition table, the other windows and weather values as fixed cards built from \
+your tool results. Do NOT repeat them as tables or lists. Write only 1 or 2 short, friendly sentences: what you \
+checked and the next step. Answer in the user's language."""
 
 NUM = re.compile(r"\d{1,2}:\d{2}|\d+(?:[.,]\d+)?")
 VERDICT = re.compile(r"\b(NO[-_ ]GO|NO[-_ ]DATA|GO|DELAY)\b")
@@ -137,13 +139,36 @@ def _loop(p, system: str, convo: list[dict], tools: list[str], ctx: Context, max
     return turn, trace, steps
 
 
-def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> dict:
+LEAD = {"en": "Here is the check.", "es": "Aquí tienes la comprobación.", "de": "Hier ist die Prüfung."}
+_SENT = re.compile(r"(?<=[.!?])\s+")
+
+
+def short(text: str | None, n: int = 2, max_chars: int = 300) -> str | None:
+    """At most n sentences of plain text: tables, list lines and headings are dropped (the cards carry the data)."""
+    if not text:
+        return text
+    lines = [l.strip() for l in text.splitlines()]
+    keep = [l for l in lines if l and not l.startswith(("|", "#", "-", "*", "•")) and not re.match(r"^\d+[.)]\s", l)]
+    out = " ".join(_SENT.split(" ".join(keep))[:n]).strip()
+    return (out[:max_chars].rsplit(" ", 1)[0] + "…") if len(out) > max_chars else (out or None)
+
+
+def _finish(text, g, trace, ctx: Context, lang: str | None):
+    """Cards from the tool results; when the model's text was replaced and cards exist, a short lead instead of the
+    long English template (the cards carry the numbers)."""
+    cards = C.build(trace, ctx)
+    if g and cards:
+        text = LEAD.get(lang or "en", LEAD["en"])
+    return text, cards
+
+
+def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS, lang: str | None = None) -> dict:
     """One new assistant message for the conversation. ValueError on bad input, providers.NoProvider without a key."""
     msgs = _validate(messages)
     hit = safety.route(msgs[-1]["content"])
     if hit:
         return {"message": {"role": "assistant", "content": hit["text"]}, "guard": hit["guard"],
-                "tool_calls": [], "provider": None, "model": None, "steps": 0}
+                "tool_calls": [], "provider": None, "model": None, "steps": 0, "text": hit["text"], "cards": []}
     p = provider or providers.get()
     convo = msgs[-KEEP_MESSAGES:]
     while convo[0]["role"] != "user":
@@ -156,18 +181,20 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS) -> 
     elif turn.stop == "refusal":
         text, g = _fallback(trace), "refusal"
     else:
-        text, g = guard(turn.text, trace, msgs, ctx)
+        text, g = guard(short(turn.text), trace, msgs, ctx)
+    text, cards = _finish(text, g, trace, ctx, lang)
     return {"message": {"role": "assistant", "content": text}, "guard": g, "tool_calls": trace,
-            "provider": p.name, "model": getattr(p, "model", None), "steps": steps}
+            "provider": p.name, "model": getattr(p, "model", None), "steps": steps, "text": text, "cards": cards}
 
 
 # ---------------------------------------------------------------- /api/explain
-EXPLAIN_TOOLS = ["check_job", "job_limits", "can_start", "checker_rows"]     # read-only checker tools
+EXPLAIN_TOOLS = ["check_job", "job_limits", "can_start", "checker_rows", "window_report", "best_window", "delay_options", "first_failure"]   # read-only
 LANGS = {"en": "English", "es": "Spanish", "de": "German"}
 EXPLAIN_SYSTEM = """You explain one safety verdict of a wind farm (site {site}) to a {role}. Now is {now} (UTC).
 Steps: call check_job with the job and the start given; call job_limits for that job; you may call can_start or \
 checker_rows to look at other times. Never guess or compute weather values yourself.
-Then write 2 to 4 short sentences in {lang}, plain text, no lists:
+The app shows the verdict, the per-condition table and the other windows as cards built from your tool results.
+Then write 2 to 4 short sentences in {lang}, plain text, no lists or tables:
 1. the verdict exactly as check_job returns it (GO, DELAY, NO-GO or NO_DATA) and why;
 2. which limit is closest (or broken) in the job's window;
 3. what to watch during the job, or when it can be done instead (DELAY: earliest_start).
@@ -192,6 +219,7 @@ def explain(job: str, start: str, lang: str, ctx: Context, provider=None, max_st
     elif not any(t["name"] == "check_job" and "output" in t for t in trace):
         text, g = _fallback(trace), "no_check"          # an explanation must rest on the checker's verdict
     else:
-        text, g = guard(turn.text, trace, msgs, ctx)
-    return {"text": text, "guard": g, "lang": lang, "tool_calls": [t["name"] for t in trace],
+        text, g = guard(short(turn.text, 4, 600), trace, msgs, ctx)
+    text, cards = _finish(text, g, trace, ctx, lang)
+    return {"text": text, "cards": cards, "guard": g, "lang": lang, "tool_calls": [t["name"] for t in trace],
             "provider": p.name, "model": getattr(p, "model", None), "steps": steps}

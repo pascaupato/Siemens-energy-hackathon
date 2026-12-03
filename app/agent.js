@@ -435,13 +435,13 @@
         if (!it.task) return { text: L().whichTask };
         const task = pack.tasks[it.task], start = resolveStart(it, now);
         const r = E.assess(pack, task, start, { planHours: it.hours, horizonH: pack.settings.tech_horizon_h, caution: st.settings.caution });
-        return describe(r, task, now, start);
+        return Object.assign(describe(r, task, now, start), { card: { kind: "job", task: it.task, start } });   // standard cards (app/cards.js)
       },
       find_window(it, now) {
         if (!it.task) return { text: L().whichTask };
         const task = pack.tasks[it.task], start = resolveStart(it, now);
         const r = E.assess(pack, task, start, { planHours: it.hours, horizonH: pack.settings.tech_horizon_h, caution: st.settings.caution });
-        return describe(r, task, now, start, true);
+        return Object.assign(describe(r, task, now, start, true), { card: { kind: "job", task: it.task, start } });
       },
       conditions_now(it, now) {
         const v = E.valuesAt(pack, now);
@@ -505,6 +505,11 @@
         return { text: TL().emergency + (q === "queued" ? " " + TL().emQueued : ""), status: "NO_GO", emergency: true };
       },
     };
+    // conditions_now also says which weather card to show (app/cards.js): the variable asked about, or all of them
+    { const cn = tools.conditions_now; tools.conditions_now = (it, now) => {
+      const o = cn(it, now), VAR = { temperature: "temperature", wind: "wind_gust", rain: "precipitation", lightning: "lightning", humidity: "humidity" }[it.topic];
+      return Object.assign(o, { card: { kind: "weather", from: now, variables: VAR === "wind_gust" ? ["wind_speed", "wind_gust"] : VAR ? [VAR] : null } });
+    }; }
     const dayShort = (ms) => new Intl.DateTimeFormat(st.lang === "en" ? "en-GB" : st.lang, { timeZone: tz, weekday: "short" }).format(new Date(ms));
 
     // NO_DATA: which variable is missing and from when (engine's r.missing), in the interface language

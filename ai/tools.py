@@ -7,6 +7,15 @@ single source of truth for GO / DELAY / NO-GO; the model chooses which tool and 
   can_start(job, time)               one cell of S: true / false / null (no data)
   check_job(job, start, horizon_h?)  checker.check: GO / DELAY / NO_GO / NO_DATA, earliest start, windows
   job_limits(job?)                   the job's conditions and minimum window (config/jobs/)
+  list_jobs(role?)                   job ids, names (EN/ES/DE), min_hours, role
+  list_scenarios()                   the 12 official scenarios (app/packs/index.json): site, task, role, dates, now
+  site_info()                        this site: name, coordinates, data range (t0, data_until), now
+  weather(variables?, from?, to?, step?)   raw forecast values (consumer cache), 10-min (<= 24 h) or hourly (<= 144 h)
+  window_report(job, start?)         per condition in the job window: limit, worst value, min-max, ok (= app Details)
+  best_window(job, start?)           the start with the largest minimum margin to the limits, if clearly better
+  delay_options(job, start?)         the other windows inside the horizon where the whole job fits
+  first_failure(job, time?)          the first step from `time` within the job window where it is not safe, and why
+  forecast_age()                     when this server last refreshed the rows (minutes ago)
 
 Every read refreshes the rows it needs once per request (checker.refresh(job): one solver row + one S row).
 Contract (docs/INTERFACES.md §10): TOOLS maps name -> Tool(name, description, schema, fn). fn(args, ctx) -> JSON-able
@@ -19,7 +28,8 @@ import os
 from dataclasses import dataclass, field
 from typing import Callable
 
-from core.logic_engine import job_specs, step_index, step_time
+from ai import report
+from core.logic_engine import job_specs, step_index, step_time, steps_for
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JOBS_DIR = os.path.join(ROOT, "config", "jobs")
@@ -183,6 +193,148 @@ def job_limits(args: dict, ctx: Context) -> dict:
     return {"jobs": out, "note": "a job is safe at a step only if EVERY condition holds; missing data counts as unsafe"}
 
 
+# ---------------------------------------------------------------- project tools (read-only: checker, packs, config)
+def _units() -> dict:
+    import json
+    with open(os.path.join(ROOT, "config", "variables.json"), encoding="utf-8") as f:
+        return {k: v.get("unit", "") for k, v in json.load(f).items() if not k.startswith("_")}
+
+
+def iso(t) -> str:
+    """Card / tool time format: 2025-02-22T08:00Z (minutes, UTC)."""
+    return t.strftime("%Y-%m-%dT%H:%MZ")
+
+
+def _data(ctx: Context, job: str, a: int, b: int) -> dict:
+    """values[v][i] for checker columns [a, b) (index 0 = column a): the job's variables + work_hours."""
+    c = ctx.fresh([job])
+    vs = sorted({cd["variable"] for cd in _specs(ctx)[job]["conditions"]} | {"work_hours"})
+    w = c.solver.reasons([job], a, b, vs)["weather"]
+    lead = max(0, -a)                                    # columns before the window have no data
+    return {v: [None] * lead + w.get(v, []) for v in vs}
+
+
+def _job_ctx(args: dict, ctx: Context, key: str = "start"):
+    job = _job(args.get("job"), ctx)
+    t = _time(args.get(key) or ctx.now, key)
+    c = ctx.fresh([job])
+    spec = _specs(ctx)[job]
+    return job, t, c, spec, steps_for(spec["min_hours"])
+
+
+def _windows(c, job, start, horizon_h) -> list[tuple[int, int]]:
+    r = c.check(job, start, horizon_h)
+    return r, [(c.col(step_time(step_index(w["start"]))), c.col(step_time(step_index(w["end"])))) for w in r["windows"]]
+
+
+def list_jobs(args: dict, ctx: Context) -> dict:
+    role = args.get("role")
+    if role not in (None, "technician", "manager"):
+        raise ToolError("role must be technician or manager")
+    return {"jobs": [{"job": j, "name": s["name"], "min_hours": s["min_hours"], "role": s["role"]}
+                     for j, s in _specs(ctx).items() if role in (None, s["role"])]}
+
+
+def list_scenarios(args: dict, ctx: Context) -> dict:
+    import json
+    with open(os.path.join(ROOT, "app", "packs", "index.json"), encoding="utf-8") as f:
+        d = json.load(f)
+    sc = d.get("scenarios", d) if isinstance(d, dict) else d
+    return {"scenarios": [{k: x.get(k) for k in ("id", "n", "attempt", "task", "role", "site", "date_ini", "date_end", "now")} for x in sc]}
+
+
+def site_info(args: dict, ctx: Context) -> dict:
+    c = ctx.checker()
+    c = ctx.fresh(list(c.jobs)[:1])                      # loads the data, so data_until is known
+    info = ctx.sites.info(ctx.site)
+    return {"site": ctx.site, "name": info.get("name"), "lat": info.get("lat"), "lon": info.get("lon"), "now": ctx.now,
+            "t0": iso(step_time(c.k0)), "data_until": iso(step_time(c.k0 + c.solver.n_data)), "step_min": 10,
+            "working_hours_utc": [8, 17]}
+
+
+def weather(args: dict, ctx: Context) -> dict:
+    units = _units()
+    want = args.get("variables") or ["wind_speed", "wind_gust", "precipitation", "lightning", "temperature", "humidity", "blade_ice"]
+    bad = [v for v in want if v not in units or v == "work_hours"]
+    if bad:
+        raise ToolError(f"unknown variable(s) {bad}; variables: {', '.join(v for v in units if v != 'work_hours')}")
+    step = args.get("step", "hour")
+    if step not in ("10min", "hour"):
+        raise ToolError("step must be '10min' or 'hour'")
+    a = _time(args.get("from") or ctx.now, "from")
+    b = _time(args["to"], "to") if args.get("to") else step_time(step_index(a) + (3 if step == "10min" else 24) * 6)
+    n = step_index(b) - step_index(a)
+    if n <= 0:
+        raise ToolError("'to' must be after 'from'")
+    if n > (24 if step == "10min" else 144) * 6:
+        raise ToolError("at most 24 h at 10-min steps, 144 h hourly")
+    c = ctx.checker()
+    ca = c.col(a)
+    w = c.solver.reasons([], ca, ca + n, list(want))["weather"]
+    lead = max(0, -ca)
+    every = 1 if step == "10min" else 6
+    rows = [{"time": iso(step_time(step_index(a) + i)), "values": [([None] * lead + w[v])[i] if i < lead + len(w[v]) else None for v in want]}
+            for i in range(0, n, every)]
+    return {"site": ctx.site, "step_min": 10 * every, "variables": [{"variable": v, "unit": units[v]} for v in want], "rows": rows}
+
+
+def window_report(args: dict, ctx: Context) -> dict:
+    job, t, c, spec, need = _job_ctx(args, ctx)
+    s = c.col(t)
+    vals = _data(ctx, job, s, s + need)
+    units = _units()
+    rows = report.window_stats(vals, spec["conditions"], 0, need)
+    for r in rows:
+        r["unit"] = units.get(r["variable"], "")
+        r["margin"] = None if r["margin"] is None else round(r["margin"], 3)
+        if r["variable"] == "work_hours":
+            r["hours_utc"] = list(spec["working_hours_utc"])
+    return {"job": job, "start": iso(t), "end": iso(step_time(step_index(t) + need)), "ok": all(r["ok"] for r in rows),
+            "rows": rows}
+
+
+def best_window(args: dict, ctx: Context) -> dict:
+    job, t, c, spec, need = _job_ctx(args, ctx)
+    r, wins = _windows(c, job, t, ctx.horizon_h)
+    s, frm = c.col(t), c.col(_time(ctx.now, "now"))
+    lo = min([s, frm] + [a for a, _ in wins])
+    hi = max([s + need] + [b for _, b in wins])
+    vals = _data(ctx, job, lo, hi)
+    b = report.best_window(vals, spec["conditions"], s - lo, need, [(a - lo, e - lo) for a, e in wins], frm - lo)
+    k0 = c.k0 + lo
+    return {"job": job, "start": iso(t), "status": r["status"],
+            "best": None if not b else {"start": iso(step_time(k0 + b["start"])), "end": iso(step_time(k0 + b["end"])),
+                                        "margin": round(b["margin"], 3), "current_margin": round(b["current"], 3)},
+            "note": "best = largest minimum margin to the limits over the whole job window; null if no start is clearly better"}
+
+
+def delay_options(args: dict, ctx: Context) -> dict:
+    job, t, c, spec, need = _job_ctx(args, ctx)
+    r, wins = _windows(c, job, t, ctx.horizon_h)
+    s, frm = c.col(t), c.col(_time(ctx.now, "now"))
+    opts = report.delay_options(wins, need, frm, s if r["status"] == "GO" else None)
+    return {"job": job, "start": iso(t), "status": r["status"],
+            "options": [{"start": iso(step_time(c.k0 + o["start"])), "end": iso(step_time(c.k0 + o["end"])),
+                         "until": iso(step_time(c.k0 + o["until"]))} for o in opts]}
+
+
+def first_failure(args: dict, ctx: Context) -> dict:
+    job, t, c, spec, need = _job_ctx(args, ctx, "time")
+    s = c.col(t)
+    f = report.first_failure(_data(ctx, job, s, s + need), spec["conditions"], 0, need)
+    if f:
+        f = {**f, "at": iso(step_time(step_index(t) + f["at"])), "unit": _units().get(f["variable"], "")}
+    return {"job": job, "time": iso(t), "window_end": iso(step_time(step_index(t) + need)), "failure": f}
+
+
+def forecast_age(args: dict, ctx: Context) -> dict:
+    import time as _t
+    c = ctx.checker()
+    up = [u for u in c.solver.updated.values() if u]
+    return {"site": ctx.site, "refreshed_min_ago": None if not up else round((_t.time() - max(up)) / 60, 1),
+            "data_until": iso(step_time(c.k0 + c.solver.n_data))}
+
+
 _JOBS_ARR = {"type": "array", "items": {"type": "string"}, "description": "job ids (1..n); omit for all"}
 _FROM = {"type": "string", "description": "ISO 8601 UTC; default now"}
 _TO = {"type": "string", "description": "ISO 8601 UTC, exclusive; default from + 24 h; at most 5 days"}
@@ -218,6 +370,38 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
          {"type": "object", "additionalProperties": False, "properties": {
              "job": {"type": "string", "description": "job id; omit for every job"}}},
          job_limits),
+    Tool("list_jobs", "Every job type: id, name (en/es/de), minimum continuous hours, role (technician / manager).",
+         {"type": "object", "additionalProperties": False, "properties": {
+             "role": {"type": "string", "enum": ["technician", "manager"]}}}, list_jobs),
+    Tool("list_scenarios", "The 12 official challenge scenarios: site, job, role, forecast dates and 'now'.",
+         {"type": "object", "additionalProperties": False, "properties": {}}, list_scenarios),
+    Tool("site_info", "This site: name, coordinates, the forecast data range (t0, data_until) and now.",
+         {"type": "object", "additionalProperties": False, "properties": {}}, site_info),
+    Tool("weather",
+         "Raw forecast values for this site: one row per time, one column per variable, with units. Use it for "
+         "'what's the wind / rain / temperature at …'. step 'hour' (default, up to 144 h) or '10min' (up to 24 h).",
+         {"type": "object", "additionalProperties": False, "properties": {
+             "variables": {"type": "array", "items": {"type": "string"}, "description": "e.g. wind_speed, wind_gust, precipitation, lightning, temperature, humidity, blade_ice; omit for all"},
+             "from": _FROM, "to": {"type": "string", "description": "ISO 8601 UTC, exclusive; default from + 24 h (hourly) or + 3 h (10min)"},
+             "step": {"type": "string", "enum": ["hour", "10min"]}}}, weather),
+    Tool("window_report",
+         "For one job starting at one time: each condition's limit, the worst value inside the job window, min-max and "
+         "whether it holds. Use it to explain WHY a verdict.",
+         {"type": "object", "additionalProperties": False, "required": ["job"], "properties": {
+             "job": {"type": "string"}, "start": {"type": "string", "description": "ISO 8601 UTC; default now"}}}, window_report),
+    Tool("best_window",
+         "The start (inside the horizon) where the job stays furthest from every limit for its whole window, if it is "
+         "clearly better than the planned start.",
+         {"type": "object", "additionalProperties": False, "required": ["job"], "properties": {
+             "job": {"type": "string"}, "start": {"type": "string", "description": "planned start, ISO 8601 UTC; default now"}}}, best_window),
+    Tool("delay_options", "The other windows inside the horizon where the whole job fits (for DELAY / rescheduling).",
+         {"type": "object", "additionalProperties": False, "required": ["job"], "properties": {
+             "job": {"type": "string"}, "start": {"type": "string", "description": "planned start, ISO 8601 UTC; default now"}}}, delay_options),
+    Tool("first_failure", "From a time, the first step inside the job window where the job is not safe and which condition fails.",
+         {"type": "object", "additionalProperties": False, "required": ["job"], "properties": {
+             "job": {"type": "string"}, "time": {"type": "string", "description": "ISO 8601 UTC; default now"}}}, first_failure),
+    Tool("forecast_age", "How long ago this server refreshed its rows, and until when it has forecast data.",
+         {"type": "object", "additionalProperties": False, "properties": {}}, forecast_age),
 ]}
 
 

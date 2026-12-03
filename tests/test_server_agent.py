@@ -58,8 +58,8 @@ r = agent.reply(ASK, ctx, p)
 check(r["guard"] is None and r["message"]["content"].startswith("DELAY"), "clean answer passes")
 check(r["tool_calls"][0]["output"]["status"] == "DELAY" and r["steps"] == 2, "trace + steps")
 check(set(r) == set(I.ChatReply.__annotations__), "reply has exactly the ChatReply keys")
-check([t["name"] for t in p.tools] == ["checker_rows", "logic_rows", "can_start", "check_job", "job_limits"],
-      "the five checker tools are offered")
+check([t["name"] for t in p.tools][:5] == ["checker_rows", "logic_rows", "can_start", "check_job", "job_limits"]
+      and len(p.tools) == 14, "the five checker tools + 9 project tools are offered")
 check("logic_matrix" not in p.system and "suderdeich" in p.system, "system prompt names the site and the new tools")
 check("2025-02-22T06:00:00" in p.system, "system prompt carries now")
 
@@ -67,7 +67,8 @@ check("2025-02-22T06:00:00" in p.system, "system prompt carries now")
 p = Scripted([[("check_job", {"job": "crane", "start": "2025-02-22T08:00:00Z"})], "DELAY, wind will be 9.3 m/s."])
 r = agent.reply(ASK, ctx, p)
 check(r["guard"] == "numbers" and "9.3" not in r["message"]["content"], "invented number replaced")
-check("DELAY" in r["message"]["content"] and "08:30" in r["message"]["content"], "template has verdict + earliest start")
+check(r["message"]["content"] == agent.LEAD["en"] and r["cards"][0]["status"] == "DELAY" and r["cards"][0]["earliest_start"] == "2025-02-22T08:30Z",
+      "replaced text -> short lead; the verdict card carries DELAY + earliest start")
 
 # 3. a verdict the checker did not give -> template
 p = Scripted([[("check_job", {"job": "crane", "start": "2025-02-22T08:00:00Z"})], "GO, go ahead."])
