@@ -10,7 +10,7 @@ single source of truth for GO / DELAY / NO-GO; the model chooses which tool and 
   list_jobs(role?)                   job ids, names (EN/ES/DE), min_hours, role
   list_scenarios()                   the 12 official scenarios (app/packs/index.json): site, task, role, dates, now
   site_info()                        this site: name, coordinates, data range (t0, data_until), now
-  weather(variables?, from?, to?, step?)   raw forecast values (consumer cache), 10-min (<= 24 h) or hourly (<= 144 h)
+  weather(site?, from?, to?, step=1h|10m, variables?)   raw forecast values, hourly (<= 144 h) or 10-min (<= 24 h); NO_DATA outside
   window_report(job, start?)         per condition in the job window: limit, worst value, min-max, ok (= app Details)
   best_window(job, start?)           the start with the largest minimum margin to the limits, if clearly better
   delay_options(job, start?)         the other windows inside the horizon where the whole job fits
@@ -252,30 +252,47 @@ def site_info(args: dict, ctx: Context) -> dict:
             "working_hours_utc": [8, 17]}
 
 
+def available(ctx: Context) -> tuple[str, str]:
+    """The range the assistant can answer for: from now (floored to the step) to the end of the forecast data."""
+    c = ctx.fresh(list(ctx.checker().jobs)[:1])         # loads the data, so its end is known
+    return iso(step_time(step_index(ctx.now))), iso(step_time(c.k0 + c.solver.n_data))
+
+
+STEPS = {"1h": 6, "10m": 1, "hour": 6, "10min": 1}      # "hour" / "10min": older names, still accepted
+
+
 def weather(args: dict, ctx: Context) -> dict:
+    """Raw forecast rows. Hourly by default; 10-min rows only when asked (step "10m"). Outside the data: NO_DATA."""
     units = _units()
+    if args.get("site") not in (None, "", ctx.site):
+        raise ToolError(f"this assistant answers for site {ctx.site!r} only")
     want = args.get("variables") or ["wind_speed", "wind_gust", "precipitation", "lightning", "temperature", "humidity", "blade_ice"]
     bad = [v for v in want if v not in units or v == "work_hours"]
     if bad:
         raise ToolError(f"unknown variable(s) {bad}; variables: {', '.join(v for v in units if v != 'work_hours')}")
-    step = args.get("step", "hour")
-    if step not in ("10min", "hour"):
-        raise ToolError("step must be '10min' or 'hour'")
+    step = args.get("step") or "1h"
+    if step not in STEPS:
+        raise ToolError("step must be '1h' (default) or '10m'")
+    every = STEPS[step]
     a = _time(args.get("from") or ctx.now, "from")
-    b = _time(args["to"], "to") if args.get("to") else step_time(step_index(a) + (3 if step == "10min" else 24) * 6)
+    b = _time(args["to"], "to") if args.get("to") else step_time(step_index(a) + (3 if every == 1 else 24) * 6)
     n = step_index(b) - step_index(a)
     if n <= 0:
         raise ToolError("'to' must be after 'from'")
-    if n > (24 if step == "10min" else 144) * 6:
+    if n > (24 if every == 1 else 144) * 6:
         raise ToolError("at most 24 h at 10-min steps, 144 h hourly")
-    c = ctx.checker()
+    lo, hi = available(ctx)
+    if step_index(a) < step_index(lo) or step_index(b) > step_index(hi):
+        return {"site": ctx.site, "status": "NO_DATA", "from": iso(a), "to": iso(b), "available_from": lo, "available_to": hi,
+                "note": "no forecast for (part of) that time: say so, never guess"}
+    c = ctx.fresh(list(ctx.checker().jobs)[:1])         # loads the site's data once per request
     ca = c.col(a)
     w = c.solver.reasons([], ca, ca + n, list(want))["weather"]
-    lead = max(0, -ca)
-    every = 1 if step == "10min" else 6
-    rows = [{"time": iso(step_time(step_index(a) + i)), "values": [([None] * lead + w[v])[i] if i < lead + len(w[v]) else None for v in want]}
+    rows = [{"time": iso(step_time(step_index(a) + i)),
+             "values": [(None if w[v][i] is None else round(w[v][i], 2)) if i < len(w[v]) else None for v in want]}
             for i in range(0, n, every)]
-    return {"site": ctx.site, "step_min": 10 * every, "variables": [{"variable": v, "unit": units[v]} for v in want], "rows": rows}
+    return {"site": ctx.site, "status": "OK", "step_min": 10 * every, "variables": [{"variable": v, "unit": units[v]} for v in want],
+            "rows": rows}
 
 
 def window_report(args: dict, ctx: Context) -> dict:
@@ -379,11 +396,13 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
          {"type": "object", "additionalProperties": False, "properties": {}}, site_info),
     Tool("weather",
          "Raw forecast values for this site: one row per time, one column per variable, with units. Use it for "
-         "'what's the wind / rain / temperature at …'. step 'hour' (default, up to 144 h) or '10min' (up to 24 h).",
+         "'what's the wind / rain / temperature at ...'. Hourly rows (step '1h', default, up to 144 h); 10-minute rows "
+         "(step '10m', up to 24 h) ONLY when the user asks for 10-minute detail. Outside the forecast: status NO_DATA.",
          {"type": "object", "additionalProperties": False, "properties": {
+             "site": {"type": "string", "description": "site id; omit for this site"},
              "variables": {"type": "array", "items": {"type": "string"}, "description": "e.g. wind_speed, wind_gust, precipitation, lightning, temperature, humidity, blade_ice; omit for all"},
-             "from": _FROM, "to": {"type": "string", "description": "ISO 8601 UTC, exclusive; default from + 24 h (hourly) or + 3 h (10min)"},
-             "step": {"type": "string", "enum": ["hour", "10min"]}}}, weather),
+             "from": _FROM, "to": {"type": "string", "description": "ISO 8601 UTC, exclusive; default from + 24 h (1h) or + 3 h (10m)"},
+             "step": {"type": "string", "enum": ["1h", "10m"]}}}, weather),
     Tool("window_report",
          "For one job starting at one time: each condition's limit, the worst value inside the job window, min-max and "
          "whether it holds. Use it to explain WHY a verdict.",

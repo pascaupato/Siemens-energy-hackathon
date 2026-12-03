@@ -22,10 +22,16 @@
   const DEC = { wind_speed: 1, wind_gust: 1, precipitation: 1, lightning: 0, temperature: 1, humidity: 0, blade_ice: 2 };
 
   /* ------------------------------------------------------------------ builders (local data) */
+  const dataEnd = (pack) => Date.parse(pack.t0) + (pack.series.wind_speed || []).length * STEP;   // = tools.available()
   function job(pack, taskId, startMs, o) {
     const opts = o || {}, task = pack.tasks[taskId], n = needSteps(task.min_hours), hours = n / 6;
     const start = Math.floor(startMs / STEP) * STEP, end = start + n * STEP, horizonH = opts.horizonH || 24;
     const now = Math.ceil((opts.now === undefined ? start : opts.now) / STEP) * STEP;
+    const lo = Math.floor((opts.now === undefined ? start : opts.now) / STEP) * STEP, hi = dataEnd(pack);
+    if (start < lo || end > hi)                     // outside the forecast (now .. end of data): no table, no guess
+      return [{ type: "verdict", job: taskId, name: task.name, status: "NO_DATA", start: iso(start), end: iso(end),
+        latest_start: null, earliest_start: null, reason: null, better: null, blocking: null },
+        { type: "no_data", job: taskId, from: iso(start), to: iso(end), available_from: iso(lo), available_to: iso(hi) }];
     const r = Engine.assess(pack, task, start, { planHours: hours, horizonH });
     const st = r.status;
     const v = { type: "verdict", job: taskId, name: task.name, status: st, start: iso(start), end: iso(end),
@@ -55,8 +61,10 @@
   }
 
   function weather(pack, fromMs, o) {
-    const opts = o || {}, step = opts.step === "10min" ? 1 : 6, vars = opts.variables || WEATHER;
+    const opts = o || {}, step = opts.step === "10m" || opts.step === "10min" ? 1 : 6, vars = opts.variables || WEATHER;
     const n = Math.round((opts.hours || (step === 1 ? 3 : 24)) * 6), t0 = Date.parse(pack.t0), a = Math.floor(fromMs / STEP) * STEP;
+    const lo = Math.floor((opts.now === undefined ? a : opts.now) / STEP) * STEP, hi = dataEnd(pack);
+    if (a < lo || a + n * STEP > hi) return { type: "no_data", job: null, from: iso(a), to: iso(a + n * STEP), available_from: iso(lo), available_to: iso(hi) };
     const rows = [];
     for (let k = 0; k < n; k += step) {
       const i = Math.round((a + k * STEP - t0) / STEP);
@@ -70,15 +78,15 @@
     en: { st: { GO: "GO", DELAY: "DELAY", NO_GO: "NO-GO", NO_DATA: "NO DATA" },
       v: { wind_speed: "wind", wind_gust: "gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice", temperature: "temperature", humidity: "humidity", work_hours: "working hours" },
       win: "Window", latest: "Latest start", earliest: "Earliest start", why: "Why", at: "at", better: "Better window", betterWhy: "closest limit {p} % away instead of {q} %",
-      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data" },
+      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data", noFc: "No forecast for this time. Never guessed. Forecast available", req: "Asked" },
     es: { st: { GO: "GO", DELAY: "ESPERAR", NO_GO: "NO-GO", NO_DATA: "SIN DATOS" },
       v: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala", temperature: "temperatura", humidity: "humedad", work_hours: "horario laboral" },
       win: "Ventana", latest: "Inicio máximo", earliest: "Primer inicio", why: "Por qué", at: "a las", better: "Mejor ventana", betterWhy: "el límite más cercano queda a un {p} % en vez de un {q} %",
-      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos" },
+      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos", noFc: "No hay previsión para ese momento. Nunca se adivina. Previsión disponible", req: "Pedido" },
     de: { st: { GO: "GO", DELAY: "WARTEN", NO_GO: "NO-GO", NO_DATA: "KEINE DATEN" },
       v: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis", temperature: "Temperatur", humidity: "Feuchte", work_hours: "Arbeitszeit" },
       win: "Fenster", latest: "Spätester Beginn", earliest: "Frühester Beginn", why: "Warum", at: "um", better: "Besseres Fenster", betterWhy: "nächster Grenzwert {p} % entfernt statt {q} %",
-      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten" },
+      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten", noFc: "Keine Vorhersage für diese Zeit. Es wird nie geraten. Vorhersage verfügbar", req: "Angefragt" },
   };
   const LOC = { en: "en-GB", es: "es-ES", de: "de-DE" };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -134,7 +142,13 @@
     return `<div class="card"><b>${esc(L.limits)} · ${esc(f.name(c))}</b><div class="small">${esc(fill(L.minH, { h: c.min_hours }))} · ${esc(L.v.work_hours)} ${esc(c.working_hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))} UTC</div><table class="wt">${rows}</table></div>`;
   }
 
-  const R = { verdict: verdictHtml, window: windowHtml, options: optionsHtml, weather: weatherHtml, limits: limitsHtml };
+  function noDataHtml(c, f) {
+    const head = c.job ? "" : `<div class="ch"><b class="cst">${esc(f.L.st.NO_DATA)}</b></div>`;   // a job's verdict card already says it
+    return `<div class="card cv NO_DATA">${head}<div>${esc(f.L.req)}: ${esc(f.span(c.from, c.to))}</div>`
+      + `<div>${esc(f.L.noFc)}: <b>${esc(f.span(c.available_from, c.available_to))}</b></div></div>`;
+  }
+
+  const R = { no_data: noDataHtml, verdict: verdictHtml, window: windowHtml, options: optionsHtml, weather: weatherHtml, limits: limitsHtml };
   function html(cards, lang) {
     const f = fmt(lang);
     return (cards || []).filter((c) => R[c.type]).map((c) => R[c.type](c, f)).join("");

@@ -82,6 +82,19 @@ class AnthropicProvider:
         calls = [Call(b.id, b.name, dict(b.input or {})) for b in r.content if b.type == "tool_use"]
         return Turn(text, calls, "tool_use" if calls else (r.stop_reason or "end"), r)
 
+    def say(self, system: str, user: str, max_tokens: int = 80) -> str:
+        """One short completion, no tools (the fast path: the server already called the tools)."""
+        kw = dict(model=self.model, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}],
+                  betas=["server-side-fallback-2026-07-01"], extra_body={"fallbacks": "default", "output_config": {"effort": "low"}})
+        try:
+            r = self.client.beta.messages.create(**kw, **self.sampling)
+        except Exception as e:
+            if not self.sampling or "temperature" not in str(e).lower():
+                raise
+            self.sampling = {}
+            r = self.client.beta.messages.create(**kw)
+        return "".join(b.text for b in r.content if b.type == "text").strip()
+
     def add_results(self, st, turn, results):
         st["messages"].append({"role": "assistant", "content": turn.raw.content})     # keeps thinking + tool_use blocks
         st["messages"].append({"role": "user", "content": [
@@ -124,6 +137,12 @@ class OpenAICompatProvider:
                 if not (self.fallbacks and model_rejected(e.code, detail)):
                     raise
                 self.model = self.fallbacks.pop(0)
+
+    def say(self, system: str, user: str, max_tokens: int = 80) -> str:
+        """One short completion, no tools (the fast path: the server already called the tools)."""
+        out = self._complete({"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                              "temperature": 0, "max_tokens": max_tokens})
+        return (out["choices"][0]["message"].get("content") or "").strip()
 
     def step(self, st) -> Turn:
         out = self._complete({"messages": st["messages"], "tools": st["tools"], "tool_choice": "auto",

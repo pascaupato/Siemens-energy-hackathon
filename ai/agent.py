@@ -18,15 +18,17 @@ message. Tool rounds stay inside the request. Contract: docs/INTERFACES.md §10.
 from __future__ import annotations
 
 import json
+import os
 import re
 
-from ai import cards as C, providers, safety
+from ai import cards as C, fast, providers, safety
 from ai.tools import TOOLS, Context, ToolError, run_tool
 
 MAX_STEPS = 6                 # model rounds per request
 MAX_MESSAGES = 40             # accepted from the client
 KEEP_MESSAGES = 20            # sent to the model (the newest ones)
 MAX_CHARS = 4000              # per message
+FAST = os.environ.get("FSA_FAST", "1") != "0"   # ai/fast.py: mapped questions skip the tool loop (one short call)
 
 SYSTEM = """You are the field safety assistant of a wind farm (site {site}). Now is {now} (UTC). \
 The person you talk to is a {role}.
@@ -81,10 +83,15 @@ def _fallback(trace: list[dict]) -> str:
     return s
 
 
-def guard(text: str | None, trace: list[dict], messages: list[dict], ctx: Context) -> tuple[str, str | None]:
-    """(final text, guard name or None). Replaces the model's text when it fails a check."""
+def guard(text: str | None, trace: list[dict], messages: list[dict], ctx: Context, strict: bool = True) -> tuple[str, str | None]:
+    """(final text, guard name or None). Replaces the model's text when it fails a check. strict=False (the answer has
+    cards): numbers are left to card_guard, which removes the sentences whose numbers the cards do not show."""
     if not text:
         return _fallback(trace), "no_answer"
+    if not strict:
+        said = verdicts(text)
+        allowed = {t["output"]["status"] for t in trace if t["name"] == "check_job" and "output" in t}
+        return (text, None) if said <= allowed or not said else (_fallback(trace), "verdict")
     facts = " ".join(json.dumps(t["output"]) for t in trace if "output" in t)
     facts += " " + " ".join(m["content"] for m in messages if m["role"] == "user") + " " + ctx.now
     if not numbers(text) <= numbers(facts):
@@ -153,13 +160,56 @@ def short(text: str | None, n: int = 2, max_chars: int = 300) -> str | None:
     return (out[:max_chars].rsplit(" ", 1)[0] + "…") if len(out) > max_chars else (out or None)
 
 
-def _finish(text, g, trace, ctx: Context, lang: str | None):
-    """Cards from the tool results; when the model's text was replaced and cards exist, a short lead instead of the
-    long English template (the cards carry the numbers)."""
+def allowed_numbers(cards: list, extra: str = "") -> set[str]:
+    """Every number the cards can show, as numbers() normalises them: the raw values, the values at 0/1/2 decimals
+    (the phone's fixed decimals), margins as percent, and the hours/minutes/days of every card time; plus `extra`
+    (what the user wrote)."""
+    out = numbers(json.dumps(cards) + " " + (extra or ""))
+
+    def walk(x, key=""):
+        if isinstance(x, bool) or x is None:
+            return
+        if isinstance(x, (int, float)):
+            for d in (0, 1, 2):
+                out.add(f"{round(float(x), d):g}")
+            if "margin" in key:
+                out.add(f"{round(float(x) * 100):g}")
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                walk(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, key)
+    walk(cards)
+    return out
+
+
+def card_guard(text: str | None, cards: list, messages: list[dict], lang: str | None) -> tuple[str, str | None]:
+    """The text that goes with cards: every sentence with a number that is not in the cards (or in what the user
+    wrote) is removed, and any verdict word must be a verdict the cards show. Nothing left -> a fixed short lead."""
+    lead = LEAD.get(lang or "en", LEAD["en"])
+    if not text:
+        return lead, "no_answer"
+    shown = {c["status"] for c in cards if c["type"] == "verdict"} | ({"NO_DATA"} if any(c["type"] == "no_data" for c in cards) else set())
+    if not verdicts(text) <= shown:
+        return lead, "verdict"
+    ok = allowed_numbers(cards, " ".join(m["content"] for m in messages if m["role"] == "user"))
+    keep = [x for x in _SENT.split(text.strip()) if numbers(x) <= ok]
+    out = " ".join(keep).strip()
+    if not out:
+        return lead, "numbers"
+    return out, ("numbers" if out != text.strip() else None)
+
+
+def _finish(text, g, trace, ctx: Context, lang: str | None, msgs: list[dict] | None = None):
+    """Cards from the tool results. With cards, the model's text passes card_guard (numbers only from the cards);
+    when it was already replaced (g), a short lead instead of the long English template (the cards carry the data)."""
     cards = C.build(trace, ctx)
-    if g and cards:
+    if cards and g:
         text = LEAD.get(lang or "en", LEAD["en"])
-    return text, cards
+    elif cards:
+        text, g = card_guard(text, cards, msgs or [], lang)
+    return text, g, cards
 
 
 def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS, lang: str | None = None) -> dict:
@@ -168,8 +218,14 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS, lan
     hit = safety.route(msgs[-1]["content"])
     if hit:
         return {"message": {"role": "assistant", "content": hit["text"]}, "guard": hit["guard"],
-                "tool_calls": [], "provider": None, "model": None, "steps": 0, "text": hit["text"], "cards": []}
+                "tool_calls": [], "provider": None, "model": None, "steps": 0, "text": hit["text"], "cards": [], "path": "safety"}
     p = provider or providers.get()
+    if FAST:
+        f = fast.answer(msgs[-1]["content"], ctx, p, lang, msgs)
+        if f:
+            return {"message": {"role": "assistant", "content": f["text"]}, "guard": f["guard"], "tool_calls": f["tool_calls"],
+                    "provider": p.name, "model": getattr(p, "model", None), "steps": 0 if f["cached"] else 1,
+                    "text": f["text"], "cards": f["cards"], "path": "fast"}
     convo = msgs[-KEEP_MESSAGES:]
     while convo[0]["role"] != "user":
         convo.pop(0)
@@ -181,10 +237,10 @@ def reply(messages, ctx: Context, provider=None, max_steps: int = MAX_STEPS, lan
     elif turn.stop == "refusal":
         text, g = _fallback(trace), "refusal"
     else:
-        text, g = guard(short(turn.text), trace, msgs, ctx)
-    text, cards = _finish(text, g, trace, ctx, lang)
+        text, g = guard(short(turn.text), trace, msgs, ctx, strict=not C.build(trace, ctx))
+    text, g, cards = _finish(text, g, trace, ctx, lang, msgs)
     return {"message": {"role": "assistant", "content": text}, "guard": g, "tool_calls": trace,
-            "provider": p.name, "model": getattr(p, "model", None), "steps": steps, "text": text, "cards": cards}
+            "provider": p.name, "model": getattr(p, "model", None), "steps": steps, "text": text, "cards": cards, "path": "agent"}
 
 
 # ---------------------------------------------------------------- /api/explain
@@ -206,6 +262,13 @@ def explain(job: str, start: str, lang: str, ctx: Context, provider=None, max_st
     read-only checker tools. ValueError on bad input, providers.NoProvider without a model key."""
     lang = lang if lang in LANGS else "en"
     p = provider or providers.get()
+    if FAST:
+        q = f"Why is job {job} at {start} this verdict?"
+        f = fast.answer(q, ctx, p, lang, intent={"kind": "job", "job": job, "start": start})
+        if f:
+            return {"text": f["text"], "cards": f["cards"], "guard": f["guard"], "lang": lang,
+                    "tool_calls": [t["name"] for t in f["tool_calls"]], "provider": p.name,
+                    "model": getattr(p, "model", None), "steps": 0 if f["cached"] else 1, "path": "fast"}
     ask = (f"Explain the verdict for job {job} starting at {start} (horizon {ctx.horizon_h} h). "
            f"Answer in {LANGS[lang]}.")
     msgs = [{"role": "user", "content": ask}]
@@ -219,7 +282,7 @@ def explain(job: str, start: str, lang: str, ctx: Context, provider=None, max_st
     elif not any(t["name"] == "check_job" and "output" in t for t in trace):
         text, g = _fallback(trace), "no_check"          # an explanation must rest on the checker's verdict
     else:
-        text, g = guard(short(turn.text, 4, 600), trace, msgs, ctx)
-    text, cards = _finish(text, g, trace, ctx, lang)
+        text, g = guard(short(turn.text, 4, 600), trace, msgs, ctx, strict=not C.build(trace, ctx))
+    text, g, cards = _finish(text, g, trace, ctx, lang, msgs)
     return {"text": text, "cards": cards, "guard": g, "lang": lang, "tool_calls": [t["name"] for t in trace],
-            "provider": p.name, "model": getattr(p, "model", None), "steps": steps}
+            "provider": p.name, "model": getattr(p, "model", None), "steps": steps, "path": "agent"}

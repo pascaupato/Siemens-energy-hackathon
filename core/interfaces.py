@@ -1,5 +1,5 @@
 """
-Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "2.0"
+Interface contracts of the server pipeline, as typing Protocols / TypedDicts.  CONTRACT_VERSION = "2.1"
 
     DataSource ──► DataProvider (consumer.py) ──► Solver (engine.LogicSolver: OK matrix) ──► StartChecker (checker.py:
                                                    update_row / update_all                   S matrix, refresh(job),
@@ -17,7 +17,7 @@ from typing import Literal as Lit, Protocol, TypedDict, runtime_checkable
 
 import numpy as np
 
-CONTRACT_VERSION = "2.0"      # 2.0: one OK matrix in the solver, one S matrix in the checker (was 3 matrices); 1.1: agent
+CONTRACT_VERSION = "2.1"      # 2.1: chat/explain answers carry server-built cards + path; 2.0: one OK matrix in the solver, one S matrix in the checker (was 3 matrices); 1.1: agent
 
 Status = Lit["GO", "DELAY", "NO_GO", "NO_DATA"]
 
@@ -133,3 +133,4 @@ class ChatReply(TypedDict):
     steps: int              # model rounds used (0 = no model)
     text: str               # = message.content: 1-2 short sentences around the cards
     cards: list             # standard report cards built by the server from the tool results (ai/cards.py)
+    path: str               # "fast" (server called the tools, one short model call) | "agent" (tool loop) | "safety"

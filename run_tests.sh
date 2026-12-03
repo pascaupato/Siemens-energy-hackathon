@@ -30,6 +30,8 @@ echo "== challenge needs: manager week warnings + best day, technician 'safe tom
 echo "== bug fixes: server (#2 keys per technician/manager, #3 limits)"; out=$(python3 tests/test_server.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== server agent: loop, 5 checker tools, guards, safety bypass, providers (fake model)"; out=$(python3 tests/test_server_agent.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== /api/explain: agent on one verdict, 4 read-only tools, guards, auth, cache (fake model)"; out=$(python3 tests/test_explain.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== structured AI: Ollama provider, cards, number guard, fast path, read-only tools (fake model)"; out=$(python3 tests/test_ai_structured.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== cards: server (ai/cards.py) == phone (app/cards.js) on the 12 packs, byte-identical repeats"; out=$(python3 tests/test_cards_parity.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== stress test: 1,000,000 generated sentences + hand-written held-out set"; node tests/eval_rules.js 1000000 11 0 | grep -E "cases|accuracy|SAFETY|HOLDOUT"
 for f in blind1 blind2 team; do echo -n "== blind set $f: "; node tests/score_phrases.js tests/${f}_phrases.txt | tail -1; done
 if python3 -c "import playwright" 2>/dev/null; then
