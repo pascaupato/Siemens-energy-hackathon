@@ -1,6 +1,6 @@
 // Offline shell: after one visit the app, the forecast pack and the AI runtime work with no signal.
 // (The AI model weights are cached separately by WebLLM in the browser's Cache Storage.)
-const CACHE = "fsa-v17";
+const CACHE = "fsa-v18";
 const FILES = ["./", "index.html", "ground.html", "api.js", "rowengine.js", "rules.js", "agent.js", "margin_text.js", "details.js", "orders.js", "work_orders_sample.csv", "crew_sample.json", "pack.json", "packs/index.json", "packs/major_corrective_1.json", "packs/major_corrective_2.json", "packs/crane_1.json", "packs/crane_2.json", "packs/site_access_1.json", "packs/site_access_2.json", "packs/blade_delamination_1.json", "packs/blade_delamination_2.json", "packs/blade_replacement_1.json", "packs/blade_replacement_2.json", "packs/inspection_1.json", "packs/inspection_2.json", "manifest.webmanifest", "vendor/web-llm.js",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
