@@ -102,7 +102,7 @@ check(agent.fallback_text(far, "de") == "KEINE DATEN: für diese Zeit gibt es ke
 wcard = C.build([{"name": "weather", "output": T.weather({"variables": ["precipitation"]}, ctx())}], ctx())
 check(cg("Rain stays low.", "en", wcard) == ("Rain stays low.", None) and cg("Gusts too.", "en", wcard)[1] == "cause",
       "weather card: the variables asked about may be named, others not")
-check(cg("The crane is delayed until 2025-02-22T08:30Z.") == ("The Crane operation is delayed until 08:30 UTC.", None),
+check(cg("The crane is delayed until 2025-02-22T08:30Z.") == ("The crane is delayed until 08:30 UTC.", None),
       "ISO times and job ids tidied to fixed formats")
 check("the cause is wind_gust" in fast.cause.hint(cards) and "Do not name any weather variable" in fast.cause.hint(go), "the prompt names the cause")
 worst = [r for r in cards[1]["rows"] if r["variable"] == "wind_gust"][0]["worst"]

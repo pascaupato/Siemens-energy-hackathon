@@ -147,7 +147,7 @@ def tidy(sentence: str, cards: list, lang: str | None) -> str:
     for v in ("wind_speed", "wind_gust", "precipitation", "blade_ice", "lightning", "temperature", "humidity"):
         s = re.sub(r"\b" + v + r"\b", N[v], s)
     for c in cards:
-        if c.get("job") and isinstance(c.get("name"), dict):
+        if "_" in (c.get("job") or "") and isinstance(c.get("name"), dict):   # snake_case ids only, not "crane"
             s = re.sub(r"\b" + re.escape(c["job"]) + r"\b", c["name"].get(lang or "en") or c["name"]["en"], s)
     for k, v in VERDICT_WORDS.items():
         s = s.replace(k, v)
