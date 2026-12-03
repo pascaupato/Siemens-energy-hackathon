@@ -34,7 +34,7 @@ else
   PORT=8000
   while port_busy "$PORT"; do echo "Port $PORT is busy, trying $((PORT + 1))"; PORT=$((PORT + 1)); done
 fi
-export PORT
+export PORT PYTHONUNBUFFERED=1   # keys and URLs show up at once, also when the output goes to a log
 
 LAN="$(ipconfig getifaddr en0 2>/dev/null || true)"
 [ -z "$LAN" ] && LAN="$(ipconfig getifaddr en1 2>/dev/null || true)"
