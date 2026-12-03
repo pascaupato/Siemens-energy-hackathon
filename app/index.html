@@ -128,6 +128,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; font-size: 17px; }
 .msg.me { align-self: flex-end; background: var(--acc); color: var(--acc-ink); border-bottom-right-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--card); border-bottom-left-radius: 4px; box-shadow: 0 1px 0 var(--line); }
+.msg img.photo { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 6px; }
 .msg .by { display: block; font-size: 12px; color: var(--mut); margin-top: 4px; }
 .msg .st { font: 700 18px var(--fc); margin-right: 6px; }
 .msg .cards { margin-top: 8px; } .msg .cards .card { padding: 10px 12px; margin: 8px 0 0; font-size: 15px; border: 1px solid var(--line); box-shadow: none; }
@@ -315,6 +316,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="quick" id="quick"></div>
     <form class="ask" id="askForm">
       <button type="button" class="mic" id="mic" aria-label="Hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button type="button" class="mic" id="cam" aria-label="Send a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
       <input id="q" autocomplete="off" enterkeyhint="send">
       <button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
     </form>
@@ -389,6 +392,7 @@ var Engine = RowEngine.make({
 <script src="rules.js"></script>
 <script src="agent.js"></script>
 <script src="orders.js"></script>
+<script src="photo.js"></script>
 <script>
 "use strict";
 /* ============================================================ state */
@@ -498,6 +502,10 @@ Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "
 Object.assign(UI.en, { scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
 Object.assign(UI.es, { scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
 Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
+// photo → conditions update for ground control (image analysis simulated in the demo, see photo.js)
+Object.assign(UI.en, { camL: "Send a photo", photoBusy: "Analysing the photo…", photoSeen: "Photo: {l} ({c} % sure).", photoBy: "photo · image analysis", photoHigh: "Risk too high for you: come down now.", photoErr: "Could not read that photo." });
+Object.assign(UI.es, { camL: "Enviar foto", photoBusy: "Analizando la foto…", photoSeen: "Foto: {l} (seguridad {c} %).", photoBy: "foto · análisis de imagen", photoHigh: "Riesgo demasiado alto para ti: baja ya.", photoErr: "No he podido leer esa foto." });
+Object.assign(UI.de, { camL: "Foto senden", photoBusy: "Foto wird analysiert…", photoSeen: "Foto: {l} ({c} % sicher).", photoBy: "Foto · Bildanalyse", photoHigh: "Zu gefährlich für dich: sofort absteigen.", photoErr: "Das Foto konnte nicht gelesen werden." });
 const t = (k, o) => { let s = (UI[S.lang] || UI.en)[k]; if (s === undefined) s = UI.en[k] || k; return o ? s.replace(/\{(\w+)\}/g, (m, x) => (x in o ? o[x] : m)) : s; };
 const locale = () => (S.lang === "en" ? "en-GB" : S.lang);
 
@@ -548,7 +556,7 @@ function ageText() {
 /* ============================================================ connectivity + outbox (simulated SMS/data link) */
 const online = () => navigator.onLine && !S.simOffline;
 function send(msg) {
-  msg = { ...msg, from: myId(), lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
+  msg = { ...msg, from: myId(), from_name: (S.me && S.me.name) || undefined, lang: S.lang, task: msg.task || msg.job, order: S.curOrder || null, id: Date.now() + Math.random() };
   fieldUpdate(msg);
   if (!online()) { S.outbox.push(msg); ls.set("outbox", S.outbox); renderTop(); return "queued"; }
   deliver(msg); return "sent";
@@ -1020,6 +1028,39 @@ function renderAI() {
   $("#q").placeholder = t("ph");
 }
 $("#askForm").onsubmit = (e) => { e.preventDefault(); const v = $("#q").value; $("#q").value = ""; doAsk(v); };
+/* Photo → conditions update. The technician sends a photo from the assistant; the (simulated) analysis names the hazard,
+   the forecast at this moment is added when it backs it, and ground control gets it as a red "conditions update"
+   through the same path as a spoken hazard report (offline: queued, sent when the signal comes back). */
+function weatherNow() {
+  let w = {};
+  try { w = (S.api && S.api.weather && S.api.weather(S.now)) || {}; } catch (e) { w = {}; }
+  if (w.temperature == null && S.pack && S.pack.series) {
+    const i = Math.floor((S.now - Date.parse(S.pack.t0)) / ((S.pack.step_min || 10) * 60000));
+    for (const [v, vs] of Object.entries(S.pack.series)) w[v] = i >= 0 && i < vs.length ? vs[i] : null;
+  }
+  return w;
+}
+$("#cam").onclick = () => $("#camFile").click();
+$("#cam").setAttribute("aria-label", t("camL"));
+$("#camFile").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  let photo;
+  try { photo = await FSAPhoto.shrink(file); } catch (err) { addMsg("ai", t("photoErr"), { by: "watch" }); return; }
+  addMsg("me", "📷");
+  const img = document.createElement("img"); img.className = "photo"; img.src = photo; img.alt = "";
+  $("#chat").lastElementChild.appendChild(img);
+  addMsg("ai", t("photoBusy"), { by: "watch" });
+  const busy = $("#chat").lastElementChild;
+  await new Promise((r) => setTimeout(r, 1500));
+  busy.remove();
+  const a = FSAPhoto.analyzePhoto(photo), w = weatherNow(), label = FSAPhoto.label(a.hazard, S.lang), fc = FSAPhoto.forecastCheck(a.hazard, w, S.lang);
+  const risk = FSAPhoto.risk(a), onTower = !!(S.agent.state && S.agent.state.job);
+  const wx = { temperature: w.temperature ?? null, humidity: w.humidity ?? null, blade_ice: w.blade_ice ?? null };
+  const x = S.agent.tools.report_hazard({ hazard: a.hazard, risk, event: { type: "conditions", confidence: a.confidence, simulated: a.simulated, wx, photo } }, S.now);
+  addMsg("ai", t("photoSeen", { l: label, c: Math.round(a.confidence * 100) }) + (fc ? " " + fc[0].toUpperCase() + fc.slice(1) + "." : "") + (risk === "high" && onTower ? " " + t("photoHigh") : "") + " " + x.text, { by: "photo", byLabel: t("photoBy") });
+  renderJob();
+};
 
 /* voice: hold-to-talk (Web Speech API; on-device where the browser supports it) */
 (function voice() {
@@ -1331,7 +1372,9 @@ async function pollCalls() {
 const heardCalls = new Set();
 function onCall(m) {
   if (!m || m.type !== "call" || m.to !== myId() || heardCalls.has(m.id)) return;
-  heardCalls.add(m.id); beep("crit"); addMsg("ai", "📞 " + (m.text || "Ground is calling you."), { by: "watch" });
+  heardCalls.add(m.id); beep("crit");
+  const txt = (m.texts && (m.texts[S.lang] || m.texts.en)) || m.text || "Ground is calling you.";   // ground's decision on a report comes in every language
+  addMsg("ai", "📞 " + txt, { by: "watch" }); say(txt);
 }
 setInterval(() => { if (isTech()) pollCalls(); }, 5000);
 
