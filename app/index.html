@@ -217,11 +217,16 @@ main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on
 table.th { width: 100%; border-collapse: collapse; font-size: 13px; } table.th td, table.th th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
 .small { font-size: 13px; color: var(--mut); }
 /* technician home: one task, one time, one answer */
-body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .stepper, body.tech #speed { display: none; }
+body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .stepper, body.tech #speed, body.tech .period { display: none; }   /* scenario: chosen in Settings only */
 .tline { font-size: 20px; font-weight: 600; margin: 8px 0 0; }
-.tbar { position: relative; height: 48px; background: var(--nogo-bg); border-radius: 10px; overflow: hidden; margin-top: 14px; }
-.tbar i { position: absolute; top: 0; bottom: 0; background: var(--go); opacity: .85; }
-.tbar b { position: absolute; top: 3px; bottom: 3px; border: 3px solid var(--ink); border-radius: 7px; }
+.tstart { font: 700 28px/1.15 var(--fc); color: var(--go); margin: 6px 0 0; }   /* GO: "Start before 14:00 UTC" */
+.tstart.old { color: var(--ink); }   /* old forecast: never green */
+.tmiss { color: var(--nogo); }       /* a condition without forecast counts as failing and is always shown */
+/* 24-h bar, one cell per hour of the chosen day: green = the job fits there, red = it does not, grey = no forecast */
+.tbar { position: relative; height: 48px; background: var(--chip); border-radius: 10px; overflow: hidden; margin-top: 14px; }
+.tbar i { position: absolute; top: 0; bottom: 0; background: var(--nogo); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .45); }
+.tbar i.ok { background: var(--go); } .tbar i.nd { background: var(--chip); }
+.tbar b { position: absolute; top: 3px; bottom: 3px; border: 3px solid var(--ink); border-left-width: 6px; border-radius: 7px; }
 .tticks { display: flex; justify-content: space-between; font-size: 14px; color: var(--mut); margin-top: 4px; }
 /* condition grid: time = rows (scroll), one column per condition, each cell holds or fails */
 .vg { max-height: 62vh; overflow: auto; border-radius: 10px; margin-top: 10px; -webkit-overflow-scrolling: touch; }
@@ -234,14 +239,33 @@ body.tech .role, body.tech #tasksM, body.tech h2[data-t="when"], body.tech .step
 .vg th { min-width: 3.4em; white-space: nowrap; }
 /* Details: the job window only, one row per condition */
 .dhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; } .dhead b { font-size: 20px; } .dhead b.GO { color: var(--go); } .dhead b.DELAY { color: var(--delay); } .dhead b.NO_GO, .dhead b.NO_DATA { color: var(--nogo); }
-.wt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.wt th { text-align: left; font-size: 12px; font-weight: 600; color: var(--mut); padding: 4px 4px; border-bottom: 1px solid var(--line); }
-.wt td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; } .wt td small { display: block; color: var(--mut); font-size: 12px; }
-.wt td.mk { text-align: center; font-weight: 700; width: 2em; } .wt tr.y td.mk { color: var(--go); } .wt tr.n td.mk, .wt tr.n td.w { color: var(--nogo); font-weight: 700; }
+.conds { list-style: none; margin: 4px 0 0; padding: 0; font-variant-numeric: tabular-nums; } .conds li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.conds.fail li { color: var(--nogo); font-weight: 700; font-size: 17px; } .conds.ok li { font-size: 15px; } .allok { margin: 4px 0 0; color: var(--go); font-weight: 600; }
+.conds2 { list-style: none; margin: 4px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+.conds2 li { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.conds2 .cdot { width: 10px; height: 10px; border-radius: 50%; background: var(--go); } .conds2 .cdot.nd { background: var(--mut); }
+.conds2 .cn { font-size: 16px; } .conds2 .cv { text-align: right; } .conds2 .cv b { display: block; font: 700 20px/1.15 var(--fc); }
+.conds2 .cv small { display: block; font-size: 13px; color: var(--mut); }
 .dnote { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chip); } .dnote .small { display: block; margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .chips button { min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; }
 details.every { margin-top: 12px; } details.every summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--acc); }
 .aiexp { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .aiexp small { color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; } .aiexp p { margin: 4px 0 0; } .aiexp p.load { color: var(--mut); }
+/* photo inside the verdict card: a SIMULATED result, so it is folded, dashed and labelled apart from the real verdict */
+.camb { min-width: 52px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; } .camb svg { width: 24px; height: 24px; }
+.vphoto { margin: 12px 0 0; padding: 0 12px 12px; border: 2px dashed var(--delay); border-radius: 10px; background: var(--card); }
+.vphoto summary { min-height: 48px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; cursor: pointer; font-weight: 700; }
+.simtag { display: inline-block; font: 700 14px/1 var(--fc); letter-spacing: .08em; padding: 5px 8px; border-radius: 6px; background: var(--delay); color: var(--delay-bg); }
+.vphoto img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
+.vphoto ul { margin: 10px 0 0 18px; padding: 0; } .vphoto .row { display: flex; gap: 8px; margin-top: 10px; } .vphoto .row .big { flex: 1; }
+/* Check, under the verdict: the decision only. GO under caution: never green. Other windows of the day as chips. */
+.tcau { color: var(--delay); } .verdict .conds.fail { margin-top: 6px; } .verdict .chips { margin-top: 10px; }
+.verdict .chips small { flex-basis: 100%; color: var(--mut); font-weight: 600; }
+.tnextw { font: 700 28px/1.15 var(--fc); color: var(--ink); margin: 14px 0 0; }   /* DELAY: the next window, the card's main line */
+.tstartd { font-size: 18px; margin-top: 4px; } .tnextw + .slots, .tstartd + .slots { margin-top: 10px; }
+.verdict .chips.minor { margin-top: 12px; gap: 6px; } .chips.minor small { font-size: 13px; }
+.chips.minor button { min-height: 36px; padding: 0 10px; font-size: 14px; border-radius: 18px; }
+.linkb { border: 0; background: none; padding: 0 2px; min-height: 32px; color: var(--acc); font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+body.vcheck #jbDown { display: none; }   /* on Check the verdict card carries "I'm down": one button, not two */
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 /* the scenario in use (chosen in Settings): one line, tap to change it */
@@ -529,21 +553,30 @@ const UI = {
 };
 Object.assign(UI.en, { hoursL: "Hours", scenNow: "Scenario", scenChange: "Change" }); Object.assign(UI.es, { scenNow: "Escenario", scenChange: "Cambiar" }); Object.assign(UI.de, { scenNow: "Szenario", scenChange: "Ändern" });
 Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horario" }); Object.assign(UI.de, { hoursL: "Arbeitszeit" });
-Object.assign(UI.en, { winL: "Window", condL: "Condition", limL: "Limit", worstL: "Worst", betterW: "Better window: {w}", betterWhy: "The closest limit stays {p} % away instead of {q} %.", otherW: "Other windows for this job", noWin: "No window in the next {h} h. Blocking: {v}.", every10: "Show every 10 min", aiExp: "AI explanation", explLoad: "Asking the assistant…", explRules: "Rules-based text (no AI model available)." });
-Object.assign(UI.es, { winL: "Ventana", condL: "Condición", limL: "Límite", worstL: "Peor", betterW: "Mejor ventana: {w}", betterWhy: "El límite más cercano queda a un {p} % en vez de un {q} %.", otherW: "Otras ventanas para este trabajo", noWin: "Ninguna ventana en las próximas {h} h. Lo impide: {v}.", every10: "Ver cada 10 min", aiExp: "Explicación IA", explLoad: "Consultando al asistente…", explRules: "Texto de reglas (sin modelo IA disponible)." });
-Object.assign(UI.de, { winL: "Fenster", condL: "Bedingung", limL: "Grenze", worstL: "Schlechtester", betterW: "Besseres Fenster: {w}", betterWhy: "Der nächste Grenzwert bleibt {p} % entfernt statt {q} %.", otherW: "Andere Fenster für diese Arbeit", noWin: "Kein Fenster in den nächsten {h} h. Grund: {v}.", every10: "Alle 10 min anzeigen", aiExp: "KI-Erklärung", explLoad: "Frage den Assistenten…", explRules: "Regeltext (kein KI-Modell verfügbar)." });
+Object.assign(UI.en, { aiExp: "AI explanation", explLoad: "Asking the assistant…", explRules: "Rules-based text (no AI model available)." });
+Object.assign(UI.en, { winL: "Window", betterW: "Better window: {w}", betterWhy: "The closest limit stays {p} % away instead of {q} %.", otherW: "Other windows for this job", noWin: "No window in the next {h} h. Blocking: {v}.", every10: "Show every 10 min", condLine: "{v} {x}, limit {l}", noDataL: "no data", noDataPart: "data missing", allConds: "See all conditions", allHold: "Every condition holds in this window.", whatIf: "What if…?", wiQ: "What if I start{d} at {h}? ({task})", wiTomorrow: " tomorrow", wiDay: " on {d}" });
+Object.assign(UI.es, { aiExp: "Explicación IA", explLoad: "Consultando al asistente…", explRules: "Texto de reglas (sin modelo IA disponible)." });
+Object.assign(UI.es, { winL: "Ventana", betterW: "Mejor ventana: {w}", betterWhy: "El límite más cercano queda a un {p} % en vez de un {q} %.", otherW: "Otras ventanas para este trabajo", noWin: "Ninguna ventana en las próximas {h} h. Lo impide: {v}.", every10: "Ver cada 10 min", condLine: "{v} {x}, límite {l}", noDataL: "sin datos", noDataPart: "faltan datos", allConds: "Ver todas las condiciones", allHold: "Todas las condiciones se cumplen en esta ventana.", whatIf: "¿Y si...?", wiQ: "¿Y si espero a las {h}{d}? ({task})", wiTomorrow: " de mañana", wiDay: " del {d}" });
+Object.assign(UI.de, { aiExp: "KI-Erklärung", explLoad: "Frage den Assistenten…", explRules: "Regeltext (kein KI-Modell verfügbar)." });
+Object.assign(UI.de, { winL: "Fenster", betterW: "Besseres Fenster: {w}", betterWhy: "Der nächste Grenzwert bleibt {p} % entfernt statt {q} %.", otherW: "Andere Fenster für diese Arbeit", noWin: "Kein Fenster in den nächsten {h} h. Grund: {v}.", every10: "Alle 10 min anzeigen", condLine: "{v} {x}, Grenze {l}", noDataL: "keine Daten", noDataPart: "Daten fehlen", allConds: "Alle Bedingungen anzeigen", allHold: "Alle Bedingungen sind in diesem Fenster erfüllt.", whatIf: "Was wäre, wenn…?", wiQ: "Und wenn ich{d} um {h} anfange? ({task})", wiTomorrow: " morgen", wiDay: " am {d}" });
 Object.assign(UI.en, { abTitle: "Team plan A / B · next {n} days", abHint: "Each person has two certified jobs. Every day the engine checks Plan A first (the more demanding job); if the weather does not allow the whole job inside working hours, it checks Plan B. Tap a day for the reason.", abEdit: "Plans for", abDefault: "Default", abPlan: "Plan {p}", abNone: "No outdoor job", abOut: "Working outdoors", abNoData: "no forecast for this day yet", abLate: "working day already over", abShort: "no continuous {h} h window in working hours", abNoDataS: "no data", abLateS: "day over", abShortS: "too short", abMore: "+{n} more", abOnly: "only one certified job", abLgA: "Plan A", abLgB: "Plan B (A not possible)", abLgN: "No outdoor job", abLgQ: "No forecast yet", abNote: "Crew and certifications are made up for the demo. The final decision stays with the supervisor." });
 Object.assign(UI.es, { abTitle: "Plan A / B del equipo · próximos {n} días", abHint: "Cada persona tiene dos trabajos para los que está certificada. Cada día el motor comprueba primero el Plan A (el trabajo más exigente); si el tiempo no permite el trabajo completo en horario laboral, comprueba el Plan B. Toca un día para ver el motivo.", abEdit: "Planes de", abDefault: "Por defecto", abPlan: "Plan {p}", abNone: "Sin trabajo exterior", abOut: "Trabajan fuera", abNoData: "aún no hay previsión para este día", abLate: "la jornada ya ha terminado", abShort: "no hay {h} h seguidas en horario laboral", abNoDataS: "sin datos", abLateS: "fin jornada", abShortS: "poco rato", abMore: "+{n} más", abOnly: "solo un trabajo certificado", abLgA: "Plan A", abLgB: "Plan B (el A no cabe)", abLgN: "Sin trabajo exterior", abLgQ: "Aún sin previsión", abNote: "El equipo y las certificaciones son inventados para la demo. La decisión final es del supervisor." });
 Object.assign(UI.de, { abTitle: "Plan A / B des Teams · nächste {n} Tage", abHint: "Jede Person hat zwei zertifizierte Arbeiten. Jeden Tag prüft die Engine zuerst Plan A (die anspruchsvollere Arbeit); lässt das Wetter die ganze Arbeit in der Arbeitszeit nicht zu, prüft sie Plan B. Tippe auf einen Tag für den Grund.", abEdit: "Pläne für", abDefault: "Standard", abPlan: "Plan {p}", abNone: "Keine Außenarbeit", abOut: "Arbeiten draußen", abNoData: "noch keine Prognose für diesen Tag", abLate: "Arbeitstag schon vorbei", abShort: "keine {h} h am Stück in der Arbeitszeit", abNoDataS: "keine Daten", abLateS: "Tag vorbei", abShortS: "zu kurz", abMore: "+{n} weitere", abOnly: "nur eine zertifizierte Arbeit", abLgA: "Plan A", abLgB: "Plan B (A geht nicht)", abLgN: "Keine Außenarbeit", abLgQ: "Noch keine Prognose", abNote: "Team und Zertifizierungen sind für die Demo erfunden. Die Entscheidung trifft der Vorgesetzte." });
-Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
-Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
-Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
+Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No slot in 24 h", offDay: "Outside working hours", fromT: "{v} from {t}", whyHi: "{v} above the limit from {t} ({x} at worst, limit {l})", whyLo: "{v} below the limit from {t} ({x} at worst, limit {l})", moreWhy: "+{n} more in Details", noRow: "No data for this time. Connect to update.", startBy: "Start before {t}", nextWin: "Next window: {w}" });
+Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco en 24 h", offDay: "Fuera de jornada", fromT: "{v} desde las {t}", whyHi: "{v} por encima del límite desde las {t} (llega a {x}, límite {l})", whyLo: "{v} por debajo del límite desde las {t} (baja a {x}, límite {l})", moreWhy: "+{n} más en Detalles", noRow: "Sin datos para esa hora. Conéctate para actualizar.", startBy: "Empezar antes de las {t}", nextWin: "Próxima ventana: {w}" });
+Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein Fenster in 24 h", offDay: "Außerhalb der Arbeitszeit", fromT: "{v} ab {t}", whyHi: "{v} über dem Grenzwert ab {t} (bis {x}, Grenze {l})", whyLo: "{v} unter dem Grenzwert ab {t} (bis {x}, Grenze {l})", moreWhy: "+{n} weitere in Details", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren.", startBy: "Vor {t} beginnen", nextWin: "Nächstes Fenster: {w}" });
+Object.assign(UI.en, { limTxt: "limit {l}" });
+Object.assign(UI.es, { limTxt: "límite {l}" });
+Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
 Object.assign(UI.es, { srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
 Object.assign(UI.de, { srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
 Object.assign(UI.en, { scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
 Object.assign(UI.es, { scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
 Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
+Object.assign(UI.en, { photoAdd: "Attach photo", photoAgain: "Change photo", simL: "SIMULATED", photoRes: "Photo result", photoSample: ["Sky: towering clouds building to the west (possible storm)", "Ice on the blade: cannot be ruled out from a photo", "Visibility: reduced at hub height"], photoNote: "Prepared example: your photo has not been analysed and the verdict does not change.", photoSend: "Send to ground (text only)", photoSent: "Sent to ground", photoQueued: "Queued: sent when there is signal", photoDel: "Remove" });
+Object.assign(UI.es, { photoAdd: "Adjuntar foto", photoAgain: "Cambiar foto", simL: "SIMULADO", photoRes: "Resultado de la foto", photoSample: ["Cielo: nubes de desarrollo vertical al oeste (posible tormenta)", "Hielo en la pala: no se puede descartar con una foto", "Visibilidad: reducida a la altura del buje"], photoNote: "Ejemplo preparado: tu foto no se ha analizado y el veredicto no cambia.", photoSend: "Enviar a tierra (solo texto)", photoSent: "Enviado a tierra", photoQueued: "En cola: se envía al volver la cobertura", photoDel: "Quitar" });
+Object.assign(UI.de, { photoAdd: "Foto anhängen", photoAgain: "Foto ändern", simL: "SIMULIERT", photoRes: "Foto-Ergebnis", photoSample: ["Himmel: Quellwolken im Westen (mögliches Gewitter)", "Eis am Blatt: auf einem Foto nicht auszuschließen", "Sicht: auf Nabenhöhe eingeschränkt"], photoNote: "Vorbereitetes Beispiel: dein Foto wurde nicht analysiert und das Ergebnis ändert sich nicht.", photoSend: "An Boden senden (nur Text)", photoSent: "An Boden gesendet", photoQueued: "In Warteschlange: wird bei Netz gesendet", photoDel: "Entfernen" });
 // photo → conditions update for ground control (image analysis simulated in the demo, see photo.js)
 Object.assign(UI.en, { camL: "Send a photo", photoBusy: "Analysing the photo…", photoSeen: "Photo: {l} ({c} % sure).", photoBy: "photo · image analysis", photoHigh: "Risk too high for you: come down now.", photoErr: "Could not read that photo." });
 Object.assign(UI.es, { camL: "Enviar foto", photoBusy: "Analizando la foto…", photoSeen: "Foto: {l} (seguridad {c} %).", photoBy: "foto · análisis de imagen", photoHigh: "Riesgo demasiado alto para ti: baja ya.", photoErr: "No he podido leer esa foto." });
@@ -761,72 +794,202 @@ function svgTimeline(r, task, a0) {
   if (r.safest) { const sa = (Date.parse(r.safest.start) - a0) / step, sb = (Date.parse(r.safest.end) - a0) / step; if (sb > 0 && sa < n) s += `<rect x="${x(sa)}" y="${Hh - 12}" width="${x(sb) - x(sa)}" height="6" rx="3" fill="var(--acc)"><title>safest</title></rect>`; }
   return s + "</svg>";
 }
-/* Technician home: pick a task, a day and an hour → can I or not. If not, the next slots (tap one to move the job).
-   The bar is the next 24 h from the planned start: green = all limits hold, outlined = the job. Details on demand. */
+/* Technician home: pick a task, a day and an hour → can I or not. If not, the engine's next start (tap to move the job).
+   The bar is the chosen day hour by hour: green = the job fits, red = it does not, outlined = the job. Details on demand. */
+/* Technician hour picker: the 10-min starts of the chosen day inside the rule's working hours (Engine.workday(pack),
+   UTC, from config/scenarios.json) where the whole job ends by closing time; today, none in the past. "HH:MM" in tz(). */
+function techTimes(hours) {
+  const wd = Engine.workday(S.pack), a = localMid(S.now, S.dayOff), b = localMid(S.now, S.dayOff + 1);
+  const from = Math.floor(S.now / (10 * MIN)) * 10 * MIN, jobMin = Math.ceil(Math.round(hours * 60) / 10) * 10;   // ceil to whole steps, as steps_for
+  const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), out = [];
+  for (let x = a; x < b; x += 10 * MIN) {
+    if (x < from) continue;
+    const u = new Date(x), m = u.getUTCHours() * 60 + u.getUTCMinutes();
+    if (wd && (m < wd[0] * 60 || m + jobMin > wd[1] * 60)) continue;
+    out.push(fmt.format(u));
+  }
+  return out;
+}
 function renderTechHome() {
-  const task = S.pack.tasks[S.task], hours = task.min_hours, start = plannedStart(), W = S.agent.words();
-  fillTimes();   // <select> options first, then the value
-  if (!S.time || document.activeElement !== $("#time")) $("#time").value = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(start));
+  const task = S.pack.tasks[S.task], hours = task.min_hours, W = S.agent.words();
+  const opts = techTimes(hours), sel = $("#time"), key = ["tech", tz(), S.dayOff, opts.join(",")].join("|");
+  if (opts.length && !opts.includes(S.time)) S.time = opts[0];   // the hour must be one the picker offers
+  const start = plannedStart();
+  if (sel.dataset.tz !== key) {   // <select> options first, then the value (fillTimes keeps the manager's 24 h list)
+    sel.innerHTML = opts.length ? opts.map((v) => `<option value="${v}">${v} ${esc(tz())}</option>`).join("") : `<option value="" disabled>—</option>`;
+    sel.dataset.tz = key;
+  }
+  if (document.activeElement !== sel || !opts.length) sel.value = opts.length ? S.time : "";
   freshRow(task.id, renderCheck);
-  const horizonH = 24;
-  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
-  const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
+  const C = jobCase(task, start), { r, d, status } = C;   // the same assess/describe the Details view shows
   const dayHm = (ms) => (localMid(ms) === localMid(start) ? "" : wday(ms) + " ") + hm(ms);
   const hz = (r.hazards_in_plan || []).find((h) => h.variable !== "work_hours");   // working hours are never a cause
-  let line;
-  if (status === "GO") line = `${hm(start)}–${hm(start + hours * H)} · ${t("latest").toLowerCase()} ${dayHm(Date.parse(r.latest_start))}`;
-  else if (status === "NO_DATA") line = t("noRow");
-  else line = hz ? S.agent.why(hz, S.lang) : status === "DELAY" && r.earliest_start ? `${t("next")}: ${dayHm(Date.parse(r.earliest_start))}` : "";
-  // slots: every safe window in the next 24 h where the whole job fits, from its first possible start
-  const nowStep = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
-  const slots = (r.windows || []).map(([a, b]) => [Math.max(Date.parse(a), nowStep), Date.parse(b)]).filter(([a, b]) => b - a >= hours * H && !(status === "GO" && a <= start && start < b)).slice(0, 3);
-  const span = horizonH * H, pct = (x) => Math.max(0, Math.min(100, ((x - start) / span) * 100));
-  const bar = (r.windows || []).map(([a, b]) => `<i style="left:${pct(Date.parse(a))}%;width:${pct(Date.parse(b)) - pct(Date.parse(a))}%"></i>`).join("")
-    + `<b style="left:0;width:${pct(start + hours * H)}%"></b>`;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${hm(start + k * span)}</span>`).join("");
+  // Caution first: a step without forecast counts as failing and is always shown, never hidden. The server's reason
+  // cache marks it "?" per variable (R.vars); past the row's data_until there is no forecast either. Display only:
+  // the verdict, the windows and the latest start come from the engine as they are.
+  const R = S.api.reasons(task.id), row = S.api.rows()[task.id];
+  const msOf = (x) => (typeof x === "number" ? (x < 1e11 ? x * 1000 : x) : Date.parse(x));
+  const dataEnd = row && row.data_until != null ? msOf(row.data_until) : -Infinity;   // no row: no forecast at all
+  const missingIn = (a, b) => {   // [{variable, from}] with no forecast somewhere in [a, b)
+    const out = [];
+    if (R && R.vars) {
+      const t0 = msOf(R.t0), rs = (R.step_min || 10) * MIN;
+      for (const [v, bits] of Object.entries(R.vars)) {
+        for (let i = Math.max(0, Math.floor((a - t0) / rs)); t0 + i * rs < b; i++) if (i >= bits.length || bits[i] === "?") { out.push({ variable: v, from: new Date(Math.max(a, t0 + i * rs)).toISOString() }); break; }
+      }
+    }
+    return out;
+  };
+  const noFc = (a, b) => b > dataEnd || missingIn(a, b).length > 0;
+  const miss = status === "NO_DATA" ? [] : missingIn(start, start + hours * H);
+  const missLine = status === "NO_DATA" ? "" : miss.length ? S.agent.noDataText({ missing: miss })
+    : start + hours * H > dataEnd ? S.agent.noDataText({}) : "";   // past the forecast: "no data", no variable named
+  // previsión vieja (the agent's own STALE_H, the threshold of its stale-GO warning): nothing is painted green
+  const old = !!S.agent.staleGoNote("GO", ageText().h);
+  // Under the verdict, only what helps decide (all of it from the engine's result, nothing recomputed):
+  //   GO      "Start before HH:MM" (the engine's latest start); under caution, which limit is close, never in green.
+  //   DELAY   why, with the engine's value and limit (other causes: Details) · the next window, large · "start before"
+  //           only if that window is on the chosen day · "Move to …" right under it · the day's other windows, small.
+  //   NO-GO   reason · the conditions that fail, worst value against the limit · "No slot in 24 h".
+  // A step without forecast and an old forecast are always said, whatever the status.
+  // short reason: what fails and from when ("Gusts from 14:00 UTC"); the values are in the NO-GO list and in Details.
+  // Working hours: just "Outside working hours", not "outside working hours (08:00–17:00 UTC) from 17:00".
+  const shortWhy = (h) => (h.variable === "work_hours" ? t("offDay") : h.worst == null ? S.agent.why(h, S.lang)   // no value: the agent's no-data wording
+    : t("fromT", { v: ((x) => x.charAt(0).toUpperCase() + x.slice(1))(W.v[h.variable] || h.variable), t: hm(Date.parse(h.from)) }));
+  // DELAY, why it waits: "Humidity above the limit from 13:20 UTC (96 % at worst, limit < 95 %)". Every number is the
+  // engine's hazard as it comes (worst value over the failing steps of the plan, the rule's op and limit); none is derived.
+  const delayWhy = (h) => {
+    if (h.variable === "work_hours" || h.worst == null) return shortWhy(h);
+    const u = S.pack.units[h.variable] ? " " + S.pack.units[h.variable] : "", f1 = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
+    const v = W.v[h.variable] || h.variable;
+    return t(h.op[0] === "<" ? "whyHi" : "whyLo", { v: v.charAt(0).toUpperCase() + v.slice(1), t: hm(Date.parse(h.from)), x: f1(h.worst) + u, l: `${h.op} ${f1(h.limit)}${u}` });
+  };
+  const reported = status === "NO_GO" && r.status !== "NO_GO";   // a hazard report turned it NO-GO: say that, not a window
+  let line = "";
+  if (status === "NO_DATA") line = r.missing && r.missing.length ? S.agent.noDataText(r) : t("noRow");
+  else if (reported) line = d.text.replace(/^[^—]+— /, "");
+  else if (status === "DELAY" && hz) line = delayWhy(hz);
+  else if (status !== "GO" && hz) line = shortWhy(hz);
+  // DELAY, more than one cause: the main one (the first to fail) above, the others behind a link to Details
+  const moreN = status === "DELAY" && hz ? new Set((r.hazards_in_plan || []).filter((h) => h !== hz).map((h) => h.rule || h.variable + h.op + h.limit)).size : 0;
+  const cau = status === "GO" && d.caution ? [...new Set((r.caution || []).map((k) => W.v[k.split(" ")[0]] || k))].join(", ") + " · " + t("caution") : "";
+  const failList = status === "NO_GO" && !reported && C.fails.length ? `<ul class="conds fail">${C.fails.map((s) => `<li>${fx(C.condTxt(s))}</li>`).join("")}</ul>` : "";
+  // move-to button: only the engine's next start (DELAY: earliest_start, inside r.window); nothing derived here
+  const slots = status === "DELAY" && r.window && r.earliest_start ? [[Date.parse(r.earliest_start), Date.parse(r.window[1])]] : [];
+  // GO: the engine's latest start, large. DELAY: the engine's next window (earliest start → window end, every condition
+  // holds on all of it) and its latest start. NO-GO: the engine found none in 24 h. Nothing here is recomputed.
+  const startBy = status === "GO" && r.latest_start ? t("startBy", { t: dayHm(Date.parse(r.latest_start)) }) : "";
+  let nextW = "", nextBig = "", startByD = "";
+  if (status === "NO_GO" && !reported) nextW = t("noSlot24");
+  else if (status === "DELAY" && r.window && r.earliest_start) {
+    // the most visible line of a DELAY card: the engine's next window, earliest start → window end
+    const a = Date.parse(r.earliest_start), sameDay = (x) => (localMid(x) === localMid(a) ? hm(x) : dayHm(x));   // the day is named once
+    nextBig = t("nextWin", { w: `${dayHm(a).replace(/ UTC$/, "")}–${sameDay(Date.parse(r.window[1]))}` });
+    // "start before": only when that window is on the chosen day (the day the job is planned); a later day shows the range only
+    if (r.latest_start && localMid(a) === localMid(start)) startByD = t("startBy", { t: hm(Date.parse(r.latest_start)) });
+  }
+  // bar: the chosen day (00–24), one cell per hour. Green = the whole hour is inside an engine window where the whole
+  // job fits (every condition holds, working hours included) and the forecast is fresh; red = not (a condition fails,
+  // outside working hours, window too short, or already past); grey = any step of the hour has no forecast, or the
+  // forecast is old. Never green on doubt. The outlined box is the job, from the chosen hour.
+  const d0 = localMid(start), d1 = localMid(start, 1), daySpan = d1 - d0, from = Math.max(d0, Math.floor(S.now / (10 * MIN)) * 10 * MIN);
+  const dayR = from < d1 ? Engine.assess(S.pack, task, from, { planHours: hours, horizonH: (d1 - from) / H + hours, caution: S.caution / 100 }) : { status: "PAST" };
+  const dayWins = (dayR.windows || []).map(([a, b]) => [Date.parse(a), Date.parse(b)]);
+  const pct = (x) => Math.max(0, Math.min(100, ((x - d0) / daySpan) * 100));
+  let bar = "";
+  for (let x = d0; x < d1; x += H) {
+    const a = Math.max(x, from), b = Math.min(x + H, d1);   // the part of the hour still ahead
+    const fits = dayWins.some(([p, q]) => p <= a && b <= q);
+    const cls = a >= b ? "no" : dayR.status === "NO_DATA" || noFc(a, b) ? "nd" : fits ? (old ? "nd" : "ok") : "no";
+    bar += `<i class="${cls}" style="left:${pct(x)}%;width:${pct(Math.min(x + H, d1)) - pct(x)}%"></i>`;
+  }
+  bar += `<b style="left:${pct(start)}%;width:${Math.max(pct(start + hours * H) - pct(start), 1)}%"></b>`;
+  const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${h === 24 ? "24:00" + (tz() === "UTC" ? " UTC" : "") : hm(d0 + h * H)}</span>`).join("");
   const off = !online() || !S.key ? `<p class="small">${fx(t("srcStored", { age: ageText().s }))}</p>` : "";
   const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${fx(stale)}</p>` : "";
+  // DELAY: the day's other windows where the whole job fits, as options (the same engine windows the bar paints green).
+  // No skipStart: on DELAY the chosen hour does not fit, so the window around it (e.g. 08:00–11:00 for an 11:00 pick) is an option.
+  const others = status === "DELAY" ? Details.delayOptions(dayR.windows, hours, from)
+    .filter((o) => localMid(o.start) === d0 && !(slots.length && o.start === slots[0][0])) : [];
+  const span = (a, b) => `${hmRaw(a)}–${hm(b)}`;
   $("#verdict").innerHTML = `<div class="verdict ${status}">
       <div class="status">${fx(W[status] || status)}</div>
-      ${line ? `<p class="tline">${fx(line)}</p>` : ""}
+      ${startBy ? `<p class="tstart${old || cau ? " old" : ""}">${fx(startBy)}</p>` : ""}
+      ${cau ? `<p class="tline tcau">${fx(cau)}</p>` : ""}
+      ${missLine ? `<p class="tline tmiss">${fx(missLine)}</p>` : ""}
+      ${line ? `<p class="tline">${fx(line)}${moreN ? ` <button class="linkb" id="moreWhy">${fx(t("moreWhy", { n: moreN }))}</button>` : ""}</p>` : ""}
+      ${failList}
+      ${nextW ? `<p class="tline tnext">${fx(nextW)}</p>` : ""}
+      ${nextBig ? `<p class="tnextw">${fx(nextBig)}</p>` : ""}
+      ${startByD ? `<p class="tline tstartd">${fx(startByD)}</p>` : ""}
       ${staleHtml}
-      ${(r.windows || []).length ? `<div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>` : ""}
-      ${status !== "GO" && slots.length ? `<div class="slots">${slots.map(([a, b], i) => `<button class="big ghost" data-slot="${i}">${t("moveTo")} ${dayHm(a)} <span class="small">(${t("until")} ${dayHm(b)})</span></button>`).join("")}</div>` : ""}
-      ${status !== "GO" && status !== "NO_DATA" && !slots.length ? `<p class="tline">${t("noSlot24")}</p>` : ""}
-      <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="details">${t("details")}</button>${vstatHtml()}</div>
+      ${slots.length ? `<div class="slots">${slots.map(([a]) => `<button class="big ghost" data-at="${a}">${t("moveTo")} ${dayHm(a)}</button>`).join("")}</div>` : ""}
+      ${others.length ? `<div class="chips minor"><small>${fx(t("otherW"))}</small>${others.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("")}</div>` : ""}
+      <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
+      <div class="vrow">${jobBtn(status)}<button class="big ghost" id="details">${t("details")}</button>${camBtn()}<button class="big ghost" id="whatIf">${fx(t("whatIf"))}</button>${vstatHtml()}</div>
+      ${photoHtml()}
       ${off}</div>`;
-  document.querySelectorAll("[data-slot]").forEach((b) => (b.onclick = () => {
-    const a = slots[+b.dataset.slot][0];
+  document.querySelectorAll("#verdict [data-at]").forEach((b) => (b.onclick = () => {   // move the plan to that start
+    const a = +b.dataset.at;
     S.dayOff = Math.round((localMid(a) - localMid(S.now)) / (24 * H)); S.time = new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(a));
     renderTasks(); renderCheck();
   }));
-  if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
+  bindCard(start, hours);
   $("#details").onclick = () => openDetails(task, start);
+  if ($("#moreWhy")) $("#moreWhy").onclick = () => openDetails(task, start);
+  $("#whatIf").onclick = () => whatIf(task, start);
   renderMyOrders();
 }
-/* Details of ONE task at ONE start (tito, 3 Dec): the job window only, one row per condition (limit, worst value,
-   min–max, OK/fail); GO + a better start → "Better window" (better = largest minimum margin to the limits across the
-   window, see app/details.js); DELAY → the other windows as chips (tap = details of that window); NO-GO → no window
-   + the blocking variable. The 10-min grid is collapsed underneath. Then the AI explanation (POST /api/explain),
-   which never blocks: rules text when offline, without a model (503) or when the server's guard replaced the answer. */
-function openDetails(task, start) {
-  const hours = task.min_hours, horizonH = 24, W = S.agent.words(), end = start + hours * H;
-  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
+/* The verdict card's main button: "Start job" on GO; while a job runs, "I'm down", the same action and look as the
+   job banner's (whose own button is hidden on Check, so there is one, not two). Then the camera button and, when a
+   photo was chosen, its SIMULATED result folded inside the card. */
+function jobBtn(status) {
+  if (S.agent.state.job) return `<button class="big down" id="cardDown">${esc(t("down"))}</button>`;
+  return status === "GO" ? `<button class="big" id="startJob">${esc(t("start"))}</button>` : "";
+}
+function bindCard(start, hours) {
+  if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); renderCheck(); };
+  if ($("#cardDown")) $("#cardDown").onclick = () => doAsk(t("down"), true);   // as #jbDown; doAsk re-renders the banner and this card
+  bindPhoto();
+}
+/* One task at one start, as the verdict card, Details and "What if…?" all show it: the engine's result as it is
+   (assess + describe, 24 h ahead) and, per condition, its worst value in the job window against its limit
+   (Details.windowStats). Display only: nothing here changes a verdict. */
+function jobCase(task, start) {
+  const hours = task.min_hours, end = start + hours * H, W = S.agent.words();
+  const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH: 24, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
-  const from = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
-  const dayHm = (ms) => (localMid(ms) === localMid(S.now) ? "" : wday(ms) + " ") + hm(ms);
-  const span = (a, b) => (localMid(a) === localMid(S.now) ? "" : wday(a) + " ") + hmRaw(a) + "–" + hm(b);   // "Thu 14:10–16:10 UTC"
-  const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+  const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);   // one decimal, as the agent: never "12 m/s, limit <= 12" for 12.2
   const unit = (v) => (S.pack.units[v] ? " " + S.pack.units[v] : "");
   const vn = (v) => W.v[v] || v;
-  const stats = Details.windowStats(S.pack, task, start, hours);
   const [wa, wb] = Engine.workday(S.pack), p2 = (x) => String(x).padStart(2, "0");
-  const rows = stats.filter((s) => s.variable !== "work_hours" || s.ok).map((s) => s.variable === "work_hours"
-    ? `<tr class="${s.ok ? "y" : "n"}"><td>${fx(t("hoursL"))}</td><td>${fx(`${p2(wa)}–${p2(wb)} ${tz()}`)}</td><td class="w"></td><td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`
-    : `<tr class="${s.ok ? "y" : "n"}"><td>${fx(vn(s.variable))}</td>`
-    + `<td>${fx(s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") + unit(s.variable))}</td>`
-    + `<td class="w">${s.worst == null ? "?" : fx(fmt(s.worst) + unit(s.variable))}${s.min != null && s.min !== s.max ? `<small>${fx(fmt(s.min) + "–" + fmt(s.max))}</small>` : ""}</td>`
-    + `<td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`).join("");
+  // "Rain 2.4 mm/h, limit < 2": the worst value in the window against the limit; working hours: the window against the workday
+  const condTxt = (s) => (s.variable === "work_hours"
+    ? t("condLine", { v: t("hoursL"), x: hmRaw(start) + "–" + hm(end), l: `${p2(wa)}–${p2(wb)} ${tz()}` })
+    : t("condLine", { v: vn(s.variable), x: s.worst == null ? t("noDataL") : fmt(s.worst) + unit(s.variable) + (s.missing ? " · " + t("noDataPart") : ""), l: s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") }));
+  // the same condition as columns: name · value (large) · limit (small)
+  const condCols = (s) => (s.variable === "work_hours"
+    ? { name: t("hoursL"), val: hmRaw(start) + "–" + hm(end), lim: t("limTxt", { l: `${p2(wa)}–${p2(wb)} ${tz()}` }) }
+    : { name: ((x) => x.charAt(0).toUpperCase() + x.slice(1))(vn(s.variable)), val: s.worst == null ? t("noDataL") : fmt(s.worst) + unit(s.variable), lim: t("limTxt", { l: s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") }) });
+  const stats = Details.windowStats(S.pack, task, start, hours);
+  return { hours, end, W, r, d, status, vn, condTxt, condCols, from: Math.ceil(S.now / (10 * MIN)) * 10 * MIN,
+    fails: stats.filter((s) => !s.ok && s.variable !== "work_hours"), holds: stats.filter((s) => s.ok) };   // ok is false when any value is missing: it stays visible
+}
+/* Details of ONE task at ONE start (tito, 3 Dec): the job window only. First the conditions that FAIL, each with its
+   worst value in the window and its limit ("Rain 2.4 mm/h, limit < 2"); the ones that hold are folded under "See all
+   conditions". GO + a better start → "Better window" (better = largest minimum margin to the limits across the
+   window, see app/details.js); DELAY → the other windows as chips (tap = details of that window); NO-GO → no window
+   + the blocking variable. The 10-min grid is collapsed underneath. "What if…?" lives on the verdict card. */
+function openDetails(task, start) {
+  const horizonH = 24, { hours, end, W, r, d, status, vn, condTxt, condCols, from, fails, holds } = jobCase(task, start);
+  const dayHm = (ms) => (localMid(ms) === localMid(S.now) ? "" : wday(ms) + " ") + hm(ms);
+  const span = (a, b) => (localMid(a) === localMid(S.now) ? "" : wday(a) + " ") + hmRaw(a) + "–" + hm(b);   // "Thu 14:10–16:10 UTC"
+  const stale = S.agent.staleGoNote(status, ageText().h);   // old forecast: "all hold" is not shown in green
+  const list = (xs, cls) => `<ul class="conds ${cls}">${xs.map((s) => `<li>${fx(condTxt(s))}</li>`).join("")}</ul>`;
+  const conds = (fails.length ? list(fails, "fail") : stale ? `<p class="stale">${fx(stale)}</p>` : `<p class="${status === "GO" ? "allok" : "small"}">${fx(t("allHold"))}</p>`)
+    + (holds.length ? `<details class="every"><summary>${fx(t("allConds"))}</summary><ul class="conds2">${holds.map((s) => { const c = condCols(s);
+      // green dot = holds over the whole window; an old forecast is never green
+      return `<li><i class="cdot${stale ? " nd" : ""}"></i><span class="cn">${fx(c.name)}</span><span class="cv"><b>${fx(c.val)}</b><small>${fx(c.lim)}</small></span></li>`; }).join("")}</ul></details>` : "");
   let note = "";
   if (status === "GO") {
     const b = Details.bestWindow(S.pack, task, start, hours, r.windows, from);
@@ -842,9 +1005,9 @@ function openDetails(task, start) {
     note = `<div class="dnote"><b>${fx(t("noWin", { h: horizonH, v: !bl ? "–" : (bl.all.filter((x) => x.variable !== "work_hours").slice(0, 3).map((x) => vn(x.variable)).join(", ") || "–") }))}</b></div>`;
   }
   $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${fx(W[status] || status)}</b><span>${fx((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${fx(t("winL"))} ${fx(span(start, end))}</span></div>
-    <table class="wt"><tr><th>${fx(t("condL"))}</th><th>${fx(t("limL"))}</th><th>${fx(t("worstL"))}</th><th></th></tr>${rows}</table>
+    ${conds}
     ${note}
-    <details class="every"><summary>${fx(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
+    <details class="every"><summary>${esc(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
     <div class="aiexp"><small>${fx(t("aiExp"))}</small><p id="aiExpT" class="load">${fx(t("explLoad"))}</p></div>`;
   document.querySelectorAll("#dlgBody [data-at]").forEach((b) => (b.onclick = () => openDetails(task, +b.dataset.at)));
   if (!$("#dlg").open) $("#dlg").showModal();
@@ -856,6 +1019,27 @@ function openDetails(task, start) {
   let typed = "";   // streamed: each guarded sentence appears as it comes; a failed stream -> the plain call -> rules text
   S.api.explainStream(task.id, start, S.lang, (ev, x) => { if (ev === "delta" && S.detTok === tok && $("#aiExpT")) { typed += (typed ? " " : "") + x; $("#aiExpT").className = ""; $("#aiExpT").textContent = typed; } })
     .then((j) => (j && j.text && j.guard !== "verdict" && j.guard !== "no_answer" ? show(j.text, false) : show(d.text, true))).catch(plain);
+}
+/* "What if…?" (on the verdict card): opens the Assistant with this case (task, day, hours, what fails) as a message
+   and a ready question for a later start, to try another day or hour; the same way "Ask why" hands a verdict over
+   (go("ask") + addMsg). The case also goes into S.conv so the server AI sees it. */
+function whatIf(task, start) {
+  const { hours, end, W, r, status, condTxt, from, fails } = jobCase(task, start);
+  // the case, as the assistant shows it: "NO-GO — Inspection · tomorrow 08:00–10:00 UTC. Fails: Rain 2.4 mm/h, limit < 2."
+  const dOff = (ms) => Math.round((localMid(ms) - localMid(S.now)) / (24 * H));
+  const dayWord = (ms) => (dOff(ms) === 0 ? t("today").toLowerCase() : dOff(ms) === 1 ? t("tomorrow").toLowerCase() : wday(ms, true));
+  const tName = (task.short && (task.short[S.lang] || task.short.en)) || task.id;
+  const text = `${W[status] || status} — ${(task.name && (task.name[S.lang] || task.name.en)) || task.id} · ${dayWord(start)} ${hmRaw(start)}–${hm(end)}`
+    + (fails.length ? `. ${t("fails")}: ${fails.slice(0, 3).map(condTxt).join("; ")}.` : ".");
+  // suggested later start: the next window where the whole job fits, else two hours later (on the hour); editable
+  const next = status === "GO" ? null : Details.delayOptions(r.windows, hours, from, { skipStart: start }).find((o) => o.start > start);
+  const at = next ? next.start : Math.ceil((start + 2 * H) / H) * H;
+  const hh = hmRaw(at).replace(/:00$/, ""), dd = dOff(at) === 0 ? "" : dOff(at) === 1 ? t("wiTomorrow") : t("wiDay", { d: wday(at, true) });
+  if ($("#dlg").open) $("#dlg").close();
+  go("ask");
+  addMsg("ai", text, { status, by: "rules", byLabel: W.by && W.by.rules });
+  S.conv.push({ role: "assistant", content: text }); S.conv = S.conv.slice(-40);
+  $("#q").value = t("wiQ", { h: hh, d: dd, task: tName }); $("#q").focus();
 }
 /* Why: one row per 10-min step from `from` for `hours`, one column per condition of the task, each cell holds (green)
    or fails (red, with the value). The last column is "all hold". Rows of the planned job are marked. The values and
@@ -962,16 +1146,57 @@ function renderCheck() {
       ${marginHtml}
       ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${fx(b)}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
-      <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button>${vstatHtml()}</div>
+      <div class="vrow">${jobBtn(status)}<button class="big ghost" id="askWhy">${t("why")}</button>${camBtn()}${vstatHtml()}</div>
+      ${photoHtml()}
       <div class="small" style="margin-top:8px">${fx(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
     <div class="legend"><span><i style="background:var(--go-solid)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay-solid)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo-solid)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
     <p class="small" style="margin:6px 0 0">${t("lgNote")}</p></div>
     <div class="card">${condGrid(task, start, 24, [start, start + hours * H])}</div>`;
-  if ($("#startJob")) $("#startJob").onclick = () => { S.curOrder = S.openOrder || null; S.agent.startJob(S.task, start, hours, S.now); renderJob(); S.agent.tick(S.now); };
+  bindCard(start, hours);
   renderMyOrders();
   $("#askWhy").onclick = () => { go("ask"); addMsg("ai", d.text, { status, by: "rules" }); };
+}
+
+/* Photo on the verdict card: SIMULATED. The camera button sits beside Details (manager: beside "Ask why"); choosing a
+   photo shows a prepared sample result, labelled "Simulated", folded inside the card. Nothing analyses the image and
+   the verdict never changes. "Send to ground" goes through send() like every other event (queued without signal) but
+   carries text only: POST /api/event takes JSON up to 16 KB and ground.html shows text, so the image stays on this
+   phone. The <input type=file> lives outside the card, so re-rendering the verdict never loses the picker. */
+S.photo = null;
+const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h3.5L8.5 5h7l2 3.5H21V19H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function photoInput() {
+  let el = $("#photoIn"); if (el) return el;
+  el = document.createElement("input"); el.type = "file"; el.id = "photoIn"; el.accept = "image/*"; el.setAttribute("capture", "environment"); el.hidden = true;
+  el.onchange = () => {
+    const f = el.files[0]; el.value = ""; if (!f) return;   // cleared, so the same photo can be chosen again
+    if (S.photo) URL.revokeObjectURL(S.photo.url);
+    S.photo = { url: URL.createObjectURL(f), task: S.task, sent: null, open: true }; renderCheck();
+  };
+  document.body.appendChild(el); return el;
+}
+function camBtn() {
+  const l = t(S.photo ? "photoAgain" : "photoAdd");
+  return `<button class="big ghost camb" id="photoBtn" aria-label="${esc(l)}" title="${esc(l)}">${CAM}</button>`;
+}
+function photoHtml() {
+  const p = S.photo; if (!p) return "";
+  return `<details class="vphoto" id="photoBox"${p.open ? " open" : ""}><summary><span class="simtag">${esc(t("simL"))}</span>${esc(t("photoRes"))}</summary>
+      <img src="${p.url}" alt="">
+      <ul>${t("photoSample").map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <p class="small">${esc(t("photoNote"))}</p>
+      <div class="row"><button class="big ghost" id="photoSend"${p.sent ? " disabled" : ""}>${esc(t(p.sent === "queued" ? "photoQueued" : p.sent ? "photoSent" : "photoSend"))}</button><button class="big ghost" id="photoDel">${esc(t("photoDel"))}</button></div></details>`;
+}
+function bindPhoto() {
+  if ($("#photoBtn")) $("#photoBtn").onclick = () => photoInput().click();
+  const p = S.photo; if (!p || !$("#photoBox")) return;
+  $("#photoBox").ontoggle = (e) => { p.open = e.target.open; };   // folded or not survives the next re-render
+  $("#photoSend").onclick = () => {
+    p.sent = send({ type: "photo", at: S.now, task: p.task, simulated: true, text: `[${t("simL")}] ${t("photoRes")}: ${t("photoSample").join(" · ")}` });
+    renderCheck();
+  };
+  $("#photoDel").onclick = () => { URL.revokeObjectURL(p.url); S.photo = null; renderCheck(); };
 }
 
 /* ============================================================ ASSISTANT view */
