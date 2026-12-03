@@ -91,7 +91,7 @@
       const nodata = () => { const hrs = Math.max(opts.planHours || task.min_hours, task.min_hours), m = missing(task, planStart, planStart + hrs * H); return m.length ? { ...base, status: "NO_DATA", missing: m } : { ...base, status: "NO_DATA" }; };
       if (!row) return nodata();
       const g = grid(row), hours = Math.max(opts.planHours || task.min_hours, task.min_hours);
-      const c = Math.max(0, g.col(planStart)), planNeed = Math.round(hours * 6), H6 = Math.round(horizonH * 6);
+      const c = Math.max(0, g.col(planStart)), planNeed = Math.ceil(Math.round(hours * 3600000) / g.step), H6 = Math.round(horizonH * 6);   // ceil: same rule as steps_for
       if (c + Math.max(planNeed, g.need) > g.nd || c + planNeed > c + H6) return nodata();
       const planEnd = planStart + hours * H, end = g.at(Math.min(c + H6, g.nd));
       const wins = okWindows(g, c - g.s.length, c + H6 - g.need + 1).map(([x, y]) => [Math.max(x, planStart), Math.min(y, end)]).filter(([x, y]) => y - x >= task.min_hours * H);

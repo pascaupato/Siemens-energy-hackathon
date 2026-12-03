@@ -6,3 +6,4 @@ eval/*.png
 keys.local.json
 code_visualizer/out/
 .playwright-mcp/
+.venv/

@@ -43,6 +43,7 @@ header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { strok
   background: #E9EDF0; color: #1B262E; border-radius: 16px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .25s, opacity .25s; }
 #status.hide { transform: translateX(120%); opacity: 0; pointer-events: none; }
 .pill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: transparent; color: #1B262E; display: inline-flex; gap: 6px; align-items: center; }
+.stale { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--delay-bg); color: var(--delay); font-weight: 700; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #12814B; }
 .pill.off .dot { background: #B3261E; } .pill.warn { color: #8A4B00; font-weight: 700; }
 #status .speed button { color: #1B262E; background: #D5DCE1; } #status .speed button[aria-pressed="true"] { background: #1B262E; color: #fff; }
@@ -663,9 +664,11 @@ function renderTechHome() {
     + `<b style="left:0;width:${pct(start + hours * H)}%"></b>`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${hm(start + k * span)}</span>`).join("");
   const off = !online() || !S.key ? `<p class="small">${esc(t("srcStored", { age: ageText().s }))}</p>` : "";
+  const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${esc(stale)}</p>` : "";
   $("#verdict").innerHTML = `<div class="verdict ${status}">
       <div class="status">${esc(W[status] || status)}</div>
       ${line ? `<p class="tline">${esc(line)}</p>` : ""}
+      ${staleHtml}
       <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
       ${status !== "GO" && slots.length ? `<div class="slots">${slots.map(([a, b], i) => `<button class="big ghost" data-slot="${i}">${t("moveTo")} ${dayHm(a)} <span class="small">(${t("until")} ${dayHm(b)})</span></button>`).join("")}</div>` : ""}
       ${status !== "GO" && status !== "NO_DATA" && !slots.length ? `<p class="tline">${t("noSlot24")}</p>` : ""}
@@ -784,6 +787,7 @@ function renderCheck() {
   $("#verdictTop").innerHTML = `<div class="verdict ${status}">
       <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
       <p class="vtext">${esc(txt)}</p>
+      ${(() => { const n = S.agent.staleGoNote(status, ageText().h); return n ? `<p class="stale">${esc(n)}</p>` : ""; })()}
       ${marginHtml}
       ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>

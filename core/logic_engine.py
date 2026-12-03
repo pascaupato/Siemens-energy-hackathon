@@ -61,7 +61,15 @@ class Job:
 
     @property
     def need(self) -> int:
-        return int(round(self.min_hours * 60 / STEP_MIN))
+        return steps_for(self.min_hours)
+
+
+def steps_for(hours: float, step_min: int = STEP_MIN) -> int:
+    """Steps a duration needs: round to the millisecond, then ALWAYS up to whole steps (2.75 h = 16.5 steps -> 17),
+    so a window is never shorter than the job. Same rule as stepsFor in app/engine.js and app/rowengine.js.
+    Every job in config/jobs has whole-step min_hours today, so this equals round() for all of them."""
+    ms = int(hours * 3600000 + 0.5)
+    return -(-ms // (step_min * 60000))
 
 
 WORK_LITERAL = Literal("work_hours", ">", 0.5)     # 08-17 UTC, added by the consumer as a 0/1 series

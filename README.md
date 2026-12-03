@@ -50,16 +50,17 @@
 Needs **Python 3.10+** (pandas, numpy) and, for the tests, **Node 18+**.
 
 ```bash
-pip install pandas numpy
-python3 server.py                 # → http://localhost:8000
+./start.sh                        # → http://localhost:8000 (next free port if 8000 is busy) + the Wi-Fi address for a phone
+#   first run: creates .venv and installs requirements.txt (pandas, numpy); no system pip needed
 #   prints one access key per person (saved to keys.local.json, git-ignored)
 #   /             the app      /ground.html   control room      /eval.html   on-device LLM stress test
 ```
 
-- **On a phone:** open `http://<laptop-ip>:8000` on the same Wi-Fi, enter a key and "Add to home screen". After one visit it works in airplane mode.
+- **On a phone:** open the Wi-Fi address `./start.sh` prints (`http://<laptop-ip>:8000`), enter a key and "Add to home screen". After one visit it works in airplane mode.
 - **Pick an official scenario:** go to Settings → *Official scenario*. Technicians only see technician scenarios.
-- **Optional cloud AI:** `GROQ_API_KEY=... python3 server.py`. The key stays on the server.
-- **Fixed demo keys:** `FSA_KEYS="ana=k-ana,ben=k-ben,carla=k-carla,david=k-david,manager=k-boss" python3 server.py`
+- **Optional cloud AI:** `GROQ_API_KEY=... ./start.sh`. The key stays on the server.
+- **Fixed demo keys:** `FSA_KEYS="ana=k-ana,ben=k-ben,carla=k-carla,david=k-david,manager=k-boss" ./start.sh`
+- **Without the script:** `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python server.py` (`PORT=8001` for another port).
 
 Rebuild the forecast packs from the organisers' API (needs internet):
 ```bash

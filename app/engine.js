@@ -11,6 +11,9 @@
   const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "+00:00");
   const fmtLimit = (x) => String(Number(x));
   const ruleKey = (r) => `${r.variable} ${r.op} ${fmtLimit(r.limit)}`;
+  /* Steps a duration needs: round to the millisecond, then ALWAYS up to whole steps (2.75 h = 16.5 steps -> 17).
+     Same rule as steps_for in core/logic_engine.py (the server's need_j). */
+  const stepsFor = (hours, stepMin) => Math.ceil(Math.round(hours * 3600000) / (stepMin * MIN));
   const OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
 
   const isMissing = (x) => x === null || x === undefined || Number.isNaN(x);
@@ -104,7 +107,7 @@
     const { horizonH = 24, caution = 0.10 } = opts;
     const T = timeline(pack), step = T.step;
     const hours = Math.max(opts.planHours || task.min_hours, task.min_hours);
-    const need = Math.round((task.min_hours * 60) / pack.step_min), planNeed = Math.round((hours * 60) / pack.step_min);
+    const need = stepsFor(task.min_hours, pack.step_min), planNeed = stepsFor(hours, pack.step_min);
     const a = Math.max(0, T.index(planStart)), b = Math.min(T.n, T.index(planStart + horizonH * 3600000));
     const len = b - a;
     const base = { task: task.id, plan_start: iso(planStart) };
@@ -168,7 +171,7 @@
       if (k < days) { const [yy, mm, dd] = localParts(s + 3600000, tz); out.days.push(`${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`); }
     }
     for (const [tid, task] of Object.entries(tasks)) {
-      const need = Math.round((task.min_hours * 60) / pack.step_min);
+      const need = stepsFor(task.min_hours, pack.step_min);
       const M = margins(pack, task, 0, T.n), ok = stepOk(M, T.n), wins = windows(ok, T.at, need, T.step);
       out.tasks[tid] = [];
       for (let k = 0; k < days; k++) {
