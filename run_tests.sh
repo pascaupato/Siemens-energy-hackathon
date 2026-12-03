@@ -8,6 +8,7 @@ echo "== engine: the 3 reference examples (Adrián/Aarón)"; python3 tests/repro
 echo "== agent: understanding EN/ES/DE, tools, alerts"; node tests/test_agent.js | head -1
 echo "== dialogue: follow-ups, corrections, slot filling, cancel"; node tests/test_dialogue.js
 echo "== manager plan: work orders"; node tests/test_orders.js
+echo "== manager plan: team Plan A / Plan B per day"; node tests/test_plan_ab.js
 echo "== roles: assistant for technician vs site manager"; node tests/test_roles.js
 echo "== roles: team tools handed to the on-device model (fake model, guards)"; node tests/test_team_llm.js | tail -1
 echo -n "== "; node tests/score_team.js | tail -1

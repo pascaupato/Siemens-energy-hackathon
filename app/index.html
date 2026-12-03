@@ -185,6 +185,18 @@ main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on
 .cjob { background: var(--go-bg); color: var(--ink); border-left: 4px solid var(--go); border-radius: 6px; padding: 3px 5px; margin-bottom: 3px; line-height: 1.25; cursor: pointer; }
 .cjob b { font: 700 13px var(--fc); } .cjob.moved { border-left-color: var(--delay); } .cjob .tag2 { font-size: 10px; color: var(--delay); font-weight: 700; }
 .skills { font-size: 11px; color: var(--mut); line-height: 1.5; } .skills .no { text-decoration: line-through; opacity: .55; }
+.abpick { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; font-size: 14px; }
+.abpick select { font: inherit; padding: 4px 6px; border-radius: 8px; }
+.abpick .k { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; font: 700 13px var(--fc); padding: 1px 5px; }
+.k.A { background: var(--go-bg); color: var(--go); } .k.B { background: var(--delay-bg); color: var(--delay); } .k.N { background: var(--nogo-bg); color: var(--nogo); }
+.abt td.A { background: var(--go-bg); color: var(--go); } .abt td.B { background: var(--delay-bg); color: var(--delay); }
+.abt td.N { background: var(--nogo-bg); color: var(--nogo); } .abt td.Q { background: var(--chip); color: var(--mut); }
+.abt td b { font: 700 16px var(--fc); } .abt td.sel { outline: 2px solid var(--ink); outline-offset: -2px; }
+.abt th.w { text-align: left; font-size: 13px; color: var(--ink); cursor: pointer; white-space: nowrap; padding-right: 6px; }
+.abt th.w small { display: block; font-weight: 400; font-size: 11px; color: var(--mut); line-height: 1.35; }
+.abt th.w.sel b { text-decoration: underline; text-underline-offset: 3px; }
+.abt tr.sum td, .abt tr.sum th { background: none; height: auto; cursor: default; font: 600 12px var(--f); color: var(--mut); }
+.abpick button { font: inherit; }
 .unpl { border-left: 6px solid var(--nogo); background: var(--card); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
 
 /* settings */
@@ -307,6 +319,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
     <div class="seg" id="planSeg" style="margin-bottom:10px"><button data-p="orders" data-t="segOrders"></button><button data-p="week" data-t="segWeek"></button></div>
     <div id="pWeek" hidden>
     <div class="card" id="weekBrief" style="border-left:4px solid var(--delay, #d9a400)"></div>
+    <h2 data-t="abTitle"></h2>
+    <p class="small" data-t="abHint"></p>
+    <div class="card"><div style="overflow-x:auto"><table class="wk abt" id="abTeam"></table></div>
+    <div class="legend"><span><i style="background:var(--go-bg)"></i><span data-t="abLgA"></span></span><span><i style="background:var(--delay-bg)"></i><span data-t="abLgB"></span></span><span><i style="background:var(--nogo-bg)"></i><span data-t="abLgN"></span></span><span><i style="background:var(--chip)"></i><span data-t="abLgQ"></span></span></div>
+    <div class="abpick" id="abPick" style="margin-top:12px"></div>
+    <p class="small" data-t="abNote" style="margin:6px 0 0"></p></div>
     <h2 data-t="crewTitle"></h2>
     <p class="small" data-t="crewHint"></p>
     <div class="card" style="overflow-x:auto"><div id="crew"></div></div>
@@ -461,6 +479,9 @@ Object.assign(UI.en, { hoursL: "Hours" }); Object.assign(UI.es, { hoursL: "Horar
 Object.assign(UI.en, { winL: "Window", condL: "Condition", limL: "Limit", worstL: "Worst", betterW: "Better window: {w}", betterWhy: "The closest limit stays {p} % away instead of {q} %.", otherW: "Other windows for this job", noWin: "No window in the next {h} h. Blocking: {v}.", every10: "Show every 10 min", aiExp: "AI explanation", explLoad: "Asking the assistant…", explRules: "Rules-based text (no AI model available)." });
 Object.assign(UI.es, { winL: "Ventana", condL: "Condición", limL: "Límite", worstL: "Peor", betterW: "Mejor ventana: {w}", betterWhy: "El límite más cercano queda a un {p} % en vez de un {q} %.", otherW: "Otras ventanas para este trabajo", noWin: "Ninguna ventana en las próximas {h} h. Lo impide: {v}.", every10: "Ver cada 10 min", aiExp: "Explicación IA", explLoad: "Consultando al asistente…", explRules: "Texto de reglas (sin modelo IA disponible)." });
 Object.assign(UI.de, { winL: "Fenster", condL: "Bedingung", limL: "Grenze", worstL: "Schlechtester", betterW: "Besseres Fenster: {w}", betterWhy: "Der nächste Grenzwert bleibt {p} % entfernt statt {q} %.", otherW: "Andere Fenster für diese Arbeit", noWin: "Kein Fenster in den nächsten {h} h. Grund: {v}.", every10: "Alle 10 min anzeigen", aiExp: "KI-Erklärung", explLoad: "Frage den Assistenten…", explRules: "Regeltext (kein KI-Modell verfügbar)." });
+Object.assign(UI.en, { abTitle: "Team plan A / B · next {n} days", abHint: "Each person has two certified jobs. Every day the engine checks Plan A first (the more demanding job); if the weather does not allow the whole job inside working hours, it checks Plan B. Tap a day for the reason.", abEdit: "Plans for", abDefault: "Default", abPlan: "Plan {p}", abNone: "No outdoor job", abOut: "Working outdoors", abNoData: "no forecast for this day yet", abLate: "working day already over", abShort: "no continuous {h} h window in working hours", abNoDataS: "no data", abLateS: "day over", abShortS: "too short", abMore: "+{n} more", abOnly: "only one certified job", abLgA: "Plan A", abLgB: "Plan B (A not possible)", abLgN: "No outdoor job", abLgQ: "No forecast yet", abNote: "Crew and certifications are made up for the demo. The final decision stays with the supervisor." });
+Object.assign(UI.es, { abTitle: "Plan A / B del equipo · próximos {n} días", abHint: "Cada persona tiene dos trabajos para los que está certificada. Cada día el motor comprueba primero el Plan A (el trabajo más exigente); si el tiempo no permite el trabajo completo en horario laboral, comprueba el Plan B. Toca un día para ver el motivo.", abEdit: "Planes de", abDefault: "Por defecto", abPlan: "Plan {p}", abNone: "Sin trabajo exterior", abOut: "Trabajan fuera", abNoData: "aún no hay previsión para este día", abLate: "la jornada ya ha terminado", abShort: "no hay {h} h seguidas en horario laboral", abNoDataS: "sin datos", abLateS: "fin jornada", abShortS: "poco rato", abMore: "+{n} más", abOnly: "solo un trabajo certificado", abLgA: "Plan A", abLgB: "Plan B (el A no cabe)", abLgN: "Sin trabajo exterior", abLgQ: "Aún sin previsión", abNote: "El equipo y las certificaciones son inventados para la demo. La decisión final es del supervisor." });
+Object.assign(UI.de, { abTitle: "Plan A / B des Teams · nächste {n} Tage", abHint: "Jede Person hat zwei zertifizierte Arbeiten. Jeden Tag prüft die Engine zuerst Plan A (die anspruchsvollere Arbeit); lässt das Wetter die ganze Arbeit in der Arbeitszeit nicht zu, prüft sie Plan B. Tippe auf einen Tag für den Grund.", abEdit: "Pläne für", abDefault: "Standard", abPlan: "Plan {p}", abNone: "Keine Außenarbeit", abOut: "Arbeiten draußen", abNoData: "noch keine Prognose für diesen Tag", abLate: "Arbeitstag schon vorbei", abShort: "keine {h} h am Stück in der Arbeitszeit", abNoDataS: "keine Daten", abLateS: "Tag vorbei", abShortS: "zu kurz", abMore: "+{n} weitere", abOnly: "nur eine zertifizierte Arbeit", abLgA: "Plan A", abLgB: "Plan B (A geht nicht)", abLgN: "Keine Außenarbeit", abLgQ: "Noch keine Prognose", abNote: "Team und Zertifizierungen sind für die Demo erfunden. Die Entscheidung trifft der Vorgesetzte." });
 Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No safe slot in the next 24 h.", noRow: "No data for this time. Connect to update." });
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco seguro en las próximas 24 h.", noRow: "Sin datos para esa hora. Conéctate para actualizar." });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein sicheres Fenster in den nächsten 24 h.", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren." });
@@ -1012,9 +1033,60 @@ S.planSeg = "orders";
 function renderPlanTab() {
   document.querySelectorAll("#planSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === S.planSeg));
   $("#pWeek").hidden = S.planSeg !== "week"; $("#pOrders").hidden = S.planSeg !== "orders";
-  if (S.planSeg === "week") { renderCrew(); renderWeek(); } else renderPlan();
+  if (S.planSeg === "week") { renderAB(); renderCrew(); renderWeek(); } else renderPlan();
 }
 document.querySelectorAll("#planSeg button").forEach((b) => (b.onclick = () => { S.planSeg = b.dataset.p; renderPlanTab(); }));
+// Plan A / Plan B for the whole crew: each person has two certified jobs; each day the engine picks the one the weather allows
+function renderAB() {
+  const tasks = S.pack.tasks, short = (id) => (tasks[id] && (tasks[id].short || {})[S.lang]) || id, W = S.agent.words();
+  const crew = (S.crew && S.crew.length ? S.crew : [{ id: "ana", name: "Ana", role: "", skills: Object.keys(tasks) }]).filter((w) => w.skills.some((k) => tasks[k]));
+  const cfg = ls.get("abPlans", {}), n = S.pack.settings.manager_days || 5;
+  const rows = Orders.planTeam(S.pack, crew, cfg, S.now, n);
+  if (!rows.length) { $("#abTeam").innerHTML = ""; $("#abPick").innerHTML = ""; return; }
+  const sel = rows.find((r) => r.worker.id === ls.get("abWho", "ana")) || rows[0];
+  const why = (x) => !x ? "" : x.code === "hazard" ? S.agent.why(x.hazard) + (x.more ? " (" + t("abMore", { n: x.more }) + ")" : "") : x.code === "no_data" ? t("abNoData") : x.code === "too_late" ? t("abLate") : x.code === "short" ? t("abShort", { h: x.hours }) : "";
+  const whyS = (x) => !x ? "" : x.code === "hazard" ? W.v[x.hazard.variable] || x.hazard.variable : x.code === "no_data" ? t("abNoDataS") : x.code === "too_late" ? t("abLateS") : t("abShortS");
+  const dd = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), day: "2-digit", month: "short" }).format(new Date(ms + 12 * H));
+  const days = rows[0].days.map((x) => x.day);
+  let h = `<tr><th></th>${days.map((d) => `<th>${esc(wday(d + 12 * H))}<br><small>${esc(dd(d))}</small></th>`).join("")}</tr>`;
+  for (const r of rows) {
+    h += `<tr><th class="w ${r === sel ? "sel" : ""}" data-w="${esc(r.worker.id)}"><b>${esc(r.worker.name)}</b><small>A · ${esc(short(r.a))}<br>B · ${r.b ? esc(short(r.b)) : "—"}</small></th>`;
+    r.days.forEach((x, k) => {
+      const nd = !x.pick && x.A.why && x.A.why.code === "no_data";
+      const cls = x.pick || (nd ? "Q" : "N");
+      const body = x.pick ? `<b>${x.pick}</b><small>${esc(hmRaw(x.start))}</small>` : nd ? `?<small>${esc(t("abNoDataS"))}</small>` : `✕<small>${esc(whyS(x.A.why))}</small>`;
+      const tip = x.pick ? `${short(x.task)} ${hmRaw(x.start)}–${hmRaw(x.end)}` : why(x.A.why);
+      h += `<td class="${cls}" data-w="${esc(r.worker.id)}" data-k="${k}" title="${esc(tip)}">${body}</td>`;
+    });
+    h += "</tr>";
+  }
+  h += `<tr class="sum"><th class="w">${esc(t("abOut"))}</th>${days.map((_, k) => `<td>${rows.filter((r) => r.days[k] && r.days[k].pick).length}/${rows.length}</td>`).join("")}</tr>`;
+  $("#abTeam").innerHTML = h;
+  const pickRow = (id) => { ls.set("abWho", id); renderAB(); };
+  $("#abTeam").querySelectorAll("th.w[data-w]").forEach((th) => (th.onclick = () => pickRow(th.dataset.w)));
+  $("#abTeam").querySelectorAll("td[data-k]").forEach((td) => (td.onclick = () => {
+    const r = rows.find((q) => q.worker.id === td.dataset.w), k = +td.dataset.k, x = r.days[k];
+    const line = (p, id, q) => !id ? `– Plan B: ${esc(t("abOnly"))}` : q.ok ? `✓ ${esc(t("abPlan", { p }))} (${esc(short(id))}): ${hm(q.start)} – ${hm(q.end)}` : `✕ ${esc(t("abPlan", { p }))} (${esc(short(id))}): ${esc(why(q.why))}`;
+    $("#dlgBody").innerHTML = `<h3 style="margin:0 0 6px">${esc(r.worker.name)} · ${esc(wday(x.day + 12 * H, true))} ${esc(dd(x.day))}</h3>
+      <p style="margin:0 0 8px"><b>${x.pick ? `${esc(t("abPlan", { p: x.pick }))}: ${esc(short(x.task))} · ${hm(x.start)} – ${hm(x.end)}` : esc(t("abNone"))}</b></p>
+      <p class="detail">${line("A", r.a, x.A)}<br>${line("B", r.b, x.B)}</p>
+      ${x.pick && k <= 2 ? `<p><button class="big" id="abOpen">${esc(t("woOpen"))}</button></p>` : ""}<p class="small">${t("human")}</p>`;
+    if ($("#abOpen")) $("#abOpen").onclick = () => { $("#dlg").close(); openOrder({ id: null, task: x.task, hours: tasks[x.task].min_hours, planned: x.start }); };
+    $("#dlg").showModal();
+  }));
+  // editor: change the two plans of the selected person (only jobs they are certified for)
+  const sk = Object.keys(tasks).filter((k) => sel.worker.skills.includes(k));
+  const opt = (list, v) => list.map((k) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(short(k))} · ${tasks[k].min_hours} h</option>`).join("");
+  $("#abPick").innerHTML = `<label>${t("abEdit")} <select id="abWho">${rows.map((r) => `<option value="${esc(r.worker.id)}" ${r === sel ? "selected" : ""}>${esc(r.worker.name)}</option>`).join("")}</select></label>`
+    + `<label><span class="k A">A</span> <select id="abA">${opt(sk, sel.a)}</select></label>`
+    + `<label><span class="k B">B</span> ${sk.length > 1 ? `<select id="abB">${opt(sk.filter((k) => k !== sel.a), sel.b)}</select>` : esc(t("abOnly"))}</label>`
+    + `<button class="ghost" id="abDef">${t("abDefault")}</button>`;
+  const save = (a, b) => { const c = ls.get("abPlans", {}); c[sel.worker.id] = { a, b }; ls.set("abPlans", c); renderAB(); };
+  $("#abWho").onchange = (e) => pickRow(e.target.value);
+  $("#abA").onchange = (e) => { const a = e.target.value; save(a, a === sel.b ? (sk.length > 1 ? sel.a : null) : sel.b); };
+  if ($("#abB")) $("#abB").onchange = (e) => save(sel.a, e.target.value);
+  $("#abDef").onclick = () => { const c = ls.get("abPlans", {}); delete c[sel.worker.id]; ls.set("abPlans", c); renderAB(); };
+}
 function renderCrew() {
   const el = $("#crew"), W = S.agent.words(), tasks = S.pack.tasks, short = (id) => (tasks[id] && tasks[id].short[S.lang]) || id;
   if (!S.crew || !S.orders.length) {

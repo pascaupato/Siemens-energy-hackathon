@@ -6,6 +6,13 @@ Merge of `alberto/cliente-servidor` (backend) and `agent/frontend-server` (phone
 
 **Run:** `./start.sh` creates `.venv`, installs `requirements.txt`, takes the first free port from 8000 (or `PORT`) and prints the local and Wi-Fi addresses plus the keys. From a fresh clone with 8000 busy, it started on 8001.
 
+**New: team Plan A / Plan B per day (Aarón)**, in Manager → Week overview, above the crew plan.
+- One row per person, one column per day (`manager_days`). Each person has two certified jobs. Every day the engine checks Plan A first; if it finds no GO slot for the whole job inside working hours, it checks Plan B; if neither fits, no outdoor job. Cells show A/B and the start time, or ✕ and the blocking variable. A last row counts who can work outdoors each day.
+- Defaults come from the thresholds: B = the job the weather allows most often (highest gust limit, then shortest), A = the most demanding of the others. Ana: major repair / inspection; Ben: blade swap / inspection; Carla: crane / site access; David: blade repair / inspection. Each person's plans can be changed (only certified jobs) and are kept on the phone; "Default" restores them.
+- Tapping a cell shows both plans that day: slot or the first limit broken (EN/ES/DE). For today and the next two days, "Open in Check" opens that slot in the normal Check view.
+- `Orders.planAB()`, `defaultAB()` and `planTeam()` in `app/orders.js`, built on `findSlot` (same windows as Check). Test `tests/test_plan_ab.js`: 240 person-days on 12 packs, every slot GO for the whole job in working hours, A always first when it fits, a reason for every blocked plan; default pack: Ana A B B B –.
+- The rest of the suite gives the same results as before the change.
+
 **Merged: PR #3 `adrian-ui` (Adri)**, which includes `aaron-ui`, `ui-welcome` and `ui-assistant`.
 - Brand pass, welcome screen, verdict animation.
 - Check view: verdict first, timeline with legend, "fails" line with the value at that time, longest safe stretch, margin and time-at-risk lines (`app/margin_text.js`, 4/4 tests), start-time picker with the time zone.
