@@ -177,3 +177,72 @@ def tidy(sentence: str, cards: list, lang: str | None) -> str:
     for k, v in VERDICT_WORDS.items():
         s = s.replace(k, v)
     return re.sub(r"UTC\s+UTC", "UTC", s)
+
+
+# ---- limit claims: "gusts are over the limit" must match the data (a 7B model said so when gusts were 5.5 of 12)
+EXCEED = re.compile(r"(supera|superan|superar|superaran|superara|sobrepasa|sobrepasan|por encima del limite|fuera del limite|exceed|exceeds|"
+                    r"exceeding|above the limit|over the limit|beyond the limit|too high|too strong|demasiado alt|demasiado fuert|"
+                    r"uber dem grenzwert|uber der grenze|uberschreit|zu hoch|zu stark)")
+WITHIN = re.compile(r"(dentro del limite|dentro de los limites|por debajo del limite|lejos del limite|within the limit|"
+                    r"within limits|below the limit|under the limit|far from the limit|innerhalb des grenzwert|innerhalb der grenze|"
+                    r"unter dem grenzwert|unter der grenze|weit unter)")
+
+
+def limit_facts(cards: list, conds: list | None = None) -> dict:
+    """{variable: True (within every limit) | False (breaks one)}: from the window rows of a job card, and for a
+    weather card from the values against `conds` (the job the worker asked about)."""
+    from ai.report import OPS
+    out = {}
+    for c in cards:
+        if c["type"] == "window":
+            for r in c["rows"]:
+                if r["variable"] != "work_hours":
+                    out[r["variable"]] = out.get(r["variable"], True) and bool(r["ok"])
+        elif c["type"] == "weather" and conds:
+            for i, v in enumerate(c["variables"]):
+                rules = [x for x in conds if x["variable"] == v["variable"]]
+                vals = [row["values"][i] for row in c["rows"] if row["values"][i] is not None]
+                if rules and vals:
+                    out[v["variable"]] = all(OPS[r["op"]](x, r["limit"]) for r in rules for x in vals)
+    return out
+
+
+CLAUSE = re.compile(r",|;|:|\bpero\b|\bbut\b|\baber\b|\bsin embargo\b|\bhowever\b|\bjedoch\b|\by\b|\band\b|\bund\b")
+FUTURE = re.compile(r"(proxim|later|next hours|luego|despues|mas tarde|spater|nachste)")
+
+
+def claim_wrong(sentence: str, facts: dict) -> bool:
+    """A sentence that says a variable breaks (or keeps) its limit when the data says the opposite, clause by
+    clause ("gusts are within the limit, but the next hours will exceed it" is wrong when every row is within)."""
+    if not facts:
+        return False
+    return any(_clause_wrong(c, facts) for c in CLAUSE.split(norm(sentence)) if c.strip())
+
+
+def _clause_wrong(t: str, facts: dict) -> bool:
+    over = bool(EXCEED.search(t) or re.search(r"(umbral|threshold|schwelle)", t) and re.search(r"(super|exceed|pass|uber)", t))
+    under = bool(WITHIN.search(t))
+    if not over and not under:
+        return False
+    vs = [v for v in named(t) if v in facts] or list(facts)
+    if over and not under and all(facts[v] for v in vs):
+        return True
+    if under and not over and not all(facts[v] for v in vs):
+        return True
+    return False
+
+
+WAIT = re.compile(r"(esperar|espera hasta|espere|no puedes trabajar|no trabajes|no deberias trabajar|wait until|you should wait|"
+                  r"can ?not work|can't work|don't work|do not work|stay home|quedate en casa|warten|nicht arbeiten)")
+GO_ON = re.compile(r"(puedes trabajar|puedes ir a trabajar|puedes empezar|you can work|you can go|you can start|"
+                   r"kannst arbeiten|kannst beginnen|kannst los)")
+
+
+def advice_wrong(sentence: str, facts: dict, has_verdict: bool) -> bool:
+    """Without a verdict card (a weather answer) the advice must follow the data: no "wait" when every value is
+    within its limit, no "you can work" when one breaks it. With a verdict card the verdict guard decides."""
+    if has_verdict or not facts:
+        return False
+    t = norm(sentence)
+    ok = all(facts.values())
+    return bool((ok and WAIT.search(t)) or (not ok and GO_ON.search(t)))

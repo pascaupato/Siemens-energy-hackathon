@@ -23,6 +23,8 @@ Endpoints (all need a key except /api/health; static files do not, so the app st
   GET  /api/me                              → {id, name, role}
   POST /api/explain  {site, now, job, start, lang} → 2-4 sentences from the server agent on one verdict (503 without a model)
   POST /api/chat/stream, /api/explain/stream  same bodies → text/event-stream: cards (at once), delta (guarded sentences), done
+  POST /api/refine/stream {question, rules_text, card, cards, now, site, lang} → the same events: the phone's rules
+       answer rebuilt with the server's cards (they win if they differ) and a fuller guarded answer (2-4 sentences)
   POST /api/intent   {text, system, schema}  → one tool call as JSON (cloud LLM, used only when the phone has signal)
   POST /api/event    phone → ground events (job start, alerts, "I'm down", reports, escalations,
                      "conditions": hazard seen on site, optionally with one photo ≤ FSA_MAX_PHOTO_BODY)
@@ -437,10 +439,19 @@ class H(SimpleHTTPRequestHandler):
                     del EVENTS[:cut]
                     DROPPED += cut
             return self._json(200, {"ok": True})
-        if u.path.endswith("/api/chat/stream") or u.path.endswith("/api/explain/stream"):
-            from ai import agent, providers
+        if u.path.endswith("/api/chat/stream") or u.path.endswith("/api/explain/stream") or u.path.endswith("/api/refine/stream"):
+            from ai import agent, fast, providers
             try:
-                if u.path.endswith("/api/chat/stream"):
+                if u.path.endswith("/api/refine/stream"):   # the phone's rules answer, made fuller by the model
+                    ctx = agent_context(user, body.get("now"), body.get("site"))
+                    q = body.get("question")
+                    if not isinstance(q, str) or not q.strip() or not isinstance(body.get("card"), dict):
+                        raise ValueError("question (text) and card {kind, ...} are required")
+                    p = providers.get(body["provider"]) if body.get("provider") else providers.get()
+                    lang = body.get("lang") if body.get("lang") in agent.LANGS else None
+                    gen = fast.refine_stream(q[:4000], str(body.get("rules_text") or "")[:2000], body["card"],
+                                             body.get("cards"), ctx, p, lang)
+                elif u.path.endswith("/api/chat/stream"):
                     ctx = agent_context(user, body.get("now"), body.get("site"))
                     p = providers.get(body["provider"]) if body.get("provider") else None
                     gen = agent.reply_stream(body.get("messages"), ctx, p, lang=body.get("lang") if body.get("lang") in agent.LANGS else None)
