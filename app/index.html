@@ -305,8 +305,10 @@ body.vcheck #jobbar .job { display: none; }   /* on Check the verdict card carri
 /* technician: one screen. No bottom tabs; the chat sits under the verdict and the tower panel; Settings is a sheet
    (signal panel > All settings) with a Back button */
 body.tech nav { display: none; }
-body.tech { padding-bottom: env(safe-area-inset-bottom); }
-body.tech:not(.vset) main section#v-ask { display: block; min-height: 0; padding-top: 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+body.tech { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+body.tech:not(.vset) main section#v-ask { display: block; min-height: 0; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 40px; }   /* the chat: its own section, well apart from the verdict */
+.askh { display: none; margin: 0 0 10px; } body.tech .askh { display: block; }
+body.tech #v-ask .chat:empty { display: none; }
 body.tech #v-ask .chat { flex: none; }
 body.tech #v-ask .ask { bottom: env(safe-area-inset-bottom); }
 .setback { display: none; margin: 0 0 10px; } body.tech .setback { display: block; }
@@ -486,6 +488,7 @@ dialog { border: 1px solid var(--line); border-radius: var(--r); box-shadow: non
 
   <!-- ASSISTANT -->
   <section id="v-ask">
+    <h2 class="askh" data-t="askH"></h2>
     <div class="ai-status" id="aiStatus"></div>
     <div class="chat" id="chat"></div>
     <div class="quick" id="quick"></div>
@@ -681,9 +684,9 @@ Object.assign(UI.en, { moveTo: "Move to", details: "Details", noSlot24: "No slot
 Object.assign(UI.es, { moveTo: "Mover a", details: "Detalles", noSlot24: "Ningún hueco en 24 h", offDay: "Fuera de jornada", fromT: "{v} desde las {t}", whyHi: "{v} por encima del límite desde las {t} (llega a {x}, límite {l})", whyLo: "{v} por debajo del límite desde las {t} (baja a {x}, límite {l})", moreWhy: "+{n} más en Detalles", noRow: "Sin datos para esa hora. Conéctate para actualizar.", startBy: "Empezar antes de las {t}", nextWin: "Próxima ventana: {w}" });
 Object.assign(UI.de, { moveTo: "Verschieben auf", details: "Details", noSlot24: "Kein Fenster in 24 h", offDay: "Außerhalb der Arbeitszeit", fromT: "{v} ab {t}", whyHi: "{v} über dem Grenzwert ab {t} (bis {x}, Grenze {l})", whyLo: "{v} unter dem Grenzwert ab {t} (bis {x}, Grenze {l})", moreWhy: "+{n} weitere in Details", noRow: "Keine Daten für diese Zeit. Mit Netz aktualisieren.", startBy: "Vor {t} beginnen", nextWin: "Nächstes Fenster: {w}" });
 Object.assign(UI.en, { limTxt: "limit {l}" });
-Object.assign(UI.en, { timeL: "Job start time", back: "← Back", allSet: "All settings", finished: "Finished job", twSince: "On the tower since {t}", twBy: "Come down by {t}", twNoGo: "NO-GO during the job: {c}" });
-Object.assign(UI.es, { timeL: "Hora de inicio del trabajo", back: "← Volver", allSet: "Todos los ajustes", finished: "Trabajo terminado", twSince: "En la torre desde las {t}", twBy: "Bajar antes de las {t}", twNoGo: "NO-GO durante el trabajo: {c}" });
-Object.assign(UI.de, { timeL: "Arbeitsbeginn", back: "← Zurück", allSet: "Alle Einstellungen", finished: "Arbeit beendet", twSince: "Auf der Anlage seit {t}", twBy: "Abstieg bis {t}", twNoGo: "NO-GO während der Arbeit: {c}" });
+Object.assign(UI.en, { askH: "Ask", timeL: "Job start time", back: "← Back", allSet: "All settings", finished: "Finished job", twSince: "On the tower since {t}", twBy: "Come down by {t}", twNoGo: "NO-GO during the job: {c}" });
+Object.assign(UI.es, { askH: "Preguntar", timeL: "Hora de inicio del trabajo", back: "← Volver", allSet: "Todos los ajustes", finished: "Trabajo terminado", twSince: "En la torre desde las {t}", twBy: "Bajar antes de las {t}", twNoGo: "NO-GO durante el trabajo: {c}" });
+Object.assign(UI.de, { askH: "Fragen", timeL: "Arbeitsbeginn", back: "← Zurück", allSet: "Alle Einstellungen", finished: "Arbeit beendet", twSince: "Auf der Anlage seit {t}", twBy: "Abstieg bis {t}", twNoGo: "NO-GO während der Arbeit: {c}" });
 Object.assign(UI.es, { limTxt: "límite {l}" });
 Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { refining: "refining with AI…", byRulesAI: "rules + AI ({m})", srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
