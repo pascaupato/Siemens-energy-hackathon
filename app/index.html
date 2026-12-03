@@ -274,6 +274,7 @@ body.vcheck #jbDown { display: none; }   /* on Check the verdict card carries "I
 .vg td.y { background: var(--go-bg); color: var(--go); } .vg td.n { background: var(--nogo); color: #fff; font-weight: 700; } .vg td.q { background: var(--chip); color: var(--mut); }
 .vg tr.plan td.t { color: var(--ink); } .vg tr.plan td:first-child { box-shadow: inset 4px 0 0 var(--acc); }
 /* the scenario in use (chosen in Settings): one line, tap to change it */
+.period:empty { display: none; }
 .period { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .period .sc { flex: 1; min-width: 0; line-height: 1.3; } .period .sc small { display: block; color: var(--mut); font-size: 12px; }
 .period button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; }
@@ -321,6 +322,8 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 #sig.old #sigBar::before { background: var(--delay-solid); } #sig.bad #sigBar::before { background: var(--nogo-solid); }
 #sigPanel { display: none; background: var(--card); color: var(--ink); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,40,.22); font-size: 14px; min-width: 190px; max-width: 250px; }
 #sig.open #sigPanel { display: block; }
+#sigScen:not(:empty) { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); } #sigScen b { font-size: 14px; } #sigScen small { margin: 0 0 2px; }
+#sig #sigScen small { color: var(--mut); font-weight: 400; } #sig #sigScen b { color: var(--ink); }
 #sigPanel b { display: block; } #sigPanel small { display: block; color: var(--mut); margin-top: 2px; }
 #sig.old #sigPanel small { color: var(--delay); font-weight: 700; } #sig.bad #sigPanel b { color: var(--nogo); }
 #sigPanel .speed { display: block; margin-top: 8px; } #sigPanel button.sim { margin-top: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
@@ -371,7 +374,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <span class="pill" id="age"></span>
   <span class="speed" id="speed" title="Demo clock speed"></span>
 </div>
-<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button></div></div>
+<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><div id="sigScen"></div><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button></div></div>
 <div id="jobbar"></div>
 
 <main class="wrap">
@@ -780,9 +783,11 @@ function scenName(x, full) {
 }
 /* The scenario in use, read-only here: it is chosen in Settings (site + period come with it) */
 function renderPeriod() {
-  const sc = (S.scens || []).find((x) => x.id === S.scen); if (!sc) { $("#period").innerHTML = ""; return; }
-  $("#period").innerHTML = `<div class="sc"><small>${esc(t("scenNow"))}</small><b>${esc(scenName(sc, true))}</b></div><button id="pChange">${esc(t("scenChange"))}</button>`;
-  $("#pChange").onclick = () => go("set");
+  const sc = (S.scens || []).find((x) => x.id === S.scen); if (!sc) { $("#period").innerHTML = ""; $("#sigScen").innerHTML = ""; return; }
+  // shown in the right-edge signal panel (the header subtitle names it too); Check keeps the space for the verdict
+  $("#period").innerHTML = "";
+  $("#sigScen").innerHTML = `<small>${esc(t("scenNow"))}</small><b>${esc(scenName(sc, true))}</b><button class="sim" id="pChange" type="button">${esc(t("scenChange"))}</button>`;
+  $("#pChange").onclick = (e) => { e.stopPropagation(); $("#sig").classList.remove("open"); go("set"); };
 }
 function renderTasks() {
   renderPeriod();
