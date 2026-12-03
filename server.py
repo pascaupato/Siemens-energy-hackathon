@@ -525,5 +525,5 @@ if __name__ == "__main__":
     print("Cloud understanding:", "ON (" + GROQ_MODEL + ")" if os.environ.get("GROQ_API_KEY") else "off (set GROQ_API_KEY to enable)")
     sys.path.insert(0, ROOT)
     from ai.providers import available
-    print("Server agent (/api/chat):", ", ".join(available()) or "off (set ANTHROPIC_API_KEY, GROQ_API_KEY or OPENAI_API_KEY)")
+    print("Server agent (/api/chat):", ", ".join(available()) or "off (start Ollama and run ./start.sh; cloud keys are optional)")
     Server(("0.0.0.0", port), H).serve_forever()
