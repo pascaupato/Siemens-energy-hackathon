@@ -17,6 +17,12 @@
 
 `refresh=1` forces a recompute of that row (`Checker.refresh`); otherwise the server calls `Checker.ensure`, which only recomputes when the window moved. Concurrent requests for the same row are coalesced (1–2 recomputes for many callers).
 
+## `GET /api/demo-users`: demo user switch
+
+`FSA_DEMO_LOGIN=1` (start.sh's default) turns it on; otherwise 404 and the app keeps the key screen. Only the **site manager's** key gets the list (`{users: [{id, name, role, key}]}`); a technician gets 403, no key 401. The app asks for it after the manager signs in, stores it on the device, and from then on the sign-in screen and Settings switch user with one tap. Every other request is still authenticated with the picked user's own key, and the role checks are unchanged.
+
+**Risk:** whoever holds the manager key, and any device where the manager signed in once, can act as every user. Fine for a demo; set `FSA_DEMO_LOGIN=0` for real use.
+
 ## `/api/reasons`: why a job can't start (a cache for the phone)
 
 ```json

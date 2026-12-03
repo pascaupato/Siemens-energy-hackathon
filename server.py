@@ -514,6 +514,19 @@ class H(SimpleHTTPRequestHandler):
             return
         if u.path.endswith("/api/me"):
             return self._json(200, user)
+        if u.path.endswith("/api/demo-users"):
+            # Demo user switch (FSA_DEMO_LOGIN=1, start.sh's default): the SITE MANAGER's key, entered once on a demo
+            # device, lists the users with their keys, so the app can switch user with one tap. Not for technicians,
+            # never without a key. Every other request is still authenticated with the picked user's own key, and
+            # the role checks are unchanged. Turn it off (FSA_DEMO_LOGIN=0) for real use.
+            if os.environ.get("FSA_DEMO_LOGIN", "0").lower() not in ("1", "true", "yes", "on"):
+                return self._json(404, {"error": "not found"})
+            if user["role"] != "manager":
+                return self._json(403, {"error": "site manager only"})
+            order = list(PEOPLE)
+            users = sorted(({"id": pid, "name": PEOPLE[pid][0], "role": PEOPLE[pid][1], "key": k} for k, pid in KEYS.items()),
+                           key=lambda x: order.index(x["id"]))
+            return self._json(200, {"users": users})
         if u.path.endswith("/api/events"):
             try:
                 since = max(0, int(parse_qs(u.query).get("since", ["0"])[0]))

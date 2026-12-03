@@ -34,6 +34,7 @@ else
   PORT=8000
   while port_busy "$PORT"; do echo "Port $PORT is busy, trying $((PORT + 1))"; PORT=$((PORT + 1)); done
 fi
+export FSA_DEMO_LOGIN="${FSA_DEMO_LOGIN:-1}"   # demo: after the site manager's key once, switch user with one tap; 0 = off
 export PORT PYTHONUNBUFFERED=1   # keys and URLs show up at once, also when the output goes to a log
 
 LAN="$(ipconfig getifaddr en0 2>/dev/null || true)"

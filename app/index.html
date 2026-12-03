@@ -330,6 +330,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cards .vg th { position: sticky; top: 0; z-index: 3; background: var(--card); box-shadow: inset 0 -1px 0 var(--line); vertical-align: bottom; padding: 6px 8px; }
 .cards .vg th:first-child, .cards .vg td.t { text-align: left; width: 1%; white-space: nowrap; left: 0; z-index: 4; }
 .cards .vg td { padding: 4px 8px; font-variant-numeric: tabular-nums; }
+/* demo user switch: one tap per user (gate and Settings) */
+.gusers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.gusers .ubtn { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 52px; border-radius: 6px; border: 1px solid #3a4a55; background: #17262f; color: var(--top-ink); font-size: 16px; }
+.gusers .ubtn small { opacity: .75; font-size: 12px; } .gusers .ubtn[aria-pressed="true"] { border-color: #33CCCC; }
+.gusers.set { grid-column: 1 / -1; } .gusers.set .ubtn { background: var(--card); color: var(--ink); border-color: var(--line); }
+.gusers.set .ubtn[aria-pressed="true"] { border-color: var(--ink); }
 </style>
 </head>
 <body>
@@ -340,6 +346,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
       <div class="gtitle">Field Safety Assistant</div>
       <p class="gtag">Decisión de seguridad en campo, con o sin cobertura.</p>
     </div>
+    <div id="gUsers" class="gusers" hidden></div>
     <label for="gKey" id="gKeyL"></label>
     <input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="big" id="gGo"></button>
@@ -579,9 +586,9 @@ Object.assign(UI.de, { limTxt: "Grenze {l}" });
 Object.assign(UI.en, { refining: "refining with AI…", byRulesAI: "rules + AI ({m})", srcServer: "Checked on the server just now", srcStored: "No signal: stored server data from {age}", aiServer: "Rules on the phone first; open questions go to the server AI.", aiRules: "No signal: on-device rules only. Safety phrases always work.", refreshL: "Refresh server data every (min)", fsLoading: "First start: downloading the site's data from the server…", fsNoSignal: "The first start needs signal to download the site's data. After that the app works without signal.", fsRetry: "Try again" });
 Object.assign(UI.es, { refining: "afinando con IA…", byRulesAI: "reglas + IA ({m})", srcServer: "Comprobado en el servidor ahora", srcStored: "Sin cobertura: datos del servidor guardados {age}", aiServer: "Primero las reglas del móvil; las preguntas abiertas van a la IA del servidor.", aiRules: "Sin cobertura: solo reglas en el móvil. Las frases de seguridad siempre funcionan.", refreshL: "Actualizar datos del servidor cada (min)", fsLoading: "Primer arranque: descargando los datos del parque del servidor…", fsNoSignal: "El primer arranque necesita cobertura para descargar los datos del parque. Después la app funciona sin cobertura.", fsRetry: "Reintentar" });
 Object.assign(UI.de, { refining: "KI verfeinert…", byRulesAI: "Regeln + KI ({m})", srcServer: "Gerade auf dem Server geprüft", srcStored: "Kein Netz: gespeicherte Serverdaten {age}", aiServer: "Zuerst Regeln auf dem Handy; offene Fragen gehen an die Server-KI.", aiRules: "Kein Netz: nur Regeln auf dem Handy. Sicherheitssätze funktionieren immer.", refreshL: "Serverdaten aktualisieren alle (min)", fsLoading: "Erster Start: Parkdaten werden vom Server geladen…", fsNoSignal: "Der erste Start braucht Netz, um die Parkdaten zu laden. Danach funktioniert die App ohne Netz.", fsRetry: "Erneut versuchen" });
-Object.assign(UI.en, { scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
-Object.assign(UI.es, { scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
-Object.assign(UI.de, { scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
+Object.assign(UI.en, { switchU: "Switch user", roleMgr: "site manager", roleTech: "technician", scenL: "Official scenario", call112: "📞 Call 112", qMgr: ["How is the crew?", "Who can do the crane lift tomorrow?", "What is Ben doing today?", "Can I do the inspection now?", "Week plan"], qTech: ["What do I have today?", "Can I do the inspection now?", "When can we repair the blade?", "What's the weather now?", "I'm down", "I see lightning"], gateHint: "Your key decides what you see: technician or site manager.", demoBtn: "Demo without server", keyL: "Access key", login: "Sign in", logout: "Sign out", asTech: "Signed in as {n} · technician", asMgr: "Signed in as site manager", demoMode: "No key: local demo, all views visible. Ask the site manager for your key.", badKey: "Wrong key", noServer: "Server not reachable — try again with signal", keyLost: "The server rejected the key: sign in again in Settings" });
+Object.assign(UI.es, { switchU: "Cambiar de usuario", roleMgr: "jefe de parque", roleTech: "técnico", scenL: "Escenario oficial", call112: "📞 Llamar al 112", qMgr: ["¿Cómo está el equipo?", "¿Quién puede hacer la grúa mañana?", "¿Qué hace Ben hoy?", "¿Puedo hacer la inspección ahora?", "Plan de la semana"], qTech: ["¿Qué tengo hoy?", "¿Puedo hacer la inspección ahora?", "¿Cuándo podemos reparar la pala?", "¿Qué tiempo hace ahora?", "Estoy abajo", "Veo rayos"], gateHint: "Tu clave decide lo que ves: técnico o jefe de parque.", demoBtn: "Demo sin servidor", keyL: "Clave de acceso", login: "Entrar", logout: "Salir", asTech: "Conectado como {n} · técnico", asMgr: "Conectado como jefe de parque", demoMode: "Sin clave: demo local, se ven todas las vistas. Pide tu clave al jefe de parque.", badKey: "Clave incorrecta", noServer: "No hay conexión con el servidor — prueba con cobertura", keyLost: "El servidor rechazó la clave: vuelve a entrar en Ajustes" });
+Object.assign(UI.de, { switchU: "Benutzer wechseln", roleMgr: "Parkleitung", roleTech: "Techniker", scenL: "Offizielles Szenario", call112: "📞 112 anrufen", qMgr: ["Wie steht das Team?", "Wer kann morgen den Kranhub machen?", "Was macht Ben heute?", "Kann ich jetzt die Inspektion machen?", "Wochenplan"], qTech: ["Was habe ich heute?", "Kann ich jetzt die Inspektion machen?", "Wann können wir das Blatt reparieren?", "Wie ist das Wetter jetzt?", "Ich bin unten", "Ich sehe Blitze"], gateHint: "Dein Schlüssel bestimmt, was du siehst: Techniker oder Parkleitung.", demoBtn: "Demo ohne Server", keyL: "Zugangsschlüssel", login: "Anmelden", logout: "Abmelden", asTech: "Angemeldet als {n} · Techniker", asMgr: "Angemeldet als Parkleitung", demoMode: "Kein Schlüssel: lokale Demo, alle Ansichten sichtbar. Schlüssel bei der Parkleitung holen.", badKey: "Falscher Schlüssel", noServer: "Server nicht erreichbar — mit Netz erneut versuchen", keyLost: "Der Server hat den Schlüssel abgelehnt: in Einstellungen neu anmelden" });
 Object.assign(UI.en, { photoAdd: "Attach photo", photoAgain: "Change photo", simL: "SIMULATED", photoRes: "Photo result", photoSample: ["Sky: towering clouds building to the west (possible storm)", "Ice on the blade: cannot be ruled out from a photo", "Visibility: reduced at hub height"], photoNote: "Prepared example: your photo has not been analysed and the verdict does not change.", photoSend: "Send to ground (text only)", photoSent: "Sent to ground", photoQueued: "Queued: sent when there is signal", photoDel: "Remove" });
 Object.assign(UI.es, { photoAdd: "Adjuntar foto", photoAgain: "Cambiar foto", simL: "SIMULADO", photoRes: "Resultado de la foto", photoSample: ["Cielo: nubes de desarrollo vertical al oeste (posible tormenta)", "Hielo en la pala: no se puede descartar con una foto", "Visibilidad: reducida a la altura del buje"], photoNote: "Ejemplo preparado: tu foto no se ha analizado y el veredicto no cambia.", photoSend: "Enviar a tierra (solo texto)", photoSent: "Enviado a tierra", photoQueued: "En cola: se envía al volver la cobertura", photoDel: "Quitar" });
 Object.assign(UI.de, { photoAdd: "Foto anhängen", photoAgain: "Foto ändern", simL: "SIMULIERT", photoRes: "Foto-Ergebnis", photoSample: ["Himmel: Quellwolken im Westen (mögliches Gewitter)", "Eis am Blatt: auf einem Foto nicht auszuschließen", "Sicht: auf Nabenhöhe eingeschränkt"], photoNote: "Vorbereitetes Beispiel: dein Foto wurde nicht analysiert und das Ergebnis ändert sich nicht.", photoSend: "An Boden senden (nur Text)", photoSent: "An Boden gesendet", photoQueued: "In Warteschlange: wird bei Netz gesendet", photoDel: "Entfernen" });
@@ -1606,6 +1613,7 @@ function renderSettings() {
   $("#setCard").innerHTML = `
     <label>${t("keyL")}</label><div><button class="ghost" id="sLogout">${t(S.me ? "logout" : "login")}</button></div>
     <p class="m" id="sWho" style="grid-column:1/-1;margin:0">${who}</p>
+    ${ls.get("demoUsers", null) ? `<label>${t("switchU")}</label><div class="gusers set" id="sUsers">${userButtons(ls.get("demoUsers", null))}</div>` : ""}
     ${(S.scens || []).length ? `<label>${t("scenL")}</label><select id="sScen">${allowedScens().map((x) => `<option value="${x.id}" ${x.id === S.scen ? "selected" : ""}>${esc(scenName(x, true))}</option>`).join("")}</select>` : ""}
     <label>${t("lang")}</label><select id="sLang"><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select>
     <label>${t("voice")}</label>${sw("sVoice", S.voice)}
@@ -1629,6 +1637,7 @@ function renderSettings() {
   num("#sCau", "caution", () => (S.agent.state.settings.caution = S.caution / 100));
   if ($("#sGround")) $("#sGround").onclick = () => window.open("ground.html", "_blank");
   $("#sLogout").onclick = logout;
+  if ($("#sUsers")) wireUsers($("#sUsers"));
   if ($("#sScen")) $("#sScen").onchange = (e) => { ls.set("scen", e.target.value); location.reload(); };
   $("#sReset").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("fsa:") && k !== "fsa:llmLoaded").forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } location.reload(); };
   const W = S.agent.words();
@@ -1643,7 +1652,20 @@ function renderSettings() {
 function showGate() {
   $("#gKeyL").textContent = t("keyL"); $("#gGo").textContent = t("login"); $("#gDemo").textContent = t("demoBtn");
   $("#gMsg").textContent = t("gateHint"); $("#gDemo").hidden = true; $("#gKey").value = "";
-  $("#gate").hidden = false; setTimeout(() => $("#gKey").focus(), 50);
+  const users = ls.get("demoUsers", null);   // demo: the site manager's key once, then one tap per user
+  $("#gUsers").hidden = !users; $("#gUsers").innerHTML = users ? userButtons(users) : "";
+  wireUsers($("#gUsers"));
+  $("#gate").hidden = false; if (!users) setTimeout(() => $("#gKey").focus(), 50);
+}
+/* Demo user switch (server FSA_DEMO_LOGIN, on in start.sh): once the site manager has signed in on this device,
+   /api/demo-users gives every user's key; switching user is then one tap here and in Settings. Off: 404, keys as before. */
+const userButtons = (users) => users.map((u) => `<button class="ubtn" data-k="${esc(u.key)}" aria-pressed="${!!(S.me && S.me.id === u.id)}"><b>${esc(u.name)}</b><small>${esc(t(u.role === "manager" ? "roleMgr" : "roleTech"))}</small></button>`).join("");
+function wireUsers(box) { box.querySelectorAll(".ubtn").forEach((b) => (b.onclick = () => login(b.dataset.k))); }
+async function loadDemoUsers(key) {
+  try {
+    const r = await fetch("api/demo-users", { headers: { "X-FSA-Key": key } });
+    if (r.ok) ls.set("demoUsers", (await r.json()).users); else if (r.status === 404) ls.set("demoUsers", null);
+  } catch (e) { /* offline: keep what we have */ }
 }
 async function login(key) {
   if (!key) return;
@@ -1653,6 +1675,7 @@ async function login(key) {
     if (r.status === 401) { $("#gMsg").textContent = t("badKey"); return; }
     if (!r.ok) throw new Error(r.status);
     S.me = await r.json(); S.key = key; ls.set("key", key); ls.set("me", S.me);
+    if (S.me.role === "manager") await loadDemoUsers(key);
     signedIn();
   } catch (e) { $("#gMsg").textContent = t("noServer"); }
 }
