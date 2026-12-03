@@ -134,6 +134,7 @@ def template(cards: list, lang: str | None) -> str | None:
     return None
 
 
+BAD_WORDS = re.compile(r"(?<![a-z])(vereda|veredas)(?![a-z])")   # known mistranslations: the sentence is dropped
 _ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(\s*UTC)?")
 VERDICT_WORDS = {"NO_GO": "NO-GO", "NO_DATA": "NO DATA"}
 

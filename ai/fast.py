@@ -26,6 +26,11 @@ CACHE: dict = {}
 _LOCK = threading.Lock()
 LANG_NAMES = {"en": "English", "es": "Spanish", "de": "German"}
 
+GLOSSARY = {   # the verdict words in plain language (a 7B model wrote "La vereda" for "the verdict")
+    "es": "\nPalabras fijas: GO = «Se puede empezar», DELAY = «Esperar», NO_GO = «No se puede», NO_DATA = «Sin datos». "
+          "No uses «vereda».",
+    "de": "\nFeste Wörter: GO = «Kann beginnen», DELAY = «Warten», NO_GO = «Nicht möglich», NO_DATA = «Keine Daten».",
+}
 NARRATE = """You write for a wind-farm field technician (not a computer expert). The app already shows the cards \
 below: the safety verdict, the limits table, other windows or the weather. The verdict comes from the checker and is \
 final; you never decide or change it. Safety first.
@@ -139,7 +144,7 @@ def compact(cards: list) -> str:
 def narrate(p, cards: list, question: str, lang: str | None, messages: list[dict]) -> tuple[str, str | None]:
     """One short model call over the cards, then agent.card_guard. A model error -> the fixed lead (cards stay)."""
     from ai import agent
-    system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question"))
+    system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question")) + GLOSSARY.get(lang or "", "")
     user = f"Question: {question}\n{cause.hint(cards)}\nCards: {compact(cards)}"
     try:
         text = p.say(system, user, MAX_TOKENS)
@@ -250,7 +255,7 @@ def answer_stream(question: str, ctx: Context, p, lang: str | None, messages: li
     if not cards:
         return
     yield "cards", cards
-    system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question"))
+    system = NARRATE.format(lang=LANG_NAMES.get(lang or "", "the language of the question")) + GLOSSARY.get(lang or "", "")
     user = f"Question: {question}\n{cause.hint(cards)}\nCards: {compact(cards)}"
     pieces = p.say_stream(system, user, MAX_TOKENS) if hasattr(p, "say_stream") else iter([p.say(system, user, MAX_TOKENS)])
     gen = guarded_sentences(pieces, cards, messages, lang)

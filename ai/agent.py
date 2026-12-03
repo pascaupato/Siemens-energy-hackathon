@@ -206,6 +206,8 @@ class SentenceGuard:
             return "verdict"
         if not cause.named(sentence) <= self.causes:
             return "cause"
+        if cause.BAD_WORDS.search(cause.norm(sentence)):
+            return "wording"
         return None
 
 
