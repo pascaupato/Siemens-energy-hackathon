@@ -90,6 +90,9 @@
   };
   const LOC = { en: "en-GB", es: "es-ES", de: "de-DE" };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // text with numbers, units or operators goes through the shared formatter (app/fmt.js) when the page has it
+  const T = (s) => (typeof Fmt !== "undefined" ? Fmt.text(s) : esc(s));
+  const Tu = (u, space = true) => (typeof Fmt !== "undefined" ? Fmt.unit(u, space) : esc((space ? " " : "") + u));
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 
   function fmt(lang) {
@@ -106,14 +109,14 @@
   }
 
   function verdictHtml(c, f) {
-    const L = f.L, lines = [`<div class="cw">${esc(L.win)}: ${esc(f.span(c.start, c.end))}</div>`];
-    if (c.latest_start) lines.push(`<div>${esc(L.latest)}: <b>${esc(f.when(c.latest_start))}</b></div>`);
-    if (c.earliest_start) lines.push(`<div>${esc(L.earliest)}: <b>${esc(f.when(c.earliest_start))}</b></div>`);
+    const L = f.L, lines = [`<div class="cw">${esc(L.win)}: ${T(f.span(c.start, c.end))}</div>`];
+    if (c.latest_start) lines.push(`<div>${esc(L.latest)}: <b>${T(f.when(c.latest_start))}</b></div>`);
+    if (c.earliest_start) lines.push(`<div>${esc(L.earliest)}: <b>${T(f.when(c.earliest_start))}</b></div>`);
     if (c.reason) {
       const r = c.reason, x = r.variable === "work_hours" ? `${L.v.work_hours}` : `${L.v[r.variable] || r.variable} ${r.value === null ? L.noData : f.val(r.variable, r.value, r.unit)} (${f.rule(r.variable, r, r.unit)})`;
-      lines.push(`<div>${esc(L.why)}: <b>${esc(x)}</b> ${esc(L.at)} ${esc(f.hm(r.at))} UTC</div>`);
+      lines.push(`<div>${esc(L.why)}: <b>${T(x)}</b> ${esc(L.at)} ${T(f.hm(r.at) + " UTC")}</div>`);
     }
-    if (c.better) lines.push(`<div class="cb"><b>${esc(L.better)}: ${esc(f.span(c.better.start, c.better.end))}</b><br><span class="small">${esc(fill(L.betterWhy, { p: Math.round(c.better.margin * 100), q: Math.max(0, Math.round(c.better.current_margin * 100)) }))}</span><br><button class="chip" data-job="${esc(c.job)}" data-at="${esc(c.better.start)}">${esc(f.span(c.better.start, c.better.end))}</button></div>`);
+    if (c.better) lines.push(`<div class="cb"><b>${esc(L.better)}: ${T(f.span(c.better.start, c.better.end))}</b><br><span class="small">${T(fill(L.betterWhy, { p: Math.round(c.better.margin * 100), q: Math.max(0, Math.round(c.better.current_margin * 100)) }))}</span><br><button class="chip" data-job="${esc(c.job)}" data-at="${esc(c.better.start)}">${esc(f.span(c.better.start, c.better.end))}</button></div>`);
     if (c.blocking) lines.push(`<div>${esc(L.block)}: <b>${esc(c.blocking.map((v) => L.v[v] || v).join(", ") || "–")}</b></div>`);
     return `<div class="card cv ${esc(c.status)}"><div class="ch"><b class="cst">${esc(L.st[c.status] || c.status)}</b><span>${esc(f.name(c))}</span></div>${lines.join("")}</div>`;
   }
@@ -121,9 +124,9 @@
   function windowHtml(c, f) {
     const L = f.L;
     const rows = c.rows.map((r) => r.variable === "work_hours"
-      ? `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v.work_hours)}</td><td>${esc(r.hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))} UTC</td><td></td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`
-      : `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v[r.variable] || r.variable)}</td><td>${esc(r.rules.map((x) => f.rule(r.variable, x, "")).join(" · ") + (r.unit ? " " + r.unit : ""))}</td>`
-        + `<td class="w">${esc(f.val(r.variable, r.worst, r.unit))}${r.min !== null && r.min !== r.max ? `<small>${esc(f.num(r.variable, r.min) + "–" + f.num(r.variable, r.max))}</small>` : ""}</td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`).join("");
+      ? `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v.work_hours)}</td><td>${esc(r.hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))}${Tu("UTC")}</td><td></td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`
+      : `<tr class="${r.ok ? "y" : "n"}"><td>${esc(L.v[r.variable] || r.variable)}</td><td>${T(r.rules.map((x) => f.rule(r.variable, x, "")).join(" · ") + (r.unit ? " " + r.unit : ""))}</td>`
+        + `<td class="w">${T(f.val(r.variable, r.worst, r.unit))}${r.min !== null && r.min !== r.max ? `<small>${esc(f.num(r.variable, r.min) + "–" + f.num(r.variable, r.max))}</small>` : ""}</td><td class="mk">${r.ok ? "✓" : "✕"}</td></tr>`).join("");
     return `<div class="card"><table class="wt"><tr><th>${esc(L.cond)}</th><th>${esc(L.lim)}</th><th>${esc(L.worst)}</th><th></th></tr>${rows}</table></div>`;
   }
 
@@ -132,20 +135,20 @@
   }
 
   function weatherHtml(c, f) {
-    const L = f.L, head = c.variables.map((x) => `<th>${esc(L.v[x.variable] || x.variable)}<small>${esc(x.unit)}</small></th>`).join("");
-    const rows = c.rows.map((r) => `<tr><td class="t">${esc(f.day(r.time))} ${esc(f.hm(r.time))}</td>${r.values.map((x, i) => `<td>${esc(f.num(c.variables[i].variable, x))}</td>`).join("")}</tr>`).join("");
-    return `<div class="card"><div class="vg"><table><tr><th>${esc(L.time)} UTC</th>${head}</tr>${rows}</table></div></div>`;
+    const L = f.L, head = c.variables.map((x) => `<th>${esc(L.v[x.variable] || x.variable)}<small>${Tu(x.unit, false)}</small></th>`).join("");
+    const rows = c.rows.map((r) => `<tr><td class="t">${esc(f.day(r.time))} ${T(f.hm(r.time))}</td>${r.values.map((x, i) => `<td>${esc(f.num(c.variables[i].variable, x))}</td>`).join("")}</tr>`).join("");
+    return `<div class="card"><div class="vg"><table><tr><th>${esc(L.time)}${Tu("UTC")}</th>${head}</tr>${rows}</table></div></div>`;
   }
 
   function limitsHtml(c, f) {
-    const L = f.L, rows = c.conditions.map((x) => `<tr><td>${esc(L.v[x.variable] || x.variable)}</td><td>${esc(f.rule(x.variable, x, x.unit))}</td></tr>`).join("");
-    return `<div class="card"><b>${esc(L.limits)} · ${esc(f.name(c))}</b><div class="small">${esc(fill(L.minH, { h: c.min_hours }))} · ${esc(L.v.work_hours)} ${esc(c.working_hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))} UTC</div><table class="wt">${rows}</table></div>`;
+    const L = f.L, rows = c.conditions.map((x) => `<tr><td>${esc(L.v[x.variable] || x.variable)}</td><td>${T(f.rule(x.variable, x, x.unit))}</td></tr>`).join("");
+    return `<div class="card"><b>${esc(L.limits)} · ${esc(f.name(c))}</b><div class="small">${T(fill(L.minH, { h: c.min_hours }))} · ${esc(L.v.work_hours)} ${esc(c.working_hours_utc.map((h) => String(h).padStart(2, "0")).join("–"))}${Tu("UTC")}</div><table class="wt">${rows}</table></div>`;
   }
 
   function noDataHtml(c, f) {
     const head = c.job ? "" : `<div class="ch"><b class="cst">${esc(f.L.st.NO_DATA)}</b></div>`;   // a job's verdict card already says it
-    return `<div class="card cv NO_DATA">${head}<div>${esc(f.L.req)}: ${esc(f.span(c.from, c.to))}</div>`
-      + `<div>${esc(f.L.noFc)}: <b>${esc(f.span(c.available_from, c.available_to))}</b></div></div>`;
+    return `<div class="card cv NO_DATA">${head}<div>${esc(f.L.req)}: ${T(f.span(c.from, c.to))}</div>`
+      + `<div>${esc(f.L.noFc)}: <b>${T(f.span(c.available_from, c.available_to))}</b></div></div>`;
   }
 
   const R = { no_data: noDataHtml, verdict: verdictHtml, window: windowHtml, options: optionsHtml, weather: weatherHtml, limits: limitsHtml };

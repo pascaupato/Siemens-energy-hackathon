@@ -404,7 +404,8 @@
     const taskName = (id) => (pack.tasks[id].name || {})[st.lang] || id;
     const shortName = (id) => (pack.tasks[id].short || {})[st.lang] || id;
     const fmtNum = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
-    function why(h) {
+    function why(h, lang) {   // lang: the screen's language (Check / manager views); default: the chat's language
+      const L = () => W[lang || st.lang] || W.en, TL = () => TW[lang || st.lang] || TW.en;
       if (h.variable === "work_hours") { const [a, b] = pack.settings.workday || [8, 17];   // the working-hours condition, said in words
         return fill(TL().offHours, { a: String(a).padStart(2, "0") + ":00", b: String(b).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", t: hm(Date.parse(h.from)) }); }
       if (h.worst === null || h.worst === undefined) return fill(L().noData, { v: L().v[h.variable] || h.variable, t: String(h.from).slice(11, 16) });   // no value to show: never "null"/"0"

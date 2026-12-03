@@ -11,6 +11,8 @@
 @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); }   /* OFL, fonts/JetBrainsMono-OFL.txt; Latin subset */
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap; src: url("fonts/JetBrainsMono-Bold.woff2") format("woff2"); }
 /* Outdoor UI: large type, gloves-size targets, colour only where it carries the decision. */
 :root {
   --bg: #EEF2F4; --card: #FFFFFF; --ink: #0E1A22; --mut: #5B6B76; --line: #D6DEE3; --chip: #E3E9ED;
@@ -153,11 +155,10 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 /* assistant view: wider centred column, room between blocks, quiet download button, greeting as the invitation */
 main.wrap:has(> #v-ask.on), body:has(#v-ask.on) header .wrap, body:has(#v-ask.on) nav .wrap { max-width: calc(760px + 28px); }   /* header and nav follow; other views keep the 560px column */
 #v-ask > * { max-width: 760px; margin-inline: auto; }
-#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; }
+#v-ask .ai-status { gap: 8px 12px; margin-bottom: 18px; justify-content: center; text-align: center; }   /* the line and its button centred as one group */
 #v-ask .ai-status button { font-size: 12px; font-weight: 600; padding: 4px 10px; min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--mut); opacity: .8; }
 #v-ask .ai-status button:hover { opacity: 1; }
 #v-ask .chat { gap: 14px; margin-bottom: 18px; }
-#chat > .msg.ai:first-child { border: 2px solid color-mix(in srgb, var(--acc) 45%, transparent); border-left: 6px solid var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--card)); padding: 16px 18px; }   /* greeting = the "Try: …" examples */
 #v-ask .quick { gap: 8px; padding: 2px 0 6px; margin-bottom: 4px; }
 @supports not selector(::-webkit-scrollbar) { #v-ask .quick { scrollbar-width: thin; scrollbar-color: var(--line) transparent; } }   /* Firefox; Chrome ignores ::-webkit-scrollbar when these are set */
 #v-ask .quick::-webkit-scrollbar { height: 4px; } #v-ask .quick::-webkit-scrollbar-track { background: transparent; } #v-ask .quick::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
@@ -279,6 +280,25 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cards .cv.NO_GO, .cards .cv.NO_DATA { background: var(--nogo-bg); border-color: var(--nogo-solid); }
 .wo.GO { border-left-color: var(--go-solid); } .wo.DELAY { border-left-color: var(--delay-solid); } .wo.NO_GO, .wo.INVALID, .wo.NO_DATA { border-left-color: var(--nogo-solid); }
 .vg td.n { background: var(--nogo-solid); color: var(--on-solid); }
+
+/* Signal (tito, 3 Dec): ONE narrow vertical pill on the right edge, on every tab, no text: green = signal and a fresh
+   forecast, amber = forecast older than 6 h, red = no signal. Hover / tap opens a small panel to its left (signal, data
+   age, demo clock, "simulate no signal"); it closes on mouse leave, a second tap or after 4 s. Never over the chat
+   input or the bottom nav (vertically centred). The old #status bubble and the pill in the verdict card are gone. */
+#status { display: none !important; }
+#sig { position: fixed; right: env(safe-area-inset-right); top: 50%; transform: translateY(-50%); z-index: 30; display: flex; flex-direction: row-reverse; align-items: center; }
+#sigBar { width: 22px; height: 56px; padding: 0 6px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+#sigBar::before { content: ""; display: block; width: 10px; height: 48px; border-radius: 6px; background: var(--go-solid); box-shadow: 0 0 0 2px var(--card); }
+#sig.old #sigBar::before { background: var(--delay-solid); } #sig.bad #sigBar::before { background: var(--nogo-solid); }
+#sigPanel { display: none; background: var(--card); color: var(--ink); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,40,.22); font-size: 14px; min-width: 190px; max-width: 250px; }
+#sig.open #sigPanel { display: block; }
+#sigPanel b { display: block; } #sigPanel small { display: block; color: var(--mut); margin-top: 2px; }
+#sig.old #sigPanel small { color: var(--delay); font-weight: 700; } #sig.bad #sigPanel b { color: var(--nogo); }
+#sigPanel .speed { display: block; margin-top: 8px; } #sigPanel button.sim { margin-top: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+/* operators with ligatures (<= drawn as ≤) and units in grey; the number keeps its style (app/fmt.js) */
+.op { font-family: "JetBrains Mono", ui-monospace, monospace; font-feature-settings: "calt" 1, "liga" 1; font-variant-ligatures: contextual common-ligatures; font-size: .92em; letter-spacing: 0; }
+.unit { color: var(--mut); font-weight: inherit; }
+.status .unit, .cst .unit, .st .unit, .badge .unit { color: inherit; }
 </style>
 </head>
 <body>
@@ -308,6 +328,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   <span class="pill" id="age"></span>
   <span class="speed" id="speed" title="Demo clock speed"></span>
 </div>
+<div id="sig" role="status" aria-live="polite"><button id="sigBar" type="button"></button><div id="sigPanel"><b id="sigT"></b><small id="sigAge"></small><div id="sigClock"></div><button class="sim" id="sigSim" type="button"></button></div></div>
 <div id="jobbar"></div>
 
 <main class="wrap">
@@ -407,6 +428,7 @@ var Engine = RowEngine.make({
 });
 </script>
 <script src="margin_text.js"></script>
+<script src="fmt.js"></script>
 <script src="details.js"></script>
 <script src="cards.js"></script>
 <script src="rules.js"></script>
@@ -541,6 +563,8 @@ const IC = {
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fx = (s) => (typeof Fmt !== "undefined" ? Fmt.text(s) : esc(s));   // numbers + grey units + ligature operators (app/fmt.js)
+if (typeof Fmt !== "undefined") Fmt.onchange = () => { try { renderAll(); } catch (e) {} };   // font missing: Unicode operators
 
 /* status bubble hides while scrolling down, comes back when scrolling up */
 let lastY = 0;
@@ -642,10 +666,34 @@ function renderTop() {
 }
 /* compact signal + data-age pill for the verdict card (same state as the #status bubble) */
 function vstatHtml() {
+  return "";   // the signal lives in the global #sig pill now (renderSig)
   const on = online(), a = ageText(), warn = a.h > 1 || !on;
   return `<button class="vstat${on ? "" : " off"}${warn ? " warn" : ""}" title="${esc(t("ageT"))}" aria-label="${esc((on ? t("online") : t("offline")) + ", " + a.s)}"><span class="dot"></span><span>${esc(on ? t("online") : t("offline"))}${S.outbox.length ? " · " + S.outbox.length : ""}<small>↻ ${esc(a.s)}</small></span></button>`;
 }
+const SIG_W = { en: ["Simulate no signal", "Restore signal"], es: ["Simular sin cobertura", "Recuperar cobertura"], de: ["Kein Netz simulieren", "Netz wiederherstellen"] };
+function renderSig() {
+  const el = $("#sig"); if (!el) return;
+  const on = online(), a = ageText(), cls = !on ? "bad" : a.h > 6 ? "old" : "ok";
+  el.classList.remove("ok", "old", "bad"); el.classList.add(cls);
+  const age = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
+  $("#sigT").textContent = (on ? t("online") : t("offline")) + (S.outbox.length ? " · " + t("queued", { n: S.outbox.length }) : "");
+  $("#sigAge").textContent = age;
+  $("#sigBar").setAttribute("aria-label", $("#sigT").textContent + ". " + age);
+  $("#sigBar").setAttribute("aria-expanded", el.classList.contains("open") ? "true" : "false");
+  $("#sigSim").textContent = (SIG_W[S.lang] || SIG_W.en)[S.simOffline ? 1 : 0];
+}
+(function wireSig() {
+  const el = document.getElementById("sig"); if (!el) return;
+  let timer = null;
+  const open = (v, auto) => { el.classList.toggle("open", v); clearTimeout(timer); if (v && auto) timer = setTimeout(() => el.classList.remove("open"), 4000); renderSig(); };
+  el.addEventListener("mouseenter", () => open(true, false));
+  el.addEventListener("mouseleave", () => open(false));
+  document.getElementById("sigBar").addEventListener("click", (e) => { e.stopPropagation(); open(!el.classList.contains("open"), true); });
+  document.getElementById("sigSim").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("net").click(); open(true, true); });
+  const sp = document.getElementById("speed"); if (sp) document.getElementById("sigClock").appendChild(sp);   // the demo clock moves into the panel
+})();
 function renderVstat() {
+  renderSig();
   document.querySelectorAll(".vstat").forEach((b) => { b.outerHTML = vstatHtml(); });
 }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".vstat")) $("#net").click(); });   // same as the bubble: simulate losing signal
@@ -728,7 +776,7 @@ function renderTechHome() {
   let line;
   if (status === "GO") line = `${hm(start)}–${hm(start + hours * H)} · ${t("latest").toLowerCase()} ${dayHm(Date.parse(r.latest_start))}`;
   else if (status === "NO_DATA") line = t("noRow");
-  else line = hz ? S.agent.why(hz) : "";
+  else line = hz ? S.agent.why(hz, S.lang) : "";
   // slots: every safe window in the next 24 h where the whole job fits, from its first possible start
   const nowStep = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
   const slots = (r.windows || []).map(([a, b]) => [Math.max(Date.parse(a), nowStep), Date.parse(b)]).filter(([a, b]) => b - a >= hours * H && !(status === "GO" && a <= start && start < b)).slice(0, 3);
@@ -736,13 +784,13 @@ function renderTechHome() {
   const bar = (r.windows || []).map(([a, b]) => `<i style="left:${pct(Date.parse(a))}%;width:${pct(Date.parse(b)) - pct(Date.parse(a))}%"></i>`).join("")
     + `<b style="left:0;width:${pct(start + hours * H)}%"></b>`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${hm(start + k * span)}</span>`).join("");
-  const off = !online() || !S.key ? `<p class="small">${esc(t("srcStored", { age: ageText().s }))}</p>` : "";
-  const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${esc(stale)}</p>` : "";
+  const off = !online() || !S.key ? `<p class="small">${fx(t("srcStored", { age: ageText().s }))}</p>` : "";
+  const stale = S.agent.staleGoNote(status, ageText().h), staleHtml = stale ? `<p class="stale">${fx(stale)}</p>` : "";
   $("#verdict").innerHTML = `<div class="verdict ${status}">
-      <div class="status">${esc(W[status] || status)}</div>
-      ${line ? `<p class="tline">${esc(line)}</p>` : ""}
+      <div class="status">${fx(W[status] || status)}</div>
+      ${line ? `<p class="tline">${fx(line)}</p>` : ""}
       ${staleHtml}
-      <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
+      ${(r.windows || []).length ? `<div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>` : ""}
       ${status !== "GO" && slots.length ? `<div class="slots">${slots.map(([a, b], i) => `<button class="big ghost" data-slot="${i}">${t("moveTo")} ${dayHm(a)} <span class="small">(${t("until")} ${dayHm(b)})</span></button>`).join("")}</div>` : ""}
       ${status !== "GO" && status !== "NO_DATA" && !slots.length ? `<p class="tline">${t("noSlot24")}</p>` : ""}
       <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="details">${t("details")}</button>${vstatHtml()}</div>
@@ -774,34 +822,34 @@ function openDetails(task, start) {
   const stats = Details.windowStats(S.pack, task, start, hours);
   const [wa, wb] = S.pack.settings.workday || [8, 17], p2 = (x) => String(x).padStart(2, "0");
   const rows = stats.map((s) => s.variable === "work_hours"
-    ? `<tr class="${s.ok ? "y" : "n"}"><td>${esc(t("hoursL"))}</td><td>${esc(`${p2(wa)}–${p2(wb)} ${tz()}`)}</td><td class="w"></td><td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`
-    : `<tr class="${s.ok ? "y" : "n"}"><td>${esc(vn(s.variable))}</td>`
-    + `<td>${esc(s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") + unit(s.variable))}</td>`
-    + `<td class="w">${s.worst == null ? "?" : esc(fmt(s.worst) + unit(s.variable))}${s.min != null && s.min !== s.max ? `<small>${esc(fmt(s.min) + "–" + fmt(s.max))}</small>` : ""}</td>`
+    ? `<tr class="${s.ok ? "y" : "n"}"><td>${fx(t("hoursL"))}</td><td>${fx(`${p2(wa)}–${p2(wb)} ${tz()}`)}</td><td class="w"></td><td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`
+    : `<tr class="${s.ok ? "y" : "n"}"><td>${fx(vn(s.variable))}</td>`
+    + `<td>${fx(s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") + unit(s.variable))}</td>`
+    + `<td class="w">${s.worst == null ? "?" : fx(fmt(s.worst) + unit(s.variable))}${s.min != null && s.min !== s.max ? `<small>${fx(fmt(s.min) + "–" + fmt(s.max))}</small>` : ""}</td>`
     + `<td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`).join("");
   let note = "";
   if (status === "GO") {
     const b = Details.bestWindow(S.pack, task, start, hours, r.windows, from);
-    if (b) note = `<div class="dnote"><b>${esc(t("betterW", { w: span(b.start, b.end) }))}</b>`
-      + `<span class="small">${esc(t("betterWhy", { p: Math.round(b.margin * 100), q: Math.max(0, Math.round(b.current * 100)) }))}</span>`
-      + `<div class="chips"><button data-at="${b.start}">${esc(t("details"))} ${esc(dayHm(b.start))}</button></div></div>`;
+    if (b) note = `<div class="dnote"><b>${fx(t("betterW", { w: span(b.start, b.end) }))}</b>`
+      + `<span class="small">${fx(t("betterWhy", { p: Math.round(b.margin * 100), q: Math.max(0, Math.round(b.current * 100)) }))}</span>`
+      + `<div class="chips"><button data-at="${b.start}">${fx(t("details"))} ${fx(dayHm(b.start))}</button></div></div>`;
   } else if (status === "DELAY") {
     const opts = Details.delayOptions(r.windows, hours, from, { skipStart: start });
-    if (opts.length) note = `<div class="dnote"><b>${esc(t("otherW"))}</b><div class="chips">`
-      + opts.map((o) => `<button data-at="${o.start}">${esc(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
+    if (opts.length) note = `<div class="dnote"><b>${fx(t("otherW"))}</b><div class="chips">`
+      + opts.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
   } else if (status === "NO_GO") {
     const bl = Details.blocker(S.pack, task, from, horizonH);
-    note = `<div class="dnote"><b>${esc(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
+    note = `<div class="dnote"><b>${fx(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
   }
-  $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${esc(W[status] || status)}</b><span>${esc((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${esc(t("winL"))} ${esc(span(start, end))}</span></div>
-    <table class="wt"><tr><th>${esc(t("condL"))}</th><th>${esc(t("limL"))}</th><th>${esc(t("worstL"))}</th><th></th></tr>${rows}</table>
+  $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${fx(W[status] || status)}</b><span>${fx((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${fx(t("winL"))} ${fx(span(start, end))}</span></div>
+    <table class="wt"><tr><th>${fx(t("condL"))}</th><th>${fx(t("limL"))}</th><th>${fx(t("worstL"))}</th><th></th></tr>${rows}</table>
     ${note}
-    <details class="every"><summary>${esc(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
-    <div class="aiexp"><small>${esc(t("aiExp"))}</small><p id="aiExpT" class="load">${esc(t("explLoad"))}</p></div>`;
+    <details class="every"><summary>${fx(t("every10"))}</summary>${condGrid(task, start, hours, [start, end])}</details>
+    <div class="aiexp"><small>${fx(t("aiExp"))}</small><p id="aiExpT" class="load">${fx(t("explLoad"))}</p></div>`;
   document.querySelectorAll("#dlgBody [data-at]").forEach((b) => (b.onclick = () => openDetails(task, +b.dataset.at)));
   if (!$("#dlg").open) $("#dlg").showModal();
   const tok = (S.detTok = task.id + "@" + start + "@" + S.lang);
-  const show = (txt, rules) => { if (S.detTok !== tok || !$("#aiExpT")) return; $("#aiExpT").className = ""; $("#aiExpT").innerHTML = esc(txt) + (rules ? `<br><span class="small">${esc(t("explRules"))}</span>` : ""); };
+  const show = (txt, rules) => { if (S.detTok !== tok || !$("#aiExpT")) return; $("#aiExpT").className = ""; $("#aiExpT").innerHTML = fx(txt) + (rules ? `<br><span class="small">${fx(t("explRules"))}</span>` : ""); };
   if (!online() || !S.key || !S.api.explain) return show(d.text, true);
   const plain = () => S.api.explain(task.id, start, S.lang).then((j) => (j && j.text && !j.guard ? show(j.text, false) : show(d.text, true))).catch(() => show(d.text, true));
   if (!S.api.explainStream) return plain();
@@ -829,7 +877,7 @@ function condGrid(task, from, hours, plan) {
     const x = Engine.valuesAt(S.pack, ts)[v]; if (x == null) return "?";
     return conds.filter((c) => c.variable === v).every((c) => OPS[c.op](x, c.limit)) ? "1" : "0";
   };
-  let h = `<tr><th></th><th>✓</th><th>${esc(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${vars.map((v) => `<th>${esc(W.v[v] || v)}<small>${esc(lim(v))}</small></th>`).join("")}</tr>`;
+  let h = `<tr><th></th><th>✓</th><th>${fx(t("hoursL"))}<small>${String(wa).padStart(2, "0")}–${wb}</small></th>${vars.map((v) => `<th>${fx(W.v[v] || v)}<small>${fx(lim(v))}</small></th>`).join("")}</tr>`;
   for (let ts = a0; ts < a0 + hours * H; ts += step) {
     const val = Engine.valuesAt(S.pack, ts), hr = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(ts));
     const cells = vars.map((v) => { const b = bit(v, ts), x = val[v]; return b === "1" ? ["y", fmt(x)] : b === "0" ? ["n", fmt(x)] : ["q", "?"]; });
@@ -858,7 +906,7 @@ function longestSafe(task, a, b) {
 }
 /* "gusts <= 12: 12.1 m/s at 11:40 (up to 13.3)": the value AT the time named, the worst one apart */
 function failLine(h) {
-  if (h.variable === "work_hours") return S.agent.why(h);
+  if (h.variable === "work_hours") return S.agent.why(h, S.lang);
   const p = S.pack, T0 = Date.parse(p.t0), st = p.step_min * MIN, from = Date.parse(h.from);
   const first = (p.series[h.variable] || [])[Math.ceil((from - T0) / st)], u = (p.units || {})[h.variable] ? " " + p.units[h.variable] : "";
   const v = first === null || first === undefined ? "–" : first;
@@ -900,22 +948,22 @@ function renderCheck() {
   let hzList = r.hazards_in_plan || [];
   if (status === "NO_GO") {   // a NO-GO says which rule fails and how long the best safe stretch is, against what the task needs
     const main = hzList.find((h) => h.variable !== "work_hours") || hzList[0];
-    if (main) { facts.unshift([t("fails"), esc(failLine(main)), "wide"]); hzList = hzList.filter((h) => h !== main); }
+    if (main) { facts.unshift([t("fails"), failLine(main), "wide"]); hzList = hzList.filter((h) => h !== main); }
     const ls = longestSafe(task, start, start + hzH * H);
     facts.push([t("longest"), ls ? `${dayHm(ls.a)}–${localMid(ls.a) === localMid(ls.b) ? hm(ls.b) : dayHm(ls.b)} (${durTxt(ls.b - ls.a)}) · ${t("needs", { h: hours })}` : `${t("none")} · ${t("needs", { h: hours })}`, "wide"]);
   }
   const marginHtml = r.status === "NO_DATA" ? "" : `<p class="small" style="margin:6px 0 0;opacity:.85">${MarginText.lines(r, { pack: S.pack, task }).filter((l) => !(r.status === "GO" && r.plan_margin === undefined && /: none$/.test(l) && /^Margin/.test(l))).map(esc).join("<br>")}</p>`;   // margin + time at risk, from the same assess() result
-  const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${esc(failLine(h))}</span>`).join("");
-  const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${esc(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
+  const hz = hzList.map((h) => `<span class="tag" style="background:var(--nogo-bg);color:var(--nogo)">${fx(failLine(h))}</span>`).join("");
+  const cau = (r.caution || []).map((k) => `<span class="tag" style="background:var(--delay-bg);color:var(--delay)">${fx(W.v[k.split(" ")[0]] || k)} · ${t("caution")}</span>`).join("");
   $("#verdictTop").innerHTML = `<div class="verdict ${status}">
-      <div class="status">${esc(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
-      <p class="vtext">${esc(txt)}</p>
-      ${(() => { const n = S.agent.staleGoNote(status, ageText().h); return n ? `<p class="stale">${esc(n)}</p>` : ""; })()}
+      <div class="status">${fx(W[status] || status)}${d.caution ? ' <span class="tag" style="vertical-align:middle">CAUTION</span>' : ""}</div>
+      <p class="vtext">${fx(txt)}</p>
+      ${(() => { const n = S.agent.staleGoNote(status, ageText().h); return n ? `<p class="stale">${fx(n)}</p>` : ""; })()}
       ${marginHtml}
-      ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
+      ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${fx(b)}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
       <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button>${vstatHtml()}</div>
-      <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
+      <div class="small" style="margin-top:8px">${fx(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
     <div class="legend"><span><i style="background:var(--go-solid)"></i>${t("lgAllOk")}</span><span><i style="background:var(--delay-solid)"></i>${t("lgNear", { c: S.caution })}</span><span><i style="background:var(--nogo-solid)"></i>${t("lgFail")}</span><span><i style="border:2px solid var(--ink)"></i>${t("lgPlan")}</span><span><i style="background:var(--acc)"></i>${t("safest")}</span></div>
@@ -932,9 +980,9 @@ function addMsg(who, text, o = {}) {
   chat.push({ who, text, ...o });
   const el = document.createElement("div");
   el.className = "msg " + who;
-  let body = esc(text);
-  if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${esc(st)}</span>` + esc(text.slice(st.length).replace(/^ — /, "")); }
-  el.innerHTML = body + cardsHtml(o.cards) + (who === "ai" && o.by ? `<span class="by">${esc(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
+  let body = fx(text);
+  if (o.status && who === "ai") { const st = S.agent.words()[o.status]; if (st && text.startsWith(st)) body = `<span class="st ${o.status}">${fx(st)}</span>` + fx(text.slice(st.length).replace(/^ — /, "")); }
+  el.innerHTML = body + cardsHtml(o.cards) + (who === "ai" && o.by ? `<span class="by">${fx(o.by === "watch" ? "⚠︎ safety watch" : o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>` : "");
   wireCards(el);
   if (o.buttons) {
     const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "8px";
@@ -972,7 +1020,7 @@ function liveMsg() {
       if (ev === "delta") { txt.classList.remove("typing"); queue += (txt.textContent || queue ? " " : "") + d; if (!timer) timer = setInterval(pump, 18); }
       el.scrollIntoView({ block: "end" });
     },
-    finish(text, o) { clearInterval(timer); txt.classList.remove("typing"); txt.textContent = text; chat.push({ who: "ai", text, ...o });
+    finish(text, o) { clearInterval(timer); txt.classList.remove("typing"); txt.innerHTML = fx(text); chat.push({ who: "ai", text, ...o });
       el.insertAdjacentHTML("beforeend", `<span class="by">${esc(o.byLabel || o.by)}${o.ms ? " · " + o.ms + " ms" : ""}</span>`); },
     remove() { clearInterval(timer); el.remove(); },
   };
@@ -1167,7 +1215,7 @@ function renderAB() {
   const rows = Orders.planTeam(S.pack, crew, cfg, S.now, n);
   if (!rows.length) { $("#abTeam").innerHTML = ""; $("#abPick").innerHTML = ""; return; }
   const sel = rows.find((r) => r.worker.id === ls.get("abWho", "ana")) || rows[0];
-  const why = (x) => !x ? "" : x.code === "hazard" ? S.agent.why(x.hazard) + (x.more ? " (" + t("abMore", { n: x.more }) + ")" : "") : x.code === "no_data" ? t("abNoData") : x.code === "too_late" ? t("abLate") : x.code === "short" ? t("abShort", { h: x.hours }) : "";
+  const why = (x) => !x ? "" : x.code === "hazard" ? S.agent.why(x.hazard, S.lang) + (x.more ? " (" + t("abMore", { n: x.more }) + ")" : "") : x.code === "no_data" ? t("abNoData") : x.code === "too_late" ? t("abLate") : x.code === "short" ? t("abShort", { h: x.hours }) : "";
   const whyS = (x) => !x ? "" : x.code === "hazard" ? W.v[x.hazard.variable] || x.hazard.variable : x.code === "no_data" ? t("abNoDataS") : x.code === "too_late" ? t("abLateS") : t("abShortS");
   const dd = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: tz(), day: "2-digit", month: "short" }).format(new Date(ms + 12 * H));
   const days = rows[0].days.map((x) => x.day);
@@ -1235,7 +1283,7 @@ function renderCrew() {
   }
   h += "</table>";
   if (r.unplaced.length) h += `<h3 style="margin:10px 0 4px">${t("unplacedT")}</h3>` + r.unplaced.map((u) => {
-    const why = u.reason.code === "nobody_certified" ? t("rNobody") : u.reason.code === "crew_busy" ? t("rBusy") : t("rWeather") + (u.reason.hazard ? " · " + esc(S.agent.why(u.reason.hazard)) : "");
+    const why = u.reason.code === "nobody_certified" ? t("rNobody") : u.reason.code === "crew_busy" ? t("rBusy") : t("rWeather") + (u.reason.hazard ? " · " + esc(S.agent.why(u.reason.hazard, S.lang)) : "");
     return `<div class="unpl"><b>${esc(u.order.id)}</b> ${esc(u.order.location)} · ${esc(short(u.order.task))} — ${why}</div>`;
   }).join("");
   el.innerHTML = h;
@@ -1252,7 +1300,7 @@ function renderPlan() {
   list.innerHTML = S.orders.map((o, i) => {
     const e = evals[i], task = tasks[o.task];
     const name = task ? (task.short[S.lang] || o.task) : o.task;
-    const why = e.status === "NO_DATA" ? esc(S.agent.noDataText({ missing: e.missing })) : e.reason ? esc(S.agent.why(e.reason)) : "";
+    const why = e.status === "NO_DATA" ? esc(S.agent.noDataText({ missing: e.missing })) : e.reason ? esc(S.agent.why(e.reason, S.lang)) : "";
     const field = o.field ? `<span class="field ${o.field.state}">${fl[o.field.state]} · ${hm(o.field.at)}</span>` : `<span class="field">${o.assigned ? t("fAssigned") : t("fOpen")}</span>`;
     const slot = e.status === "GO" ? "" : e.slot ? `<div><b>${t("woBest")}:</b> ${dhm(e.slot.start)}–${hm(e.slot.end)}</div>` : `<div><b>${t("woNoSlot")}</b></div>`;
     return `<div class="wo ${e.status}"><div class="top"><span class="st">${esc(W[e.status] || e.status)}</span><b>${esc(o.id)}</b><span>${esc(o.location)} · ${esc(name)} · ${o.hours} h</span>${field}</div>
@@ -1366,7 +1414,7 @@ async function signedIn() {
   if (S.scens && S.scens.length && !allowedScens().some((x) => x.id === S.scen)) { location.reload(); return; }   // e.g. a technician on a manager scenario
   if (isTech() && S.view === "plan") S.view = "check";
   S.agent.setUser(agentUser());
-  $("#chat") && ($("#chat").innerHTML = ""); addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
+  $("#chat") && ($("#chat").innerHTML = "");   // no greeting bubble: the input placeholder carries the example
   renderAll(); renderMyOrders();
 }
 function logout() { S.key = ""; S.me = null; ls.set("key", ""); ls.set("me", null); S.agent.setUser(null); showGate(); }
@@ -1468,7 +1516,6 @@ bc && (bc.onmessage = (e) => onCall(e.data));
   if (pend) { S.dayOff = Math.max(0, Math.round((Engine.localMidnight(+pend.slice(0, 4), +pend.slice(5, 7), +pend.slice(8, 10), pack.site.tz) - Engine.localMidnight(...Engine.localParts(S.now, pack.site.tz), pack.site.tz)) / (24 * H))); if (S.dayOff) S.time = "08:00"; }
   S.agent = Agent.create(pack, { lang: S.lang, send, onAlert, user: agentUser(), team: teamNow, settings: { descentMin: S.descentMin, escalateMin: S.escalateMin, caution: S.caution / 100 } });
   renderAll();
-  addMsg("ai", S.agent.greet(), { by: "rules", byLabel: S.agent.words().by.rules });
   if (!S.me || !S.key) showGate();
   else if (!hasRows()) signedIn();
   else syncServer().then(() => { renderTop(); if (S.view === "check") renderCheck(); });
