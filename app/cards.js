@@ -41,13 +41,13 @@
       const b = Details.bestWindow(pack, task, start, hours, r.windows, now);
       if (b) v.better = { start: iso(b.start), end: iso(b.end), margin: Math.round(b.margin * 1000) / 1000, current_margin: Math.round(b.current * 1000) / 1000 };
     } else if (st !== "NO_DATA") {
-      const f = Details.firstFailure(pack, task, start, hours);
+      const f = Details.firstFailure(pack, task, start, hours, true);   // working hours are never a cause
       if (f) v.reason = { at: iso(f.at), variable: f.variable, op: f.op, limit: f.limit, value: r2(f.value), unit: (pack.units || {})[f.variable] || "" };
     }
     if (st === "DELAY" && r.earliest_start) v.earliest_start = iso(Date.parse(r.earliest_start));
-    if (st === "NO_GO") { const bl = Details.blocker(pack, task, start, horizonH); v.blocking = bl ? bl.all.slice(0, 3).map((x) => x.variable) : []; }
-    const [wa, wb] = pack.settings.workday || [8, 17];
-    const rows = Details.windowStats(pack, task, start, hours).map((s) => {
+    if (st === "NO_GO") { const bl = Details.blocker(pack, task, start, horizonH); v.blocking = bl ? bl.all.filter((x) => x.variable !== "work_hours").slice(0, 3).map((x) => x.variable) : []; }
+    const [wa, wb] = Engine.workday(pack);
+    const rows = Details.windowStats(pack, task, start, hours).filter((s) => s.variable !== "work_hours" || s.ok).map((s) => {   // failing hours: no row
       const row = { variable: s.variable, rules: s.rules, unit: (pack.units || {})[s.variable] || "", min: r2(s.min), max: r2(s.max), worst: r2(s.worst), ok: s.ok };
       if (s.variable === "work_hours") row.hours_utc = [wa, wb];
       return row;
@@ -78,15 +78,15 @@
     en: { st: { GO: "GO", DELAY: "DELAY", NO_GO: "NO-GO", NO_DATA: "NO DATA" },
       v: { wind_speed: "wind", wind_gust: "gusts", lightning: "lightning risk", precipitation: "rain", blade_ice: "blade ice", temperature: "temperature", humidity: "humidity", work_hours: "working hours" },
       win: "Window", latest: "Latest start", earliest: "Earliest start", why: "Why", at: "at", better: "Better window", betterWhy: "closest limit {p} % away instead of {q} %",
-      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data", noFc: "No forecast for this time. Never guessed. Forecast available", req: "Asked" },
+      block: "No window in the horizon. Blocking", cond: "Condition", lim: "Limit", worst: "Worst", other: "Other windows", until: "until", time: "Time", limits: "Limits", minH: "needs {h} h in a row", noData: "no data", noFc: "No forecast for this time. Never guessed. Forecast available", req: "Asked", next: "Next safe window", startBy: "start by" },
     es: { st: { GO: "GO", DELAY: "ESPERAR", NO_GO: "NO-GO", NO_DATA: "SIN DATOS" },
       v: { wind_speed: "viento", wind_gust: "rachas", lightning: "riesgo de rayos", precipitation: "lluvia", blade_ice: "hielo en pala", temperature: "temperatura", humidity: "humedad", work_hours: "horario laboral" },
       win: "Ventana", latest: "Inicio máximo", earliest: "Primer inicio", why: "Por qué", at: "a las", better: "Mejor ventana", betterWhy: "el límite más cercano queda a un {p} % en vez de un {q} %",
-      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos", noFc: "No hay previsión para ese momento. Nunca se adivina. Previsión disponible", req: "Pedido" },
+      block: "Ninguna ventana en el horizonte. Lo impide", cond: "Condición", lim: "Límite", worst: "Peor", other: "Otras ventanas", until: "hasta", time: "Hora", limits: "Límites", minH: "necesita {h} h seguidas", noData: "sin datos", noFc: "No hay previsión para ese momento. Nunca se adivina. Previsión disponible", req: "Pedido", next: "Próxima ventana segura", startBy: "empezar antes de las" },
     de: { st: { GO: "GO", DELAY: "WARTEN", NO_GO: "NO-GO", NO_DATA: "KEINE DATEN" },
       v: { wind_speed: "Wind", wind_gust: "Böen", lightning: "Blitzrisiko", precipitation: "Regen", blade_ice: "Blatteis", temperature: "Temperatur", humidity: "Feuchte", work_hours: "Arbeitszeit" },
       win: "Fenster", latest: "Spätester Beginn", earliest: "Frühester Beginn", why: "Warum", at: "um", better: "Besseres Fenster", betterWhy: "nächster Grenzwert {p} % entfernt statt {q} %",
-      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten", noFc: "Keine Vorhersage für diese Zeit. Es wird nie geraten. Vorhersage verfügbar", req: "Angefragt" },
+      block: "Kein Fenster im Horizont. Grund", cond: "Bedingung", lim: "Grenze", worst: "Schlechtester", other: "Andere Fenster", until: "bis", time: "Zeit", limits: "Grenzwerte", minH: "braucht {h} h am Stück", noData: "keine Daten", noFc: "Keine Vorhersage für diese Zeit. Es wird nie geraten. Vorhersage verfügbar", req: "Angefragt", next: "Nächstes sicheres Fenster", startBy: "Beginn spätestens" },
   };
   const LOC = { en: "en-GB", es: "es-ES", de: "de-DE" };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -108,8 +108,15 @@
     return { L, day, hm, span, when, num, val, rule, name };
   }
 
-  function verdictHtml(c, f) {
-    const L = f.L, lines = [`<div class="cw">${esc(L.win)}: ${T(f.span(c.start, c.end))}</div>`];
+  function verdictHtml(c, f, all) {
+    const L = f.L, lines = [];
+    const opt = c.status === "DELAY" && !c.reason ? ((all || []).find((x) => x.type === "options" && x.job === c.job) || { options: [] }).options[0] : null;
+    if (opt) {   // only working hours stop it now: no cause, no "not at …", straight to the next safe window
+      const by = new Date(ms(opt.until) - (ms(opt.end) - ms(opt.start))).toISOString();   // the safe window runs start..until
+      lines.push(`<div class="cw"><b>${esc(L.next)}: ${T(f.span(opt.start, opt.until))}</b> (${esc(L.startBy)} ${T(f.when(by))})</div>`);
+      return `<div class="card cv ${esc(c.status)}"><div class="ch"><b class="cst">${esc(L.st[c.status] || c.status)}</b><span>${esc(f.name(c))}</span></div>${lines.join("")}</div>`;
+    }
+    lines.push(`<div class="cw">${esc(L.win)}: ${T(f.span(c.start, c.end))}</div>`);
     if (c.latest_start) lines.push(`<div>${esc(L.latest)}: <b>${T(f.when(c.latest_start))}</b></div>`);
     if (c.earliest_start) lines.push(`<div>${esc(L.earliest)}: <b>${T(f.when(c.earliest_start))}</b></div>`);
     if (c.reason) {
@@ -154,7 +161,7 @@
   const R = { no_data: noDataHtml, verdict: verdictHtml, window: windowHtml, options: optionsHtml, weather: weatherHtml, limits: limitsHtml };
   function html(cards, lang) {
     const f = fmt(lang);
-    return (cards || []).filter((c) => R[c.type]).map((c) => R[c.type](c, f)).join("");
+    return (cards || []).filter((c) => R[c.type]).map((c) => R[c.type](c, f, cards)).join("");
   }
 
   return { job, weather, html, iso, ms, WEATHER, DEC };

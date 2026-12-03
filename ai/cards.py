@@ -54,7 +54,8 @@ def job_cards(job: str, start: str, ctx: T.Context, check: dict | None = None) -
                 v["latest_start"] = _iso(w["latest_start"])
         v["better"] = T.best_window({"job": job, "start": check["start"]}, ctx)["best"]
     elif st != "NO_DATA":
-        f = T.first_failure({"job": job, "time": check["start"]}, ctx)["failure"]
+        # working hours are never a cause (a worker assumes them): the first WEATHER failure in the window, else none
+        f = T.first_failure({"job": job, "time": check["start"], "weather_only": True}, ctx)["failure"]
         v["reason"] = f and {k: f[k] for k in ("at", "variable", "op", "limit", "value", "unit")}
     if st == "DELAY":
         v["earliest_start"] = _iso(check["earliest_start"])
@@ -62,10 +63,11 @@ def job_cards(job: str, start: str, ctx: T.Context, check: dict | None = None) -
         c = ctx.fresh([job])
         a = c.col(step_time(step_index(check["start"])))
         n = int(check["horizon_h"] * 6)
-        v["blocking"] = [b["variable"] for b in report.blocker(T._data(ctx, job, a, a + n), spec["conditions"], 0, n)][:3]
+        v["blocking"] = [b["variable"] for b in report.blocker(T._data(ctx, job, a, a + n), spec["conditions"], 0, n)
+                         if b["variable"] != "work_hours"][:3]
     out = [v, {"type": "window", "job": job, "start": win["start"], "end": win["end"],
                "rows": [{k: r[k] for k in ("variable", "rules", "unit", "min", "max", "worst", "ok", "hours_utc") if k in r}
-                        for r in win["rows"]]}]
+                        for r in win["rows"] if r["variable"] != "work_hours" or r["ok"]]}]   # failing hours: no row
     if st == "DELAY":
         opts = T.delay_options({"job": job, "start": check["start"]}, ctx)["options"]
         if opts:

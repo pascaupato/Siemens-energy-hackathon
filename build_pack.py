@@ -7,7 +7,7 @@ One API call per site and period, whatever the number of technicians (that is th
 
 Official rules applied (HackSTEM challenge details, 2 Dec):
   thresholds config/thresholds.csv · variables config/variables.json (100 m wind, r_100m, ia_bld1, tp→mm/h, lpi)
-  working hours 08–17 UTC every day: a step outside them is "not workable", like any broken threshold
+  working hours from config/logic.json (08–17 UTC every day): a step outside them is "not workable", like any broken threshold
   manager scenarios: forecast date_ini .. +5 days · technician scenarios: date_ini .. +1 day
 """
 from __future__ import annotations
@@ -21,7 +21,8 @@ import time
 
 import pandas as pd
 
-from core import old_engine as engine, weather
+from core import old_engine as engine, weather, workhours
+from core.logic_engine import step_index
 
 for _s in (sys.stdout, sys.stderr):      # Windows consoles default to cp1252 and choke on "→"
     if hasattr(_s, "reconfigure"):
@@ -77,7 +78,7 @@ def checked_site_frame(lat, lon, start, end):
     return weather.tidy(weather.raw_frames(resp)[0], vmap)
 
 
-def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, workday=(8, 17), scenario=None,
+def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, workday=True, scenario=None,
           manager_days=5, tech_horizon_h=24):
     now = weather.utc(now)
     start = weather.utc(start) if start is not None else now - pd.Timedelta(hours=6)
@@ -90,9 +91,9 @@ def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, w
     if missing:
         raise SystemExit(f"Thresholds use variables the API data lacks: {missing}. Fix config/variables.json")
     series = {v: [None if pd.isna(x) else round(float(x), 3) for x in df[v]] for v in used}
-    if workday:   # working hours as one more condition every task must meet
-        hrs = df.index.tz_convert("UTC").hour
-        series["work_hours"] = [1.0 if workday[0] <= h < workday[1] else 0.0 for h in hrs]
+    wh = (workday if isinstance(workday, dict) else workhours.load()) if workday else None
+    if wh:   # working hours (config/logic.json) as one more condition every task must meet; the same mask as the solver
+        series["work_hours"] = [float(x) for x in workhours.mask(step_index(df.index[0]), len(df), wh)]
     pack = {
         "version": 3,
         "site": {"name": name, "lat": lat, "lon": lon, "grid": df.attrs.get("nearest"), "tz": tz},
@@ -102,13 +103,13 @@ def build(lat, lon, name, now, days, tz="UTC", out=None, start=None, end=None, w
         "step_min": engine.STEP_MIN,
         "t0": df.index[0].isoformat(),
         "n": len(df),
-        "units": {**{v: vmap[v]["unit"] for v in used if v in vmap}, **({"work_hours": ""} if workday else {})},
+        "units": {**{v: vmap[v]["unit"] for v in used if v in vmap}, **({"work_hours": ""} if wh else {})},
         "series": series,
         "tasks": {tid: {"id": tid, "min_hours": t.min_hours,
-                        "rules": [r.__dict__ for r in t.rules] + ([dict(WORK_RULE)] if workday else []), **t.meta}
+                        "rules": [r.__dict__ for r in t.rules] + ([dict(WORK_RULE)] if wh else []), **t.meta}
                   for tid, t in tasks.items()},
         "settings": {"caution": 0.10, "tech_horizon_h": tech_horizon_h, "manager_days": manager_days,
-                     "workday": list(workday) if workday else [0, 24]},
+                     "workday": list(workhours.span(wh)) if wh else [0, 24], "working_hours": wh},
         "source": "Organisers' weather API (MyWeather&Energy simulation). Fixed historical forecast treated as current, per Q&A.",
     }
     if scenario:
@@ -124,7 +125,7 @@ def scenario_list(path=None):
     """The 12 official scenarios: id, task, role, site, date_ini, date_end, and the app's 'now'."""
     with open(path or os.path.join(ROOT, "config", "scenarios.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    wd = cfg["workday_utc"]
+    wd = list(workhours.span())                           # config/logic.json
     out = []
     for s in cfg["scenarios"]:
         site = cfg["sites"][s["site"]]
@@ -147,7 +148,7 @@ def build_scenarios():
         out = os.path.join(ROOT, "app", "packs", sc["id"] + ".json")
         start = min(pd.Timestamp(sc["now"]), pd.Timestamp(sc["date_ini"]))
         pack, out, df = build(sc["site"]["lat"], sc["site"]["lon"], sc["site"]["name"], sc["now"], 0, out=out,
-                              start=start, end=sc["date_end"], workday=tuple(sc["workday"]),
+                              start=start, end=sc["date_end"], workday=True,
                               scenario={k: sc[k] for k in ("id", "n", "attempt", "task", "role", "date_ini", "date_end")},
                               tech_horizon_h=120 if sc["role"] == "manager" else 24)   # manager plans 5 days, technician 24 h
         index.append({k: sc[k] for k in ("id", "n", "attempt", "task", "role", "date_ini", "date_end", "now")} | {"site": sc["site"]["name"]})

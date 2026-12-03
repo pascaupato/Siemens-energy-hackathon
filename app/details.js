@@ -106,15 +106,15 @@
 
   /** First 10-min step in [start, start + hours h) where the job is not safe: no data, a weather limit (in the task's
       rule order) or outside working hours. {at (ms), variable, op, limit, value} or null. Same as ai/report.py. */
-  function firstFailure(pack, task, start, hours) {
+  function firstFailure(pack, task, start, hours, weatherOnly) {   // weatherOnly: working hours are never a cause
     const t0 = Date.parse(pack.t0), st = stepOf(pack);
     for (const i of steps(pack, start, start + hours * H)) {
       for (const r of weather(task)) {
         const x = (pack.series[r.variable] || [])[i];
         if (bad(x) || !OPS[r.op](x, r.limit)) return { at: t0 + i * st, variable: r.variable, op: r.op, limit: r.limit, value: bad(x) ? null : x };
       }
-      const w = (pack.series.work_hours || [])[i];
-      if (!bad(w) && w <= 0.5) return { at: t0 + i * st, variable: "work_hours", op: ">", limit: 0.5, value: w };
+      const w = weatherOnly ? undefined : (pack.series.work_hours || [])[i];
+      if (w !== undefined && !bad(w) && w <= 0.5) return { at: t0 + i * st, variable: "work_hours", op: ">", limit: 0.5, value: w };
     }
     return null;
   }

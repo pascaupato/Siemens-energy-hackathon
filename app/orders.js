@@ -39,7 +39,7 @@
 
   // first start ≥ from where the whole job fits inside one engine window AND inside working hours
   function bestSlot(pack, task, from, hours, days = 7) {
-    const tz = pack.site.tz, [w0, w1] = pack.settings.workday, need = hours * H;
+    const tz = pack.site.tz, [w0, w1] = E.workday(pack), need = hours * H;
     const r = E.assess(pack, task, from, { planHours: hours, horizonH: 24 * days });
     if (!r.windows) return null;
     for (const [a, b] of r.windows.map(([x, y]) => [Date.parse(x), Date.parse(y)])) {
@@ -57,7 +57,7 @@
 
   // earliest start ≥ from: GO for the whole job (engine windows), inside one working day, not overlapping `busy`
   function findSlot(pack, task, from, hours, busy = [], days = 7) {
-    const tz = pack.site.tz, [w0, w1] = pack.settings.workday, need = hours * H, step = 10 * MIN;
+    const tz = pack.site.tz, [w0, w1] = E.workday(pack), need = hours * H, step = 10 * MIN;
     const r = E.assess(pack, task, from, { planHours: hours, horizonH: 24 * days });
     for (const [a, b] of (r.windows || []).map(([x, y]) => [Date.parse(x), Date.parse(y)])) {
       for (let st = Math.ceil(Math.max(a, from) / step) * step; st + need <= b; st += step) {
@@ -106,7 +106,7 @@
   // this only picks which job goes first. Both plans are checked every day, so the backup is known even on an A day.
   // `why` = the first limit broken in working hours that day (+ how many more).
   function planAB(pack, taskA, taskB, now, days = 5) {
-    const tz = pack.site.tz, [w0, w1] = pack.settings.workday, step = 10 * MIN;
+    const tz = pack.site.tz, [w0, w1] = E.workday(pack), step = 10 * MIN;
     const dataEnd = Date.parse(pack.t0) + (pack.n || (pack.series.wind_speed || []).length) * pack.step_min * MIN;
     const [y, m, d] = E.localParts(now, tz), out = [];
     const tryTask = (id, a, b) => {

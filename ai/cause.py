@@ -30,6 +30,9 @@ WORDS = {   # normalised (lower case, no accents); phrases first where they cont
     "temperature": ["temperature", "temperatures", "cold", "heat", "frost", "freezing", "temperatura", "temperaturas",
                     "frio", "calor", "helada", "temperatur", "kalte", "hitze"],
     "humidity": ["humidity", "humid", "humedad", "feuchte", "feuchtigkeit", "luftfeuchtigkeit", "luftfeuchte"],
+    # working hours are never a cause (a worker assumes them): a sentence that names them is dropped
+    "work_hours": ["work_hours", "working hours", "work hours", "working day", "workday", "jornada", "jornada laboral", "horario laboral",
+                   "fuera de jornada", "fuera del horario", "arbeitszeit", "arbeitszeiten", "dienstzeit", "feierabend"],
     "_other": ["visibility", "fog", "mist", "snow", "visibilidad", "niebla", "nieve", "sicht", "nebel", "schnee"],
 }
 NAMES = {
@@ -43,17 +46,20 @@ NAMES = {
 TEMPLATES = {
     "en": {"GO": "GO: all limits hold for the whole window, {start}–{end} UTC.",
            "DELAY": "DELAY: {cause} over the limit. Earliest start {earliest} UTC.",
-           "DELAY_hours": "DELAY: outside working hours. Earliest start {earliest} UTC.",
+           "DELAY_next": "DELAY: next safe window {day} {start}–{end} UTC (start by {by} UTC).",
+           "NO_GO_none": "NO-GO: no safe window in the horizon.",
            "NO_GO": "NO-GO: {cause} over the limit in every window of the horizon.",
            "NO_DATA": "NO DATA: there is no forecast for that time."},
     "es": {"GO": "GO: se cumplen todos los límites en toda la ventana, {start}–{end} UTC.",
            "DELAY": "ESPERAR: {cause} por encima del límite. Primer inicio a las {earliest} UTC.",
-           "DELAY_hours": "ESPERAR: fuera del horario laboral. Primer inicio a las {earliest} UTC.",
+           "DELAY_next": "ESPERAR: próxima ventana segura {day} {start}–{end} UTC (empezar antes de las {by} UTC).",
+           "NO_GO_none": "NO-GO: ninguna ventana segura en el horizonte.",
            "NO_GO": "NO-GO: {cause} por encima del límite en todas las ventanas del horizonte.",
            "NO_DATA": "SIN DATOS: no hay previsión para ese momento."},
     "de": {"GO": "GO: alle Grenzwerte gelten im ganzen Fenster, {start}–{end} UTC.",
            "DELAY": "WARTEN: {cause} über dem Grenzwert. Frühester Beginn {earliest} UTC.",
-           "DELAY_hours": "WARTEN: außerhalb der Arbeitszeit. Frühester Beginn {earliest} UTC.",
+           "DELAY_next": "WARTEN: nächstes sicheres Fenster {day} {start}–{end} UTC (Beginn spätestens {by} UTC).",
+           "NO_GO_none": "NO-GO: kein sicheres Fenster im Horizont.",
            "NO_GO": "NO-GO: {cause} über dem Grenzwert in jedem Fenster des Horizonts.",
            "NO_DATA": "KEINE DATEN: für diese Zeit gibt es keine Vorhersage."},
 }
@@ -104,11 +110,14 @@ def allowed(cards: list) -> set[str]:
 
 
 def hint(cards: list) -> str:
-    """For the prompt: what the text may name as the cause."""
+    """For the prompt: what the text may name as the cause. Working hours are never one."""
     out = []
     for c in cards:
         if c["type"] == "verdict":
-            if c["status"] in ("DELAY", "NO_GO") and cause_of(c):
+            if c["status"] == "DELAY" and not cause_of(c):
+                out.append(f"{c['job']}: DELAY. Give the next safe window from the options card. Name no cause and "
+                           "never mention working hours.")
+            elif c["status"] in ("DELAY", "NO_GO") and cause_of(c):
                 out.append(f"{c['job']}: {c['status']}, the cause is {cause_of(c)}. Name no other weather variable.")
             elif c["status"] == "GO":
                 out.append(f"{c['job']}: GO. Do not name any weather variable as a problem.")
@@ -124,14 +133,30 @@ def template(cards: list, lang: str | None) -> str | None:
     for c in cards:
         if c["type"] == "verdict":
             st, cause = c["status"], cause_of(c)
-            if st == "DELAY" and cause == "work_hours":
-                return T["DELAY_hours"].format(earliest=hm(c.get("earliest_start")))
+            if st == "DELAY" and not cause:            # only working hours stop it now: the next safe window, no cause
+                o = next((x["options"][0] for x in cards if x["type"] == "options" and x["job"] == c["job"] and x["options"]), None)
+                if o:
+                    by = _shift(o["until"], -(_ms(o["end"]) - _ms(o["start"])))
+                    return T["DELAY_next"].format(day=o["start"][8:10] + "/" + o["start"][5:7], start=hm(o["start"]),
+                                                  end=hm(o["until"]), by=hm(by))
+            if st == "NO_GO" and not cause:
+                return T["NO_GO_none"]
             s = T.get(st, T["NO_DATA"]).format(cause=N.get(cause or "", "–"), earliest=hm(c.get("earliest_start")),
                                                start=hm(c.get("start")), end=hm(c.get("end")))
             return s[0].upper() + s[1:]
         if c["type"] == "no_data":
             return T["NO_DATA"]
     return None
+
+
+def _ms(s: str) -> int:
+    import datetime as dt
+    return int(dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000)
+
+
+def _shift(s: str, d_ms: int) -> str:
+    import datetime as dt
+    return dt.datetime.fromtimestamp((_ms(s) + d_ms) / 1000, dt.timezone.utc).isoformat()
 
 
 BAD_WORDS = re.compile(r"(?<![a-z])(vereda|veredas)(?![a-z])")   # known mistranslations: the sentence is dropped
@@ -144,7 +169,6 @@ def tidy(sentence: str, cards: list, lang: str | None) -> str:
     plain words in the answer's language. Changes wording only, never a number."""
     N = NAMES.get(lang or "en", NAMES["en"])
     s = _ISO.sub(lambda m: m.group(1) + " UTC", sentence)
-    s = re.sub(r"\bwork_hours\b", N["work_hours"], s)
     for v in ("wind_speed", "wind_gust", "precipitation", "blade_ice", "lightning", "temperature", "humidity"):
         s = re.sub(r"\b" + v + r"\b", N[v], s)
     for c in cards:

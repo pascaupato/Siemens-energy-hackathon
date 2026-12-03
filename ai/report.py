@@ -110,14 +110,15 @@ def delay_options(wins: list, need: int, frm: int, skip: int | None = None, max_
     return out[:max_n]
 
 
-def first_failure(values: dict, conds: list, i0: int, i1: int) -> dict | None:
-    """First step in [i0, i1) where the job is not safe: no data, a weather condition, or outside working hours."""
+def first_failure(values: dict, conds: list, i0: int, i1: int, weather_only: bool = False) -> dict | None:
+    """First step in [i0, i1) where the job is not safe: no data, a weather condition, or outside working hours
+    (weather_only: working hours are skipped; a worker assumes them, so they are never given as a cause)."""
     for i in range(max(0, i0), i1):
         for c in _weather(conds):
             x = _at(values, c["variable"], i)
             if _bad(x) or not OPS[c["op"]](x, c["limit"]):
                 return {"at": i, "variable": c["variable"], "op": c["op"], "limit": c["limit"], "value": None if _bad(x) else x}
-        w = _at(values, "work_hours", i)
+        w = None if weather_only else _at(values, "work_hours", i)
         if w is not None and not _bad(w) and w <= 0.5:
             return {"at": i, "variable": "work_hours", "op": ">", "limit": 0.5, "value": w}
     return None

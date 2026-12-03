@@ -256,6 +256,7 @@ def reasons(q: dict) -> dict:
     """GET /api/reasons: why each job is / is not OK, from `from` (default now) for `hours` (default 24), plus the raw
     forecast of every variable the jobs use. The phone stores it and answers "why" / "what's the weather" offline."""
     from core.interfaces import CONTRACT_VERSION
+    from core import workhours
     from core.logic_engine import job_specs, step_index, step_time
     ss = sites()
     try:
@@ -288,7 +289,8 @@ def reasons(q: dict) -> dict:
     out = {"site": key, "now": now, "contract": CONTRACT_VERSION, "t0": step_time(c.k0 + a0).isoformat(),
            "step_min": 10, "n": n, "data_until": step_time(c.k0 + c.solver.n_data).isoformat(),
            "codes": {".": "every condition holds", "0-9,a-z": "index of the first failing condition",
-                     "w": "outside working hours (08-17 UTC)", "?": "no forecast for that step"},
+                     "w": "outside working hours (working_hours)", "?": "no forecast for that step"},
+           "working_hours": workhours.load(),
            "var_codes": {"1": "the variable meets all its conditions", "0": "it fails one", "?": "no forecast"},
            "jobs": {j: {"fail": r["fail"][j], "vars": r["vars"][j], "var_order": list(r["vars"][j]),
                         "min_hours": specs[j]["min_hours"],

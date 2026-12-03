@@ -1,6 +1,5 @@
 {
- "_source": "HackSTEM challenge details (2 Dec 2026), sections 2 and 3. Manager tasks: forecast date_ini..date_ini+5 days. Technician tasks: date_ini..date_ini+1 day. Working hours 08-17 UTC, Monday to Sunday.",
- "workday_utc": [8, 17],
+ "_source": "HackSTEM challenge details (2 Dec 2026), sections 2 and 3. Manager tasks: forecast date_ini..date_ini+5 days. Technician tasks: date_ini..date_ini+1 day. Working hours: config/logic.json.",
  "sites": {
   "suderdeich":  {"name": "Suderdeich", "lat": 54.2, "lon": 8.9},
   "schonwohld":  {"name": "Schonwohld", "lat": 54.3, "lon": 10.0},

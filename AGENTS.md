@@ -22,9 +22,10 @@ This repository is developed mainly by coding agents (Claude Code and others), s
 | A safety phrase (emergency, "I'm down") | `app/rules.js` only; `ai/safety.py` reads it from there | §10 |
 | Plots or debugging views | `code_visualizer/` | §8 |
 | Thresholds, jobs, variables, sites | `config/*.csv|json`, one file per job in `config/jobs/` (must match `thresholds.csv`) | INTERFACES §1 |
+| Working hours | `config/logic.json` → `working_hours` {start, end, tz (UTC), days}: the ONE source. `core/workhours.py` turns it into the `work_hours` series; the solver adds `work_hours > 0.5` to every job, so a window lies entirely inside working hours. Packs (`settings.workday`, `settings.working_hours`) and `/api/reasons` (`working_hours`) carry it to the phone; JS reads `Engine.workday(pack)`, never a constant. Working hours are never shown or said as a *cause*: say the next safe window instead | `tests/test_working_hours.py`, `tests/test_no_hours_cause.py` |
 | Docs | `docs/` | — |
 
-**Never:** read weather data outside `consumer.py`. Hard-code thresholds in code. Let a model (LLM) produce a safety verdict or a number shown to the user (the guards in `ai/agent.py` stay on). Call a real model API in tests (use the fake provider in `tests/test_server_agent.py`). Add features to `core/old_engine.py` (frozen).
+**Never:** read weather data outside `consumer.py`. Hard-code thresholds or working hours in code. Let a model (LLM) produce a safety verdict or a number shown to the user (the guards in `ai/agent.py` stay on). Call a real model API in tests (use the fake provider in `tests/test_server_agent.py`). Add features to `core/old_engine.py` (frozen).
 
 ## 3. Contracts
 

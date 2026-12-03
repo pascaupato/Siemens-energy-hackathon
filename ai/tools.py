@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from ai import report
+from core import workhours
 from core.logic_engine import job_specs, step_index, step_time, steps_for
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -249,7 +250,7 @@ def site_info(args: dict, ctx: Context) -> dict:
     info = ctx.sites.info(ctx.site)
     return {"site": ctx.site, "name": info.get("name"), "lat": info.get("lat"), "lon": info.get("lon"), "now": ctx.now,
             "t0": iso(step_time(c.k0)), "data_until": iso(step_time(c.k0 + c.solver.n_data)), "step_min": 10,
-            "working_hours_utc": [8, 17]}
+            "working_hours_utc": list(workhours.span())}
 
 
 def available(ctx: Context) -> tuple[str, str]:
@@ -338,7 +339,7 @@ def delay_options(args: dict, ctx: Context) -> dict:
 def first_failure(args: dict, ctx: Context) -> dict:
     job, t, c, spec, need = _job_ctx(args, ctx, "time")
     s = c.col(t)
-    f = report.first_failure(_data(ctx, job, s, s + need), spec["conditions"], 0, need)
+    f = report.first_failure(_data(ctx, job, s, s + need), spec["conditions"], 0, need, bool(args.get("weather_only")))
     if f:
         f = {**f, "at": iso(step_time(step_index(t) + f["at"])), "unit": _units().get(f["variable"], "")}
     return {"job": job, "time": iso(t), "window_end": iso(step_time(step_index(t) + need)), "failure": f}

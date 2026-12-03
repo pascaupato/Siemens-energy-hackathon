@@ -13,10 +13,6 @@
  "role": "technician",
  "priority": "critical",
  "min_hours": 5.0,
- "working_hours_utc": [
-  8,
-  17
- ],
  "conditions": [
   {
    "variable": "wind_speed",

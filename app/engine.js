@@ -193,5 +193,7 @@
     return o;
   }
 
-  return { assess, week, valuesAt, ruleKey, iso, tzOffset, localParts, localMidnight };
+  /* working hours [start, end) in hours, from the pack (build_pack.py writes them from config/logic.json); no hours = no limit */
+  function workday(pack) { return (pack && pack.settings && pack.settings.workday) || [0, 24]; }
+  return { assess, week, valuesAt, ruleKey, iso, tzOffset, localParts, localMidnight, workday };
 });

@@ -35,7 +35,7 @@
       go: "{task} {day} {a}–{b}: all limits met for the whole window. Latest start {latest}.",
       goOpen: "{task} {day} {a}–{b}: all limits met for the whole window, and conditions stay good for the rest of the working day.",
       goCaution: "Close to the limit: {list}.",
-      delay: "Not at {a}: {why}. Next safe window {day2} {c}–{d} (start by {latest}).",
+      delay: "Not at {a}: {why}. Next safe window {day2} {c}–{d} (start by {latest}).", delayNext: "Next safe window: {day2} {c}–{d} (start by {latest}).", nogoBare: "No continuous {h} h window in the next {hz} h.",
       nogo: "No continuous {h} h window in the next {hz} h. Main issue: {why}.",
       nogoNext: "Next possible window: {day} {a}–{b}.",
       nogoNone: "Nothing suitable in the forecast. Talk to your site manager.",
@@ -78,7 +78,7 @@
       go: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana. Último inicio posible: {latest}.",
       goOpen: "{task} {day} {a}–{b}: se cumplen todos los límites durante toda la ventana, y sigue bien el resto de la jornada.",
       goCaution: "Cerca del límite: {list}.",
-      delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (último inicio: {latest}).",
+      delay: "A las {a} no: {why}. Próxima ventana segura {day2} {c}–{d} (último inicio: {latest}).", delayNext: "Próxima ventana segura: {day2} {c}–{d} (último inicio: {latest}).", nogoBare: "No hay ventana continua de {h} h en las próximas {hz} h.",
       nogo: "No hay ventana continua de {h} h en las próximas {hz} h. Motivo principal: {why}.",
       nogoNext: "Próxima ventana posible: {day} {a}–{b}.",
       nogoNone: "Nada adecuado en la previsión. Habla con tu jefe de parque.",
@@ -121,7 +121,7 @@
       go: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten. Spätester Beginn {latest}.",
       goOpen: "{task} {day} {a}–{b}: alle Grenzwerte im ganzen Fenster eingehalten, und es bleibt den restlichen Arbeitstag gut.",
       goCaution: "Nahe am Grenzwert: {list}.",
-      delay: "Nicht um {a}: {why}. Nächstes sicheres Fenster {day2} {c}–{d} (Beginn bis {latest}).",
+      delay: "Nicht um {a}: {why}. Nächstes sicheres Fenster {day2} {c}–{d} (Beginn bis {latest}).", delayNext: "Nächstes sicheres Fenster: {day2} {c}–{d} (Beginn bis {latest}).", nogoBare: "Kein durchgehendes {h}-h-Fenster in den nächsten {hz} h.",
       nogo: "Kein durchgehendes {h}-h-Fenster in den nächsten {hz} h. Hauptgrund: {why}.",
       nogoNext: "Nächstes mögliches Fenster: {day} {a}–{b}.",
       nogoNone: "Nichts Passendes in der Prognose. Sprich mit der Parkleitung.",
@@ -399,14 +399,14 @@
     const when = (ms, now) => { const d = dayName(ms, now); return (d === L().day.today ? "" : d + " ") + hm(ms); };
     function inWorkday(ms, hours) {
       const h = +new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms));
-      return h >= pack.settings.workday[0] && h + hours <= pack.settings.workday[1];
+      return h >= E.workday(pack)[0] && h + hours <= E.workday(pack)[1];
     }
     const taskName = (id) => (pack.tasks[id].name || {})[st.lang] || id;
     const shortName = (id) => (pack.tasks[id].short || {})[st.lang] || id;
     const fmtNum = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
     function why(h, lang) {   // lang: the screen's language (Check / manager views); default: the chat's language
       const L = () => W[lang || st.lang] || W.en, TL = () => TW[lang || st.lang] || TW.en;
-      if (h.variable === "work_hours") { const [a, b] = pack.settings.workday || [8, 17];   // the working-hours condition, said in words
+      if (h.variable === "work_hours") { const [a, b] = E.workday(pack);   // the working-hours condition, said in words
         return fill(TL().offHours, { a: String(a).padStart(2, "0") + ":00", b: String(b).padStart(2, "0") + ":00", tz: pack.site.tz === "UTC" ? " UTC" : "", t: hm(Date.parse(h.from)) }); }
       if (h.worst === null || h.worst === undefined) return fill(L().noData, { v: L().v[h.variable] || h.variable, t: String(h.from).slice(11, 16) });   // no value to show: never "null"/"0"
       // the value AT the time named ("from 09:40"); the worst value later in the plan is said apart ("up to 96 %")
@@ -428,7 +428,7 @@
       let t;
       if (it.time) { const [hh, mm] = it.time.split(":").map(Number); t = E.localMidnight(y, m, d + off, tz) + hh * H + mm * MIN; }
       else if (off === 0) t = now;
-      else t = E.localMidnight(y, m, d + off, tz) + pack.settings.workday[0] * H;
+      else t = E.localMidnight(y, m, d + off, tz) + E.workday(pack)[0] * H;
       const step = pack.step_min * MIN;
       t = Math.ceil(t / step) * step;
       return Math.max(t, Math.floor(now / step) * step);
@@ -546,7 +546,7 @@
       const lines = [];
       const a = Date.parse(r.plan_start), b = Date.parse(r.plan_end);
       if (r.status === "GO") {
-        const lt = Date.parse(r.latest_start), dayEnd = E.localMidnight(...E.localParts(a, tz), tz) + pack.settings.workday[1] * H;
+        const lt = Date.parse(r.latest_start), dayEnd = E.localMidnight(...E.localParts(a, tz), tz) + E.workday(pack)[1] * H;
         lines.push(fill(lt + (b - a) >= dayEnd ? l.goOpen : l.go, { task: taskName(task.id), day: dayName(a, now), a: hm(a), b: hm(b), latest: when(lt, now) }));
         if (r.caution && r.caution.length) {
           const names = r.caution.map((k) => l.v[k.split(" ")[0]] || k);
@@ -555,16 +555,17 @@
         }
       } else if (r.status === "DELAY") {
         const c = Date.parse(r.earliest_start), d = Date.parse(r.window[1]);
-        lines.push(fill(l.delay, { a: hm(a), why: r.hazards_in_plan[0] ? why(r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0]) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
+        const wx = r.hazards_in_plan.find((h) => h.variable !== "work_hours");   // working hours are never a cause
+        lines.push(fill(wx ? l.delay : l.delayNext, { a: hm(a), why: wx ? why(wx) : "", day2: dayName(c, now), c: hm(c), d: when(d, c), latest: when(Date.parse(r.latest_start), now) }));
       } else {
         let main = r.hazards_in_plan.find((h) => h.variable !== "work_hours") || r.hazards_in_plan[0];
         if (!main || main.variable === "work_hours") {   // asked after hours: the real reason is what blocks the next working day
-          const [wa, wb] = pack.settings.workday || [8, 17], [y, mo, d] = E.localParts(Date.parse(r.plan_start), tz);
+          const [wa, wb] = E.workday(pack), [y, mo, d] = E.localParts(Date.parse(r.plan_start), tz);
           let ws = E.localMidnight(y, mo, d, tz) + wa * H; if (ws <= Date.parse(r.plan_start)) ws += 24 * H;
           const nx = E.assess(pack, task, ws, { planHours: wb - wa, horizonH: wb - wa, caution: st.settings.caution });
           main = (nx.hazards_in_plan || []).find((h) => h.variable !== "work_hours") || main;
         }
-        lines.push(fill(l.nogo, { h: task.min_hours, hz: r.horizon_h, why: main ? why(main) : "–" }));
+        lines.push(fill(main && main.variable !== "work_hours" ? l.nogo : l.nogoBare, { h: task.min_hours, hz: r.horizon_h, why: main ? why(main) : "–" }));
         const later = E.assess(pack, task, start, { horizonH: 24 * pack.settings.manager_days });
         if (later.status !== "NO_GO" && later.status !== "NO_DATA") {
           const x = Date.parse(later.status === "GO" ? later.plan_start : later.earliest_start);
@@ -619,7 +620,7 @@
     // ---- the working day of one day, compared with a task's limits: "is tomorrow safe, and what are the main risks?"
     const OPW = { "<=": "≤", ">=": "≥", "<": "<", ">": ">" };
     function dayInfo(tid, day0) {   // day0 = local midnight of that day
-      const [wa, wb] = pack.settings.workday || [8, 17], task = pack.tasks[tid], a = day0 + wa * H, b = day0 + wb * H;
+      const [wa, wb] = E.workday(pack), task = pack.tasks[tid], a = day0 + wa * H, b = day0 + wb * H;
       const r = E.assess(pack, task, a, { planHours: task.min_hours, horizonH: wb - wa, caution: st.settings.caution });
       const rows = [];
       for (const rule of task.rules) {
@@ -636,7 +637,7 @@
       return { r, rows, a, b };
     }
     function riskText(tid, day0, now) {
-      const { r, rows } = dayInfo(tid, day0), [wa, wb] = pack.settings.workday || [8, 17], tl = TL();
+      const { r, rows } = dayInfo(tid, day0), [wa, wb] = E.workday(pack), tl = TL();
       const vword = L()[r.status] || r.status;   // GO / ESPERAR / NO-GO in the user's language
       const win = r.status === "GO" || r.status === "DELAY" ? ` (${hm(Date.parse(r.status === "GO" ? r.plan_start : r.earliest_start))}${r.window ? "–" + hm(Date.parse(r.window[1])) : ""})` : "";
       const d = dayWord(day0, now), bad = rows.filter((x) => !x.ok), near = rows.filter((x) => x.near), fine = rows.filter((x) => x.ok && !x.near);
@@ -649,7 +650,7 @@
     function dayWeather(it, now) {   // "¿qué tiempo hará mañana?" / "main risks tomorrow": the working day of that day vs the task's limits
       const [a0] = dayRange(it, now), tid = it.task || (st.job && st.job.task) || it.ctxTaskId || (pack.scenario && pack.scenario.task) || st.lastTask;
       if (tid && pack.tasks[tid] && pack.series.work_hours) return riskText(tid, a0, now);
-      const [a, b] = pack.settings.workday || [6, 20], mx = { w: -1, g: -1, r: 0, l: -1 };
+      const [a, b] = E.workday(pack), mx = { w: -1, g: -1, r: 0, l: -1 };
       for (let t = a0 + a * H; t < a0 + b * H; t += 10 * MIN) { const v = E.valuesAt(pack, t);
         mx.w = Math.max(mx.w, v.wind_speed ?? -1); mx.g = Math.max(mx.g, v.wind_gust ?? -1); mx.r += (v.precipitation || 0) / 6; mx.l = Math.max(mx.l, v.lightning ?? -1); }
       const d = dayWord(a0, now);
@@ -910,7 +911,7 @@
       st.history.push(text); st.history = st.history.slice(-4);
       // a start time outside the working day is not checked as if it were normal
       if (it.tool === "check_task" && it.time) {
-        const [a, b] = pack.settings.workday || [6, 20], h = +it.time.split(":")[0] + (+it.time.split(":")[1]) / 60;
+        const [a, b] = E.workday(pack), h = +it.time.split(":")[0] + (+it.time.split(":")[1]) / 60;
         if (h < a || h >= b) return Object.assign({ intent: { ...it, tool: "help" }, by, byLabel: L().by[by] }, { text: fill(TL().outHours, { t: it.time, a: String(a).padStart(2, "0"), b: b }) });
       }
       if (it.tool === "conditions_now" && (!it.day || it.day === "today") && /\b(riesgo|riesgos|risk|risks|risiken|risiko|peligros)\b/.test(R.normalise(text).t)) it.day = "tomorrow";   // "main risks?" = the next working day

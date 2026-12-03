@@ -24,6 +24,7 @@
  "t0": "2025-02-22T06:00:00Z", "step_min": 10, "n": 144, "data_until": "...",
  "codes": {".": "all conditions hold", "0-9a-z": "index of the first failing condition",
            "w": "only working hours fail", "?": "first failing condition has no data"},
+ "working_hours": {"start": "08:00", "end": "17:00", "tz": "UTC", "days": ["Mon", "...", "Sun"]},
  "var_codes": {"1": "meets all its conditions", "0": "fails one", "?": "no forecast"},
  "jobs": {"crane": {"fail": "0000www....", "min_hours": 4,
                     "var_order": ["wind_speed", "wind_gust", "...", "work_hours"],
@@ -33,6 +34,8 @@
 ```
 
 - `t0` and `data_until` are ISO UTC; `data_until` is the **exclusive** end of the data.
+- `working_hours` is `config/logic.json` as the solver uses it (the one source; the default is the challenge's 08–17 UTC, every day). A job window must lie entirely inside it. Packs carry the same as `settings.workday` ([start, end] in hours) and `settings.working_hours`. Change it there, never in code: `tests/test_working_hours.py` checks that a 09–16 config changes Python and JS identically.
+- Working hours are never given as a *cause*: when only they stop a start, cards and texts say the next safe window ("Next safe window: Sat 08:00–17:00 UTC (start by 12:00 UTC)"); the verdict card then has `reason: null` and the window card has no failing work-hours row.
 - A `.` at step k is exactly the OK bit of `/api/solver` at that step (tested).
 - `vars`: one boolean matrix row per variable the job uses (several conditions on one variable are ANDed). The AND of all rows is the OK row (tested). The phone shows it as a scrolling table: time as rows, variables as columns, so the reason a job can't start is visible per variable.
 - **Cache use:** the phone asks for the value it needs and gets that step plus the next `hours` (24 h by default). It stores the answer and serves the "why not?" view from it while offline. Technicians should fetch `hours=48`, managers `hours=144`, to cover their full horizon.

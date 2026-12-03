@@ -72,7 +72,7 @@ def steps_for(hours: float, step_min: int = STEP_MIN) -> int:
     return -(-ms // (step_min * 60000))
 
 
-WORK_LITERAL = Literal("work_hours", ">", 0.5)     # 08-17 UTC, added by the consumer as a 0/1 series
+WORK_LITERAL = Literal("work_hours", ">", 0.5)     # working hours of config/logic.json, a 0/1 series from the consumer
 
 
 def jobs_from_config(csv_path: str, workday: bool = True) -> list[Job]:
@@ -103,6 +103,10 @@ def job_specs(jobs_dir: str) -> dict[str, dict]:
             d = json.load(f)
         if d.get("id") != os.path.splitext(os.path.basename(p))[0]:
             raise ValueError(f"{p}: 'id' must equal the file name")
+        if "working_hours_utc" in d:
+            raise ValueError(f"{p}: working hours live in config/logic.json only")
+        from core import workhours
+        d["working_hours_utc"] = list(workhours.span())      # the one source: config/logic.json
         out[d["id"]] = d
     return out
 
@@ -157,7 +161,7 @@ def fail_codes(job: Job, series: dict, n: int) -> str:
     """Why OK[job, t] is false, one char per step (same order as job.literals):
        "."  every literal holds
        "0".."9", "a".. index of the FIRST failing condition in config/jobs/<job>.json (literal order)
-       "w"  only the working-hours literal fails (outside 08-17 UTC)
+       "w"  only the working-hours literal fails (outside the working hours, config/logic.json)
        "?"  the first failing literal has no data at that step (missing = unsafe)"""
     out = np.full(n, ".", dtype="<U1")
     nan = np.full(n, np.nan)

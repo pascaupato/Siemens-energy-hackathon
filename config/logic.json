@@ -1,0 +1,4 @@
+{
+ "_source": "HackSTEM challenge details (2 Dec 2026): working hours 08-17 UTC, Monday to Sunday. The one source of truth for working hours: the solver adds work_hours > 0.5 to every job's OK row from this series, so a window lies entirely inside working hours. Packs (build_pack.py) and /api/reasons carry it to the phone.",
+ "working_hours": {"start": "08:00", "end": "17:00", "tz": "UTC", "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+}

@@ -24,6 +24,8 @@ echo "== steps rounding: need_j = ceil, window never shorter than min_hours"; ou
 echo "== scenarios: the 12 official packs selectable in Settings (site + now valid)"; out=$(python3 tests/test_scenarios.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== official challenge setup (thresholds, 12 scenarios, 08-17 UTC, engines agree)"; out=$(python3 tests/test_official.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== logic engine: solver → checker (GO/DELAY/NO-GO matrices) = old_engine"; python3 tests/test_logic_engine.py
+echo "== working hours: config/logic.json is the one source; 09-16 fixture changes Python and JS identically"; out=$(python3 tests/test_working_hours.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
+echo "== working hours are never a cause: cards, template, guard, cards HTML, verdict text EN/ES/DE"; out=$(python3 tests/test_no_hours_cause.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1
 echo "== phone client: stored checker row = core/checker.verdict, rowengine = engine.js, online/offline refresh"; python3 tests/test_api_client.py
 echo "== interfaces: module contracts (docs/INTERFACES.md)"; python3 tests/test_interfaces.py
 echo "== concurrency: shared solver/checker under threads, coalescing, window moves"; out=$(python3 tests/test_concurrency.py) || { echo "$out"; exit 1; }; echo "$out" | tail -1

@@ -4,7 +4,8 @@ Consumer: the only door to the weather data. Every other module asks here.
   get(lat, lon, start, end)  ->  Block {k0, n, series: {variable: float array}}   (10-min steps [start, end), UTC)
 
 - Reads the organisers' API through core/weather.py (variable map + units, e.g. tp ×6 -> mm/h), or a pack offline.
-- Adds `work_hours` (1 inside 08-17 UTC, else 0) so the working-hours rule is one more literal.
+- Adds `work_hours` (1 inside the working hours of config/logic.json, else 0; core/workhours.py) so the working-hours
+  rule is one more literal.
 - Cache, one entry per grid point: a request that overlaps what is cached only fetches the missing steps
   (left and/or right). An entry is dropped once its last step is no longer ahead of `now`.
 - The API accepts several points per call; `prefetch()` loads many sites with one request.
@@ -16,9 +17,10 @@ from typing import Callable
 
 import numpy as np
 
+from core import workhours
 from core.logic_engine import step_index, step_time
 
-WORKDAY_UTC = (8, 17)
+WORKDAY_UTC = workhours.span()          # (start, end) hours from config/logic.json; for texts and checks only
 
 
 @dataclass
@@ -34,9 +36,9 @@ class Block:
         return Block(a, {v: x[a - self.k0:b - self.k0] for v, x in self.series.items()})
 
 
-def work_hours(k0: int, n: int, workday=WORKDAY_UTC) -> np.ndarray:
-    h = ((np.arange(k0, k0 + n) * 10) // 60) % 24
-    return ((h >= workday[0]) & (h < workday[1])).astype(float)
+def work_hours(k0: int, n: int, workday: dict | None = None) -> np.ndarray:
+    """0/1 per step from the working hours (a config/logic.json "working_hours" dict; default: that file)."""
+    return workhours.mask(k0, n, workday)
 
 
 def api_source(lat: float, lon: float, a: int, b: int) -> dict:
@@ -61,7 +63,8 @@ def pack_source(pack: dict) -> Callable:
 
 
 class Consumer:
-    def __init__(self, source: Callable = api_source, workday=WORKDAY_UTC):
+    def __init__(self, source: Callable = api_source, workday: dict | bool | None = True):
+        """workday: True = config/logic.json, a "working_hours" dict (tests), or False = no working-hours series."""
         self.source, self.workday = source, workday
         self.cache: dict[tuple, Block] = {}
         self.fetched_steps = 0                          # steps actually requested from the source (metrics/tests)
@@ -74,7 +77,7 @@ class Consumer:
         self.fetched_steps += b - a
         s = self.source(lat, lon, a, b)
         if self.workday:
-            s["work_hours"] = work_hours(a, b - a, self.workday)
+            s["work_hours"] = work_hours(a, b - a, self.workday if isinstance(self.workday, dict) else None)
         return s
 
     def evict(self, now) -> list[tuple]:

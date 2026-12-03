@@ -114,7 +114,7 @@ input[type=time], select, .num { border: 2px solid var(--line); background: var(
 .fact { background: rgba(255,255,255,.55); border-radius: 10px; padding: 8px 10px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fact { background: rgba(0,0,0,.25); } }
 .fact b { display: block; font: 700 24px/1.1 var(--fc); }
-.fact span { font-size: 12px; color: var(--mut); }
+.fact > span { font-size: 12px; color: var(--mut); }
 .fact.wide { grid-column: 1 / -1; }   /* NO-GO lines: full width, sentence-sized */
 .fact.wide b { font: 700 19px/1.25 var(--fc); }
 .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--chip); color: var(--mut); margin: 6px 6px 0 0; }
@@ -473,7 +473,7 @@ function applyServerWeather() {
   const vars = Object.keys(S.pack.units || {}).filter((v) => v !== "work_hours");
   const ws = vars.map((v) => [v, S.api.weatherSeries(v)]).filter(([, w]) => w);
   if (!ws.length) return false;
-  const t0 = ws[0][1].t0, step = ws[0][1].step, n = Math.max(...ws.map(([, w]) => w.values.length)), [wa, wb] = S.pack.settings.workday || [8, 17];
+  const t0 = ws[0][1].t0, step = ws[0][1].step, n = Math.max(...ws.map(([, w]) => w.values.length)), [wa, wb] = Engine.workday(S.pack);
   const series = Object.fromEntries(ws.map(([v, w]) => [v, w.values]));
   series.work_hours = Array.from({ length: n }, (_, i) => { const h = +new Intl.DateTimeFormat("en-GB", { timeZone: tz(), hour: "2-digit", hourCycle: "h23" }).format(new Date(t0 + i * step)); return h >= wa && h < wb ? 1 : 0; });
   Object.assign(S.pack, { t0: new Date(t0).toISOString(), n, step_min: step / MIN, series, source: "server" });
@@ -772,11 +772,11 @@ function renderTechHome() {
   const r = Engine.assess(S.pack, task, start, { planHours: hours, horizonH, caution: S.caution / 100 });
   const d = S.agent.describe(r, task, S.now, start, true), status = d.status || r.status;
   const dayHm = (ms) => (localMid(ms) === localMid(start) ? "" : wday(ms) + " ") + hm(ms);
-  const hz = (r.hazards_in_plan || []).find((h) => h.variable !== "work_hours") || (r.hazards_in_plan || [])[0];
+  const hz = (r.hazards_in_plan || []).find((h) => h.variable !== "work_hours");   // working hours are never a cause
   let line;
   if (status === "GO") line = `${hm(start)}–${hm(start + hours * H)} · ${t("latest").toLowerCase()} ${dayHm(Date.parse(r.latest_start))}`;
   else if (status === "NO_DATA") line = t("noRow");
-  else line = hz ? S.agent.why(hz, S.lang) : "";
+  else line = hz ? S.agent.why(hz, S.lang) : status === "DELAY" && r.earliest_start ? `${t("next")}: ${dayHm(Date.parse(r.earliest_start))}` : "";
   // slots: every safe window in the next 24 h where the whole job fits, from its first possible start
   const nowStep = Math.ceil(S.now / (10 * MIN)) * 10 * MIN;
   const slots = (r.windows || []).map(([a, b]) => [Math.max(Date.parse(a), nowStep), Date.parse(b)]).filter(([a, b]) => b - a >= hours * H && !(status === "GO" && a <= start && start < b)).slice(0, 3);
@@ -820,8 +820,8 @@ function openDetails(task, start) {
   const unit = (v) => (S.pack.units[v] ? " " + S.pack.units[v] : "");
   const vn = (v) => W.v[v] || v;
   const stats = Details.windowStats(S.pack, task, start, hours);
-  const [wa, wb] = S.pack.settings.workday || [8, 17], p2 = (x) => String(x).padStart(2, "0");
-  const rows = stats.map((s) => s.variable === "work_hours"
+  const [wa, wb] = Engine.workday(S.pack), p2 = (x) => String(x).padStart(2, "0");
+  const rows = stats.filter((s) => s.variable !== "work_hours" || s.ok).map((s) => s.variable === "work_hours"
     ? `<tr class="${s.ok ? "y" : "n"}"><td>${fx(t("hoursL"))}</td><td>${fx(`${p2(wa)}–${p2(wb)} ${tz()}`)}</td><td class="w"></td><td class="mk">${s.ok ? "✓" : "✕"}</td></tr>`
     : `<tr class="${s.ok ? "y" : "n"}"><td>${fx(vn(s.variable))}</td>`
     + `<td>${fx(s.rules.map((x) => `${x.op} ${fmt(x.limit)}`).join(" · ") + unit(s.variable))}</td>`
@@ -839,7 +839,7 @@ function openDetails(task, start) {
       + opts.map((o) => `<button data-at="${o.start}">${fx(span(o.start, o.end))}</button>`).join("") + `</div></div>`;
   } else if (status === "NO_GO") {
     const bl = Details.blocker(S.pack, task, from, horizonH);
-    note = `<div class="dnote"><b>${fx(t("noWin", { h: horizonH, v: !bl ? "–" : bl.all.slice(0, 3).map((x) => (x.variable === "work_hours" ? t("hoursL") : vn(x.variable))).join(", ") }))}</b></div>`;
+    note = `<div class="dnote"><b>${fx(t("noWin", { h: horizonH, v: !bl ? "–" : (bl.all.filter((x) => x.variable !== "work_hours").slice(0, 3).map((x) => vn(x.variable)).join(", ") || "–") }))}</b></div>`;
   }
   $("#dlgBody").innerHTML = `<div class="dhead"><b class="${status}">${fx(W[status] || status)}</b><span>${fx((task.name && (task.name[S.lang] || task.name.en)) || task.id)} · ${fx(t("winL"))} ${fx(span(start, end))}</span></div>
     <table class="wt"><tr><th>${fx(t("condL"))}</th><th>${fx(t("limL"))}</th><th>${fx(t("worstL"))}</th><th></th></tr>${rows}</table>
@@ -866,7 +866,7 @@ function condGrid(task, from, hours, plan) {
   const X = S.api.reasonsRaw ? S.api.reasonsRaw() : null, J = X && X.jobs && X.jobs[task.id], W = S.agent.words();
   const R = S.api.reasons(task.id), conds = ((R && R.conditions) || task.rules).filter((c) => c.variable !== "work_hours");
   const OPS = { "<": (x, l) => x < l, "<=": (x, l) => x <= l, ">": (x, l) => x > l, ">=": (x, l) => x >= l };
-  const [wa, wb] = S.pack.settings.workday || [8, 17], step = 10 * MIN, a0 = Math.floor(from / step) * step;
+  const [wa, wb] = Engine.workday(S.pack), step = 10 * MIN, a0 = Math.floor(from / step) * step;
   const unit = (v) => S.pack.units[v] || "";
   const fmt = (x) => (x == null ? "?" : Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
   const vars = J && J.vars ? (J.var_order || Object.keys(J.vars)).filter((v) => v !== "work_hours") : [...new Set(conds.map((c) => c.variable))];
@@ -888,7 +888,7 @@ function condGrid(task, from, hours, plan) {
   return `<div class="vg"><table>${h}</table></div>`;
 }
 function ruleLabel(ru) {   // "gusts <= 12"; the working-hours rule in words, never the internal "work_hours > 0.5"
-  if (ru.variable === "work_hours") { const [a, b] = S.pack.settings.workday || [8, 17], p = (x) => String(x).padStart(2, "0"); return t("workH", { a: p(a), b: p(b), tz: tz() }); }
+  if (ru.variable === "work_hours") { const [a, b] = Engine.workday(S.pack), p = (x) => String(x).padStart(2, "0"); return t("workH", { a: p(a), b: p(b), tz: tz() }); }
   return `${S.agent.words().v[ru.variable] || ru.variable} ${ru.op} ${ru.limit}`;
 }
 const durTxt = (ms) => { const m = Math.round(ms / MIN), h = Math.floor(m / 60); return [h ? h + " h" : "", m % 60 ? (m % 60) + " min" : ""].filter(Boolean).join(" ") || "0 min"; };
@@ -945,9 +945,9 @@ function renderCheck() {
   if (r.latest_start) facts.push([t("latest"), dayHm(Date.parse(r.latest_start))]);
   if (r.safest) facts.push([t("safest") + ` <span class="tag">${t("ours")}</span>`, `${hm(Date.parse(r.safest.start))}–${hm(Date.parse(r.safest.end))}`]);
   if (d.next) { const x = Date.parse(d.next.status === "GO" ? d.next.plan_start : d.next.earliest_start); facts.push([t("next"), `${wday(x)} ${hm(x)}`]); }
-  let hzList = r.hazards_in_plan || [];
+  let hzList = (r.hazards_in_plan || []).filter((h) => h.variable !== "work_hours");   // working hours are never a cause
   if (status === "NO_GO") {   // a NO-GO says which rule fails and how long the best safe stretch is, against what the task needs
-    const main = hzList.find((h) => h.variable !== "work_hours") || hzList[0];
+    const main = hzList[0];
     if (main) { facts.unshift([t("fails"), failLine(main), "wide"]); hzList = hzList.filter((h) => h !== main); }
     const ls = longestSafe(task, start, start + hzH * H);
     facts.push([t("longest"), ls ? `${dayHm(ls.a)}–${localMid(ls.a) === localMid(ls.b) ? hm(ls.b) : dayHm(ls.b)} (${durTxt(ls.b - ls.a)}) · ${t("needs", { h: hours })}` : `${t("none")} · ${t("needs", { h: hours })}`, "wide"]);
@@ -1168,7 +1168,7 @@ function renderWeek() {
     h += `<tr><th class="t">${esc((task.short || {})[S.lang] || task.id)}<br><small class="small">${task.min_hours} h</small></th>`;
     wk.tasks[task.id].forEach((c, i) => {
       // the manager plans shifts: show the first window that fits inside working hours; night-only windows are flagged
-      const d0 = localMid(Date.parse(wk.days[i] + "T12:00:00Z")), [w0, w1] = S.pack.settings.workday;
+      const d0 = localMid(Date.parse(wk.days[i] + "T12:00:00Z")), [w0, w1] = Engine.workday(S.pack);
       const work = c.windows.map(([a, b]) => [Math.max(Date.parse(a), d0 + w0 * H), Math.min(Date.parse(b), d0 + w1 * H)]).filter(([a, b]) => b - a >= task.min_hours * H);
       c.work = work;
       const cls = work.length ? "OK" : c.status === "OK" ? "NIGHT" : "NONE";

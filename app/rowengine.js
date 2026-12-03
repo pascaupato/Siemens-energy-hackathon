@@ -34,6 +34,9 @@
     return g;
   }
 
+  /* working hours [start, end) in hours: the pack's (build_pack.py, from config/logic.json; the server's /api/reasons
+     sends the same as working_hours). No hours = no limit, never a constant. */
+  function workday(pack) { return (pack && pack.settings && pack.settings.workday) || [0, 24]; }
   function make(src) {
     const rows = src.rows, reasons = src.reasons || (() => null), weather = src.weather || (() => ({}));
 
@@ -130,8 +133,8 @@
     }
 
     const valuesAt = (pack, t) => weather(t) || {};
-    return { assess, week, valuesAt, ruleKey, iso, tzOffset, localParts, localMidnight, server: true };
+    return { assess, week, valuesAt, ruleKey, iso, tzOffset, localParts, localMidnight, workday, server: true };
   }
 
-  return { make, tzOffset, localParts, localMidnight, iso, ruleKey };
+  return { make, tzOffset, localParts, localMidnight, iso, ruleKey, workday };
 });
