@@ -42,6 +42,12 @@ header .wrap > svg [fill] { fill: #33CCCC; } header .wrap > svg [stroke] { strok
 #status { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 19; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
   background: #E9EDF0; color: #1B262E; border-radius: 16px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .25s, opacity .25s; }
 #status.hide { transform: translateX(120%); opacity: 0; pointer-events: none; }
+/* on Check the signal + data age sit inside the verdict card, beside Details (tito, 3 Dec); the bubble keeps only the demo clock */
+body.vcheck #status #net, body.vcheck #status #age { display: none; } body.tech.vcheck #status { display: none; }
+.vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.vstat { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 14px; background: #E9EDF0; color: #1B262E; font: inherit; font-size: 12px; line-height: 1.2; text-align: left; }
+.vstat .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #12814B; } .vstat.off .dot { background: #B3261E; }
+.vstat small { display: block; font-size: 11px; color: #46535C; } .vstat.warn small { color: #8A4B00; font-weight: 700; }
 .pill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: transparent; color: #1B262E; display: inline-flex; gap: 6px; align-items: center; }
 .stale { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--delay-bg); color: var(--delay); font-weight: 700; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #12814B; }
@@ -574,8 +580,19 @@ function renderTop() {
   $("#age").textContent = a.h > 1 ? t("fOld", { age: a.s }) : t("fAge", { age: a.s });
   $("#age").title = t("ageT");
   $("#age").classList.toggle("warn", a.h > 1 || !online());
+  document.body.classList.toggle("vcheck", S.view === "check");
+  renderVstat();
   document.documentElement.style.setProperty("--hdr", $("header").offsetHeight + "px");
 }
+/* compact signal + data-age pill for the verdict card (same state as the #status bubble) */
+function vstatHtml() {
+  const on = online(), a = ageText(), warn = a.h > 1 || !on;
+  return `<button class="vstat${on ? "" : " off"}${warn ? " warn" : ""}" title="${esc(t("ageT"))}" aria-label="${esc((on ? t("online") : t("offline")) + ", " + a.s)}"><span class="dot"></span><span>${esc(on ? t("online") : t("offline"))}${S.outbox.length ? " · " + S.outbox.length : ""}<small>↻ ${esc(a.s)}</small></span></button>`;
+}
+function renderVstat() {
+  document.querySelectorAll(".vstat").forEach((b) => { b.outerHTML = vstatHtml(); });
+}
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".vstat")) $("#net").click(); });   // same as the bubble: simulate losing signal
 function renderJob() {
   const st = S.agent.state, job = st.job, el = $("#jobbar");
   if (!job) { el.innerHTML = ""; return; }
@@ -672,7 +689,7 @@ function renderTechHome() {
       <div class="tbar" aria-label="next 24 h">${bar}</div><div class="tticks">${ticks}</div>
       ${status !== "GO" && slots.length ? `<div class="slots">${slots.map(([a, b], i) => `<button class="big ghost" data-slot="${i}">${t("moveTo")} ${dayHm(a)} <span class="small">(${t("until")} ${dayHm(b)})</span></button>`).join("")}</div>` : ""}
       ${status !== "GO" && status !== "NO_DATA" && !slots.length ? `<p class="tline">${t("noSlot24")}</p>` : ""}
-      <div class="row" style="margin-top:14px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="details">${t("details")}</button></div>
+      <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="details">${t("details")}</button>${vstatHtml()}</div>
       ${off}</div>`;
   document.querySelectorAll("[data-slot]").forEach((b) => (b.onclick = () => {
     const a = slots[+b.dataset.slot][0];
@@ -837,7 +854,7 @@ function renderCheck() {
       ${marginHtml}
       ${facts.length ? `<div class="facts">${facts.map(([a, b, c]) => `<div class="fact${c ? " " + c : ""}"><span>${a}</span><b>${b}</b></div>`).join("")}</div>` : ""}
       <div>${hz}${cau}</div>
-      <div class="row" style="margin-top:12px">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button></div>
+      <div class="vrow">${status === "GO" ? `<button class="big" id="startJob">${t("start")}</button>` : ""}<button class="big ghost" id="askWhy">${t("why")}</button>${vstatHtml()}</div>
       <div class="small" style="margin-top:8px">${esc(!hasRows() ? "" : t(online() && S.key ? "srcServer" : "srcStored", { age: ageText().s }))}</div>
       <div class="human">${t("human")}</div></div>`;
   $("#verdict").innerHTML = `<div class="card"><div class="tl">${svgTimeline(r, task, start)}</div>
@@ -1189,6 +1206,7 @@ function go(v) {
   if (v === "week") { S.planSeg = "week"; v = "plan"; }
   if (v === "plan" && isTech()) v = "check";
   S.view = v;
+  document.body.classList.toggle("vcheck", v === "check");
   document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => (b.getAttribute("data-v") === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (v === "check") renderCheck(); if (v === "week") { S.planSeg = "week"; v = "plan"; } if (v === "plan") renderPlanTab(); if (v === "set") renderSettings(); if (v === "ask") renderAI();
